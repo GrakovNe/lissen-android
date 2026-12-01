@@ -1,10 +1,15 @@
 package org.grakovne.lissen.viewmodel
 
 import android.content.Context
+import android.content.Intent
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkConstructor
+import io.mockk.mockkObject
+import io.mockk.slot
+import io.mockk.unmockkAll
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -14,16 +19,26 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import org.grakovne.lissen.channel.common.OperationError
+import org.grakovne.lissen.channel.common.OperationResult
+import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.content.cache.persistent.CacheState
 import org.grakovne.lissen.content.cache.persistent.CachingSessionRegistry
 import org.grakovne.lissen.content.cache.persistent.ContentCachingManager
 import org.grakovne.lissen.content.cache.persistent.ContentCachingProgress
+import org.grakovne.lissen.content.cache.persistent.ContentCachingService
 import org.grakovne.lissen.content.cache.persistent.LocalCacheRepository
 import org.grakovne.lissen.content.cache.temporary.CachedCoverProvider
 import org.grakovne.lissen.content.cache.temporary.GroupCoverProvider
+import org.grakovne.lissen.domain.AllItemsDownloadOption
+import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.BookChapterState
+import org.grakovne.lissen.domain.BookSeries
 import org.grakovne.lissen.domain.CacheStatus
+import org.grakovne.lissen.domain.ContentCachingTask
+import org.grakovne.lissen.domain.CurrentItemDownloadOption
 import org.grakovne.lissen.domain.DetailedItem
+import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.domain.PlayingChapter
 import org.grakovne.lissen.persistence.preferences.DownloadPreferences
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
@@ -34,6 +49,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import java.io.Serializable
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CachingModelViewTest {
@@ -47,6 +63,7 @@ class CachingModelViewTest {
   private val downloadPreferences = mockk<DownloadPreferences>(relaxed = true)
   private val cachedCoverProvider = mockk<CachedCoverProvider>(relaxed = true)
   private val groupCoverProvider = mockk<GroupCoverProvider>(relaxed = true)
+  private val mediaProvider = mockk<LissenMediaProvider>(relaxed = true)
 
   private val statusFlow = MutableSharedFlow<Pair<String, CacheState>>(replay = 1)
 
@@ -69,12 +86,14 @@ class CachingModelViewTest {
         downloadPreferences,
         cachedCoverProvider,
         groupCoverProvider,
+        mediaProvider,
       )
   }
 
   @AfterEach
   fun teardown() {
     Dispatchers.resetMain()
+    unmockkAll()
   }
 
   @Nested
@@ -259,25 +278,103 @@ class CachingModelViewTest {
     }
   }
 
-  private fun detailedItem(id: String = "book-1") =
-    DetailedItem(
-      id = id,
-      title = "Test Book",
-      subtitle = null,
-      author = "Author",
-      narrator = null,
-      publisher = null,
-      series = emptyList(),
-      year = null,
-      abstract = null,
-      files = emptyList(),
-      chapters = emptyList(),
-      progress = null,
-      libraryId = "lib-1",
-      localProvided = false,
-      createdAt = 0L,
-      updatedAt = 0L,
-    )
+  @Nested
+  inner class CacheSeries {
+    private val enqueued = mutableListOf<ContentCachingTask>()
+
+    @BeforeEach
+    fun stubService() {
+      mockkConstructor(Intent::class)
+      every { anyConstructed<Intent>().setAction(any()) } answers { self as Intent }
+
+      val task = slot<Serializable>()
+      every { anyConstructed<Intent>().putExtra(any<String>(), capture(task)) } answers {
+        enqueued += task.captured as ContentCachingTask
+        self as Intent
+      }
+
+      mockkObject(ContentCachingService.Companion)
+      every { ContentCachingService.requestStart(any(), any()) } returns true
+    }
+
+    @Test
+    fun `enqueues every book of the series in series order, in full and one at a time`() {
+      coEvery {
+        mediaProvider.fetchSeriesItems("lib-1", "series-1", LibraryType.LIBRARY, includeFinished = true)
+      } returns OperationResult.Success(listOf(book("book-3", "Saga #3"), book("book-1", "Saga #1"), book("book-2", "Saga #2")))
+
+      viewModel.cacheSeries(detailedItem(series = listOf(BookSeries("1", "Saga", "series-1"))))
+
+      assertEquals(listOf("book-1", "book-2", "book-3"), enqueued.map { it.itemId })
+      assertTrue(enqueued.all { it.options == AllItemsDownloadOption })
+      assertTrue(enqueued.all { it.sequential })
+      assertTrue(enqueued.all { it.libraryType == LibraryType.LIBRARY })
+    }
+
+    @Test
+    fun `does nothing for a book outside any series`() {
+      viewModel.cacheSeries(detailedItem(series = emptyList()))
+
+      coVerify(exactly = 0) { mediaProvider.fetchSeriesItems(any(), any(), any(), any()) }
+      assertTrue(enqueued.isEmpty())
+    }
+
+    @Test
+    fun `does nothing when the series has no server id`() {
+      viewModel.cacheSeries(detailedItem(series = listOf(BookSeries("1", "Saga", null))))
+
+      coVerify(exactly = 0) { mediaProvider.fetchSeriesItems(any(), any(), any(), any()) }
+      assertTrue(enqueued.isEmpty())
+    }
+
+    @Test
+    fun `reports an error on the playing book when the series cannot be fetched`() =
+      runTest(testDispatcher) {
+        coEvery { mediaProvider.fetchSeriesItems(any(), any(), any(), any()) } returns
+          OperationResult.Error(OperationError.NetworkError)
+
+        viewModel.cacheSeries(detailedItem(series = listOf(BookSeries("1", "Saga", "series-1"))))
+
+        assertTrue(enqueued.isEmpty())
+        coVerify { contentCachingProgress.emit("book-1", CacheState(CacheStatus.Error)) }
+      }
+
+    @Test
+    fun `single book downloads stay parallel`() {
+      viewModel.cache(detailedItem(), 0.0, CurrentItemDownloadOption)
+
+      assertEquals(1, enqueued.size)
+      assertFalse(enqueued.single().sequential)
+    }
+
+    private fun book(
+      id: String,
+      series: String,
+    ) = Book(id = id, subtitle = null, series = series, title = id, author = null)
+  }
+
+  private fun detailedItem(
+    id: String = "book-1",
+    series: List<BookSeries> = emptyList(),
+  ) = DetailedItem(
+    id = id,
+    title = "Test Book",
+    subtitle = null,
+    author = "Author",
+    narrator = null,
+    publisher = null,
+    series = series,
+    year = null,
+    abstract = null,
+    files = emptyList(),
+    chapters = emptyList(),
+    progress = null,
+    libraryId = "lib-1",
+    localProvided = false,
+    createdAt = 0L,
+    updatedAt = 0L,
+    libraryType = LibraryType.LIBRARY,
+  )
 
   private fun playingChapter(id: String = "ch-1") =
     PlayingChapter(

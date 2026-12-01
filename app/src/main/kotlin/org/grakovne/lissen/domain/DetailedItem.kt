@@ -97,3 +97,6 @@ data class BookAuthor(
 enum class BookChapterState {
   FINISHED,
 }
+
+/** The series this item can be downloaded as a whole by: the first one with a name and a server id. */
+fun DetailedItem.downloadableSeries(): BookSeries? = series.firstOrNull { it.name.isNotBlank() && it.id.isNullOrBlank().not() }

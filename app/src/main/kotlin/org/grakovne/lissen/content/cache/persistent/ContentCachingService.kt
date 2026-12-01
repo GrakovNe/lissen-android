@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.content.cache.persistent.ContentCachingNotificationService.Companion.NOTIFICATION_ID
 import org.grakovne.lissen.domain.CacheStatus
@@ -43,6 +45,9 @@ class ContentCachingService : LifecycleService() {
 
   @Volatile
   private var stopping = false
+
+  // sequential tasks (a whole series) take turns, so a long series is fetched one book at a time
+  private val sequentialLock = Mutex()
 
   override fun onStartCommand(
     intent: Intent?,
@@ -109,17 +114,10 @@ class ContentCachingService : LifecycleService() {
 
     val job =
       lifecycleScope.launch(start = CoroutineStart.LAZY) {
-        mediaProvider
-          .fetchBook(task.itemId, task.libraryType)
-          .foldAsync(
-            onSuccess = { item -> cacheFetchedItem(item, task) },
-            onFailure = {
-              Timber.e("Unable to fetch book ${task.itemId} for caching: ${it.code}")
-              registry.markError()
-              registry.settle(task.itemId, currentCoroutineContext().job)
-              cacheProgressBus.emit(task.itemId, CacheState(CacheStatus.Error))
-            },
-          )
+        when (task.sequential) {
+          true -> sequentialLock.withLock { fetchAndCache(task) }
+          false -> fetchAndCache(task)
+        }
       }
 
     registry.register(task.itemId, job)
@@ -131,6 +129,20 @@ class ContentCachingService : LifecycleService() {
     }
 
     job.start()
+  }
+
+  private suspend fun fetchAndCache(task: ContentCachingTask) {
+    mediaProvider
+      .fetchBook(task.itemId, task.libraryType)
+      .foldAsync(
+        onSuccess = { item -> cacheFetchedItem(item, task) },
+        onFailure = {
+          Timber.e("Unable to fetch book ${task.itemId} for caching: ${it.code}")
+          registry.markError()
+          registry.settle(task.itemId, currentCoroutineContext().job)
+          cacheProgressBus.emit(task.itemId, CacheState(CacheStatus.Error))
+        },
+      )
   }
 
   private suspend fun cacheFetchedItem(
