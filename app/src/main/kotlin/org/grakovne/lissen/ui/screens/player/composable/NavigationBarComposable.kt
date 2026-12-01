@@ -41,6 +41,7 @@ import org.grakovne.lissen.domain.CurrentEpisodeTimerOption
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.DurationTimerOption
 import org.grakovne.lissen.domain.LibraryType
+import org.grakovne.lissen.domain.downloadableSeries
 import org.grakovne.lissen.playback.service.calculateChapterIndex
 import org.grakovne.lissen.ui.extensions.formatPlaybackSpeed
 import org.grakovne.lissen.ui.extensions.formatTime
@@ -278,6 +279,10 @@ fun NavigationBarComposable(
               }
           },
           onDismissRequest = { downloadsExpanded = false },
+          seriesAvailable = book.downloadableSeries() != null,
+          onRequestedSeriesDownload = {
+            playerViewModel.book.value?.let { contentCachingModelView.cacheSeries(it) }
+          },
         )
       }
     }
