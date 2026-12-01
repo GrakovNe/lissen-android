@@ -49,6 +49,9 @@ class FinishedSuggestionViewModelTest {
 
     every { mediaRepository.finishedBook } returns finishedBook
     every { libraryPreferences.getPreferredLibraryType() } returns LibraryType.LIBRARY
+    // a relaxed mock answers a generic result with a bare Object, which the view model's coroutine
+    // fails to cast outside of runTest and leaks into whichever test runs next in the same JVM
+    coEvery { mediaChannel.fetchSeriesItems(any(), any(), any(), any()) } returns OperationResult.Success(emptyList())
 
     viewModel = FinishedSuggestionViewModel(mediaRepository, mediaChannel, libraryPreferences)
   }
