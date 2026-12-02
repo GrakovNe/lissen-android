@@ -142,6 +142,7 @@
     <string name="downloads_menu_download_option_current_episode">Текущий выпуск</string>
     <string name="downloads_menu_download_option_entire_book">Всю книгу</string>
     <string name="downloads_menu_download_option_entire_podcast">Все выпуски</string>
+    <string name="downloads_menu_download_option_entire_series">Всю серию</string>
     <string name="downloads_menu_download_option_remaining_chapters">Оставшиеся главы</string>
     <string name="downloads_menu_download_option_remaining_episodes">Оставшиеся выпуски</string>
     <plurals name="downloads_menu_download_option_next_chapters">

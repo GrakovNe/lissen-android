@@ -137,6 +137,7 @@
     <string name="downloads_menu_download_option_current_episode">Current episode</string>
     <string name="downloads_menu_download_option_entire_book">Entire book</string>
     <string name="downloads_menu_download_option_entire_podcast">Entire podcast</string>
+    <string name="downloads_menu_download_option_entire_series">Entire series</string>
     <string name="downloads_menu_download_option_remaining_chapters">Remaining chapters</string>
     <string name="downloads_menu_download_option_remaining_episodes">Remaining episodes</string>
     <plurals name="downloads_menu_download_option_next_chapters">

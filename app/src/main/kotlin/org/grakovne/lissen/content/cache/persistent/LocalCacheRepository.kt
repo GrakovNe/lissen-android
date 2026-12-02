@@ -265,6 +265,10 @@ class LocalCacheRepository
       cachedBookRepository
         .fetchMediaProgress(itemId)
 
+    suspend fun fetchFinishedBookIds(bookIds: List<String>): Set<String> =
+      cachedBookRepository
+        .fetchFinishedBookIds(bookIds)
+
     suspend fun fetchRecentListenedBooks(libraryId: String): OperationResult<List<RecentBook>> =
       cachedBookRepository
         .fetchRecentBooks(libraryId)

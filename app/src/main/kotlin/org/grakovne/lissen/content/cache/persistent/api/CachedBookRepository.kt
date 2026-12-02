@@ -593,6 +593,14 @@ class CachedBookRepository
         .fetchMediaProgress(playingItemId)
         ?.let { mediaProgressEntityConverter.apply(it) }
 
+    suspend fun fetchFinishedBookIds(bookIds: List<String>): Set<String> =
+      bookIds
+        .chunked(SQLITE_VARIABLES_LIMIT)
+        .flatMap { chunk -> bookDao.fetchMediaProgress(chunk) }
+        .filter { it.isFinished }
+        .map { it.bookId }
+        .toSet()
+
     suspend fun syncProgress(
       playingItem: DetailedItem,
       progress: PlaybackProgress,

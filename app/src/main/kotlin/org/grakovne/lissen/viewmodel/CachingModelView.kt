@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.grakovne.lissen.common.sortedBySeriesPosition
+import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.content.cache.persistent.CacheState
 import org.grakovne.lissen.content.cache.persistent.CachingSessionRegistry
 import org.grakovne.lissen.content.cache.persistent.ContentCachingManager
@@ -25,11 +27,13 @@ import org.grakovne.lissen.content.cache.persistent.ContentCachingService
 import org.grakovne.lissen.content.cache.persistent.LocalCacheRepository
 import org.grakovne.lissen.content.cache.temporary.CachedCoverProvider
 import org.grakovne.lissen.content.cache.temporary.GroupCoverProvider
+import org.grakovne.lissen.domain.AllItemsDownloadOption
 import org.grakovne.lissen.domain.CacheStatus
 import org.grakovne.lissen.domain.ContentCachingTask
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.DownloadOption
 import org.grakovne.lissen.domain.PlayingChapter
+import org.grakovne.lissen.domain.downloadableSeries
 import org.grakovne.lissen.persistence.preferences.DownloadPreferences
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
 import org.grakovne.lissen.ui.screens.settings.advanced.cache.CachedItemsPageSource
@@ -50,6 +54,7 @@ class CachingModelView
     private val downloadPreferences: DownloadPreferences,
     private val cachedCoverProvider: CachedCoverProvider,
     private val groupCoverProvider: GroupCoverProvider,
+    private val mediaProvider: LissenMediaProvider,
   ) : ViewModel() {
     private val _totalCount = MutableStateFlow(0)
     val totalCount: StateFlow<Int> = _totalCount.asStateFlow()
@@ -107,6 +112,66 @@ class CachingModelView
           libraryType = mediaItem.libraryType,
         )
 
+      enqueue(task)
+    }
+
+    /**
+     * Downloads every unfinished book of the item's series in full, in series order and one book at a time.
+     * Chapters already on the device are skipped by the caching manager, so re-running it only fetches what is missing.
+     */
+    fun cacheSeries(mediaItem: DetailedItem) {
+      val series = mediaItem.downloadableSeries() ?: return
+      val seriesId = series.id ?: return
+      val libraryId = mediaItem.libraryId ?: return
+
+      Timber.d("User action: cache series $seriesId of ${mediaItem.id}")
+
+      viewModelScope.launch {
+        mediaProvider
+          .fetchSeriesItems(
+            libraryId = libraryId,
+            seriesId = seriesId,
+            libraryType = mediaItem.libraryType,
+          ).foldAsync(
+            onSuccess = { books ->
+              if (books.isEmpty()) {
+                Timber.w("Series $seriesId returned no books, nothing to cache")
+                contentCachingProgress.emit(mediaItem.id, CacheState(CacheStatus.Error))
+                return@foldAsync
+              }
+
+              val ordered = books.sortedBySeriesPosition(series.name).map { it.id }.distinct()
+              val finished = localCacheRepository.fetchFinishedBookIds(ordered)
+
+              val queued =
+                ordered
+                  .filterNot { it in finished }
+                  .filterNot { cachingSessionRegistry.isScheduled(it) }
+
+              Timber.d("Series $seriesId: caching ${queued.size} of ${ordered.size} books, ${finished.size} finished")
+
+              queued.forEach { bookId ->
+                enqueue(
+                  ContentCachingTask(
+                    itemId = bookId,
+                    options = AllItemsDownloadOption,
+                    currentPosition = 0.0,
+                    libraryType = mediaItem.libraryType,
+                    sequential = true,
+                    seriesId = seriesId,
+                  ),
+                )
+              }
+            },
+            onFailure = {
+              Timber.e("Unable to fetch series $seriesId for caching: ${it.code}")
+              contentCachingProgress.emit(mediaItem.id, CacheState(CacheStatus.Error))
+            },
+          )
+      }
+    }
+
+    private fun enqueue(task: ContentCachingTask) {
       val intent =
         Intent(context, ContentCachingService::class.java).apply {
           action = ContentCachingService.CACHE_ITEM_ACTION
@@ -132,10 +197,10 @@ class CachingModelView
     fun stopCaching(item: DetailedItem) {
       Timber.d("User action: stopCaching ${item.id}")
 
-      cachingSessionRegistry.cancel(item.id)
+      val stopped = cachingSessionRegistry.cancelGroupOf(item.id)
 
       viewModelScope.launch {
-        contentCachingProgress.emit(item.id, CacheState(CacheStatus.Idle))
+        stopped.forEach { contentCachingProgress.emit(it, CacheState(CacheStatus.Idle)) }
       }
     }
 

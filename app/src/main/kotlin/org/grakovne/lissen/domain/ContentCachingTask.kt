@@ -9,4 +9,6 @@ data class ContentCachingTask(
   val options: DownloadOption,
   val currentPosition: Double,
   val libraryType: LibraryType? = null,
+  val sequential: Boolean = false,
+  val seriesId: String? = null,
 ) : Serializable
