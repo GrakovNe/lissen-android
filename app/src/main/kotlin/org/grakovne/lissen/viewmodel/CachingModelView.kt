@@ -116,7 +116,7 @@ class CachingModelView
     }
 
     /**
-     * Downloads every book of the item's series in full, in series order and one book at a time.
+     * Downloads every unfinished book of the item's series in full, in series order and one book at a time.
      * Chapters already on the device are skipped by the caching manager, so re-running it only fetches what is missing.
      */
     fun cacheSeries(mediaItem: DetailedItem) {
@@ -132,25 +132,36 @@ class CachingModelView
             libraryId = libraryId,
             seriesId = seriesId,
             libraryType = mediaItem.libraryType,
-            includeFinished = true,
           ).foldAsync(
             onSuccess = { books ->
-              books
-                .sortedBySeriesPosition(series.name)
-                .map { it.id }
-                .ifEmpty { listOf(mediaItem.id) }
-                .distinct()
-                .forEach { bookId ->
-                  enqueue(
-                    ContentCachingTask(
-                      itemId = bookId,
-                      options = AllItemsDownloadOption,
-                      currentPosition = 0.0,
-                      libraryType = mediaItem.libraryType,
-                      sequential = true,
-                    ),
-                  )
-                }
+              if (books.isEmpty()) {
+                Timber.w("Series $seriesId returned no books, nothing to cache")
+                contentCachingProgress.emit(mediaItem.id, CacheState(CacheStatus.Error))
+                return@foldAsync
+              }
+
+              val ordered = books.sortedBySeriesPosition(series.name).map { it.id }.distinct()
+              val finished = localCacheRepository.fetchFinishedBookIds(ordered)
+
+              val queued =
+                ordered
+                  .filterNot { it in finished }
+                  .filterNot { cachingSessionRegistry.isScheduled(it) }
+
+              Timber.d("Series $seriesId: caching ${queued.size} of ${ordered.size} books, ${finished.size} finished")
+
+              queued.forEach { bookId ->
+                enqueue(
+                  ContentCachingTask(
+                    itemId = bookId,
+                    options = AllItemsDownloadOption,
+                    currentPosition = 0.0,
+                    libraryType = mediaItem.libraryType,
+                    sequential = true,
+                    seriesId = seriesId,
+                  ),
+                )
+              }
             },
             onFailure = {
               Timber.e("Unable to fetch series $seriesId for caching: ${it.code}")
@@ -186,10 +197,10 @@ class CachingModelView
     fun stopCaching(item: DetailedItem) {
       Timber.d("User action: stopCaching ${item.id}")
 
-      cachingSessionRegistry.cancel(item.id)
+      val stopped = cachingSessionRegistry.cancelGroupOf(item.id)
 
       viewModelScope.launch {
-        contentCachingProgress.emit(item.id, CacheState(CacheStatus.Idle))
+        stopped.forEach { contentCachingProgress.emit(it, CacheState(CacheStatus.Idle)) }
       }
     }
 

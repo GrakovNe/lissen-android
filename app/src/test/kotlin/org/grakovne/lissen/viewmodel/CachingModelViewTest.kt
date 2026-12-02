@@ -192,17 +192,33 @@ class CachingModelViewTest {
 
         viewModel.stopCaching(item)
 
-        verify { cachingSessionRegistry.cancel("book-1") }
+        verify { cachingSessionRegistry.cancelGroupOf("book-1") }
       }
 
     @Test
     fun `stopCaching emits Idle state for the item`() =
       runTest(testDispatcher) {
         val item = detailedItem(id = "book-1")
+        every { cachingSessionRegistry.cancelGroupOf("book-1") } returns listOf("book-1")
 
         viewModel.stopCaching(item)
 
         coVerify { contentCachingProgress.emit("book-1", CacheState(CacheStatus.Idle)) }
+      }
+
+    @Test
+    fun `stopCaching emits Idle for every book of the series`() =
+      runTest(testDispatcher) {
+        val item = detailedItem(id = "book-1")
+        every { cachingSessionRegistry.cancelGroupOf("book-1") } returns listOf("book-1", "book-2", "book-3")
+
+        viewModel.stopCaching(item)
+
+        coVerify(exactly = 1) {
+          contentCachingProgress.emit("book-1", CacheState(CacheStatus.Idle))
+          contentCachingProgress.emit("book-2", CacheState(CacheStatus.Idle))
+          contentCachingProgress.emit("book-3", CacheState(CacheStatus.Idle))
+        }
       }
 
     @Test
@@ -299,9 +315,8 @@ class CachingModelViewTest {
 
     @Test
     fun `enqueues every book of the series in series order, in full and one at a time`() {
-      coEvery {
-        mediaProvider.fetchSeriesItems("lib-1", "series-1", LibraryType.LIBRARY, includeFinished = true)
-      } returns OperationResult.Success(listOf(book("book-3", "Saga #3"), book("book-1", "Saga #1"), book("book-2", "Saga #2")))
+      coEvery { mediaProvider.fetchSeriesItems("lib-1", "series-1", LibraryType.LIBRARY, includeFinished = false) } returns
+        OperationResult.Success(listOf(book("book-3", "Saga #3"), book("book-1", "Saga #1"), book("book-2", "Saga #2")))
 
       viewModel.cacheSeries(detailedItem(series = listOf(BookSeries("1", "Saga", "series-1"))))
 
@@ -309,7 +324,41 @@ class CachingModelViewTest {
       assertTrue(enqueued.all { it.options == AllItemsDownloadOption })
       assertTrue(enqueued.all { it.sequential })
       assertTrue(enqueued.all { it.libraryType == LibraryType.LIBRARY })
+      assertTrue(enqueued.all { it.seriesId == "series-1" })
     }
+
+    @Test
+    fun `skips books the user already finished`() {
+      coEvery { mediaProvider.fetchSeriesItems(any(), any(), any(), any()) } returns
+        OperationResult.Success(listOf(book("book-1", "Saga #1"), book("book-2", "Saga #2"), book("book-3", "Saga #3")))
+      coEvery { localCacheRepository.fetchFinishedBookIds(listOf("book-1", "book-2", "book-3")) } returns setOf("book-2")
+
+      viewModel.cacheSeries(detailedItem(series = listOf(BookSeries("1", "Saga", "series-1"))))
+
+      assertEquals(listOf("book-1", "book-3"), enqueued.map { it.itemId })
+    }
+
+    @Test
+    fun `skips books that are already scheduled so a second tap does not restart them`() {
+      coEvery { mediaProvider.fetchSeriesItems(any(), any(), any(), any()) } returns
+        OperationResult.Success(listOf(book("book-1", "Saga #1"), book("book-2", "Saga #2")))
+      every { cachingSessionRegistry.isScheduled("book-1") } returns true
+
+      viewModel.cacheSeries(detailedItem(series = listOf(BookSeries("1", "Saga", "series-1"))))
+
+      assertEquals(listOf("book-2"), enqueued.map { it.itemId })
+    }
+
+    @Test
+    fun `reports an error instead of downloading the playing book when the series is empty`() =
+      runTest(testDispatcher) {
+        coEvery { mediaProvider.fetchSeriesItems(any(), any(), any(), any()) } returns OperationResult.Success(emptyList())
+
+        viewModel.cacheSeries(detailedItem(series = listOf(BookSeries("1", "Saga", "series-1"))))
+
+        assertTrue(enqueued.isEmpty())
+        coVerify { contentCachingProgress.emit("book-1", CacheState(CacheStatus.Error)) }
+      }
 
     @Test
     fun `does nothing for a book outside any series`() {

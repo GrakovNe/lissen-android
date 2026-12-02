@@ -42,6 +42,69 @@ class CachingSessionRegistryTest {
   }
 
   @Nested
+  inner class Series {
+    @Test
+    fun `cancelGroupOf cancels every book queued as part of the series`() {
+      val jobs =
+        listOf("book-1", "book-2", "book-3").associateWith {
+          Job().also { job -> registry.register(it, job, seriesId = "series-1") }
+        }
+
+      val cancelled = registry.cancelGroupOf("book-2")
+
+      assertEquals(setOf("book-1", "book-2", "book-3"), cancelled.toSet())
+      assertTrue(jobs.values.all { it.isCancelled })
+      assertFalse(registry.inProgress())
+    }
+
+    @Test
+    fun `cancelGroupOf of an ungrouped item cancels only it`() {
+      val grouped = Job()
+      val standalone = Job()
+      registry.register("book-1", grouped, seriesId = "series-1")
+      registry.register("book-2", standalone)
+
+      val cancelled = registry.cancelGroupOf("book-2")
+
+      assertEquals(listOf("book-2"), cancelled)
+      assertTrue(standalone.isCancelled)
+      assertFalse(grouped.isCancelled)
+      assertTrue(registry.inProgress())
+    }
+
+    @Test
+    fun `cancelGroupOf of an unknown item returns it and cancels nothing`() {
+      assertEquals(listOf("book-9"), registry.cancelGroupOf("book-9"))
+    }
+
+    @Test
+    fun `isScheduled covers pending and settled items only while scheduled`() {
+      val job = Job()
+      registry.register("book-1", job, seriesId = "series-1")
+
+      assertTrue(registry.isScheduled("book-1"))
+      assertFalse(registry.isScheduled("book-2"))
+
+      registry.settle("book-1", job)
+
+      assertFalse(registry.isScheduled("book-1"))
+    }
+
+    @Test
+    fun `drainAll forgets series groups`() {
+      registry.register("book-1", Job(), seriesId = "series-1")
+      registry.register("book-2", Job(), seriesId = "series-1")
+      registry.drainAll()
+
+      val standalone = Job()
+      registry.register("book-1", standalone)
+
+      assertEquals(listOf("book-1"), registry.cancelGroupOf("book-1"))
+      assertTrue(standalone.isCancelled)
+    }
+  }
+
+  @Nested
   inner class Settle {
     @Test
     fun `settle with registered job clears in progress`() {

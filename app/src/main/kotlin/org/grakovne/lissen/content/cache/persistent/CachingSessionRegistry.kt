@@ -14,15 +14,45 @@ class CachingSessionRegistry
     private val jobs = mutableMapOf<String, Job>()
     private val statuses = LinkedHashMap<String, Pair<DetailedItem, CacheState>>()
     private val pending = mutableSetOf<String>()
+    private val itemSeries = mutableMapOf<String, String>()
+    private val seriesItems = mutableMapOf<String, MutableSet<String>>()
     private var errorMarked = false
 
     fun register(
       itemId: String,
       job: Job,
+      seriesId: String? = null,
     ) {
       jobs.remove(itemId)?.cancel()
       jobs[itemId] = job
       pending.add(itemId)
+
+      if (seriesId != null) {
+        itemSeries[itemId] = seriesId
+        seriesItems.getOrPut(seriesId) { mutableSetOf() }.add(itemId)
+      }
+    }
+
+    fun isScheduled(itemId: String): Boolean = jobs.containsKey(itemId) || pending.contains(itemId)
+
+    /** Cancels the item and, when it belongs to a series, every other book queued as part of it. */
+    fun cancelGroupOf(itemId: String): List<String> {
+      val seriesId = itemSeries[itemId]
+
+      val targets =
+        when (seriesId) {
+          null -> listOf(itemId)
+          else -> (seriesItems[seriesId]?.toList() ?: emptyList()) + itemId
+        }.distinct()
+
+      targets.forEach { cancel(it) }
+
+      if (seriesId != null) {
+        seriesItems.remove(seriesId)
+        targets.forEach { itemSeries.remove(it) }
+      }
+
+      return targets
     }
 
     fun cancel(itemId: String): Boolean {
@@ -96,6 +126,8 @@ class CachingSessionRegistry
       pending.clear()
       statuses.clear()
       jobs.clear()
+      itemSeries.clear()
+      seriesItems.clear()
       errorMarked = false
     }
   }

@@ -10,4 +10,5 @@ data class ContentCachingTask(
   val currentPosition: Double,
   val libraryType: LibraryType? = null,
   val sequential: Boolean = false,
+  val seriesId: String? = null,
 ) : Serializable

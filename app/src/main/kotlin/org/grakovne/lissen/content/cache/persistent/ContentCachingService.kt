@@ -120,7 +120,10 @@ class ContentCachingService : LifecycleService() {
         }
       }
 
-    registry.register(task.itemId, job)
+    registry.register(task.itemId, job, task.seriesId)
+
+    // a queued sequential task has no progress of its own yet, so the sheet would hide its stop control
+    lifecycleScope.launch { cacheProgressBus.emit(task.itemId, CacheState(CacheStatus.Caching)) }
 
     job.invokeOnCompletion {
       if (stopping.not() && registry.inProgress().not()) {
