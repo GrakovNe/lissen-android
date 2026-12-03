@@ -297,4 +297,5 @@
     <string name="playing_finished_see_all_author">作者更多作品</string>
     <string name="playing_finished_see_all_library">返回媒体库</string>
     <string name="tree_node_new">新</string>
+    <string name="downloads_menu_download_option_entire_series">整个系列</string>
 </resources>
