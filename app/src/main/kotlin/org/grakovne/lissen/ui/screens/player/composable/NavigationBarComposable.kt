@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import org.grakovne.lissen.R
 import org.grakovne.lissen.content.cache.persistent.CacheState
@@ -67,6 +68,12 @@ fun NavigationBarComposable(
   val hasEpisodes = book.chapters.isNotEmpty()
 
   val isMetadataCached by remember(book.id) { contentCachingModelView.provideCacheState(book.id) }.collectAsState(initial = false)
+  val downloadableSeriesId = book.downloadableSeries()?.id
+  val isSeriesCaching by remember(downloadableSeriesId) {
+    downloadableSeriesId
+      ?.let { contentCachingModelView.provideSeriesCachingState(it) }
+      ?: flowOf(false)
+  }.collectAsState(initial = false)
   val totalPosition by playerViewModel.totalPosition.collectAsState()
   val remainingChapters = (book.chapters.size - calculateChapterIndex(book, totalPosition)).coerceAtLeast(1)
 
@@ -241,7 +248,7 @@ fun NavigationBarComposable(
           libraryType = libraryType,
           hasCachedEpisodes = isMetadataCached,
           isForceCache = contentCachingModelView.localCacheUsing(),
-          cachingInProgress = cacheProgress.status is CacheStatus.Caching,
+          cachingInProgress = cacheProgress.status is CacheStatus.Caching || isSeriesCaching,
           chaptersCount = contentCachingModelView.getDownloadChaptersCount(),
           maxChaptersCount = remainingChapters,
           onChaptersCountChanged = { contentCachingModelView.saveDownloadChaptersCount(it) },
@@ -279,7 +286,7 @@ fun NavigationBarComposable(
               }
           },
           onDismissRequest = { downloadsExpanded = false },
-          seriesAvailable = book.downloadableSeries() != null,
+          seriesAvailable = downloadableSeriesId != null,
           onRequestedSeriesDownload = {
             playerViewModel.book.value?.let { contentCachingModelView.cacheSeries(it) }
           },

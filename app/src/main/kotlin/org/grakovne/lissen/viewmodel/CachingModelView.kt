@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.grakovne.lissen.common.sortedBySeriesPosition
@@ -116,8 +117,9 @@ class CachingModelView
     }
 
     /**
-     * Downloads every book of the item's series in full, in series order and one book at a time.
-     * Chapters already on the device are skipped by the caching manager, so re-running it only fetches what is missing.
+     * Downloads the item's series in full, in series order and one book at a time. Books the user has finished are
+     * skipped (except the open one), as are books already downloading or queued; chapters already on the device are
+     * skipped by the caching manager, so running it again only fetches what is missing.
      */
     fun cacheSeries(mediaItem: DetailedItem) {
       val series = mediaItem.downloadableSeries() ?: return
@@ -140,17 +142,17 @@ class CachingModelView
                 .map { it.id }
                 .ifEmpty { listOf(mediaItem.id) }
                 .distinct()
-                .forEach { bookId ->
-                  enqueue(
-                    ContentCachingTask(
-                      itemId = bookId,
-                      options = AllItemsDownloadOption,
-                      currentPosition = 0.0,
-                      libraryType = mediaItem.libraryType,
-                      sequential = true,
-                    ),
+                .map { bookId ->
+                  ContentCachingTask(
+                    itemId = bookId,
+                    options = AllItemsDownloadOption,
+                    currentPosition = 0.0,
+                    libraryType = mediaItem.libraryType,
+                    seriesId = seriesId,
+                    skipFinished = bookId != mediaItem.id,
                   )
-                }
+                }.firstOrNull { requestStart(it).not() }
+                ?.let { contentCachingProgress.emit(mediaItem.id, CacheState(CacheStatus.Error)) }
             },
             onFailure = {
               Timber.e("Unable to fetch series $seriesId for caching: ${it.code}")
@@ -161,18 +163,25 @@ class CachingModelView
     }
 
     private fun enqueue(task: ContentCachingTask) {
+      if (requestStart(task).not()) {
+        viewModelScope.launch {
+          contentCachingProgress.emit(task.itemId, CacheState(CacheStatus.Error))
+        }
+      }
+    }
+
+    private fun requestStart(task: ContentCachingTask): Boolean {
       val intent =
         Intent(context, ContentCachingService::class.java).apply {
           action = ContentCachingService.CACHE_ITEM_ACTION
           putExtra(ContentCachingService.CACHING_TASK_EXTRA, task as Serializable)
         }
 
-      if (ContentCachingService.requestStart(context, intent).not()) {
-        viewModelScope.launch {
-          contentCachingProgress.emit(task.itemId, CacheState(CacheStatus.Error))
-        }
-      }
+      return ContentCachingService.requestStart(context, intent)
     }
+
+    /** Whether any book of [seriesId] is downloading or waiting for its turn. */
+    fun provideSeriesCachingState(seriesId: String): Flow<Boolean> = cachingSessionRegistry.activeSeries.map { seriesId in it }
 
     fun getProgress(bookId: String) =
       _bookCachingProgress
@@ -188,8 +197,18 @@ class CachingModelView
 
       cachingSessionRegistry.cancel(item.id)
 
+      // a series download is stopped as a whole, including the books still waiting for their turn
+      val seriesItems =
+        item
+          .downloadableSeries()
+          ?.id
+          ?.let { cachingSessionRegistry.cancelSeries(it) }
+          ?: emptyList()
+
       viewModelScope.launch {
-        contentCachingProgress.emit(item.id, CacheState(CacheStatus.Idle))
+        (listOf(item.id) + seriesItems)
+          .distinct()
+          .forEach { contentCachingProgress.emit(it, CacheState(CacheStatus.Idle)) }
       }
     }
 

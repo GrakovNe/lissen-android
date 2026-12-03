@@ -46,7 +46,7 @@ class ContentCachingService : LifecycleService() {
   @Volatile
   private var stopping = false
 
-  // sequential tasks (a whole series) take turns, so a long series is fetched one book at a time
+  // series tasks take turns, so a long series is fetched one book at a time
   private val sequentialLock = Mutex()
 
   override fun onStartCommand(
@@ -87,9 +87,12 @@ class ContentCachingService : LifecycleService() {
   private fun abortCaching(rejectedItemId: String? = null) {
     stopping = true
 
-    val interrupted = (registry.drainAll() + listOfNotNull(rejectedItemId)).distinct()
+    // series books that never got their turn were not downloading, so they go back to idle instead of failing
+    val notStarted = registry.queuedItems() - setOfNotNull(rejectedItemId)
+    val interrupted = (registry.drainAll() + listOfNotNull(rejectedItemId)).distinct() - notStarted
 
     lifecycleScope.launch {
+      notStarted.forEach { cacheProgressBus.emit(it, CacheState(CacheStatus.Idle)) }
       interrupted.forEach { cacheProgressBus.emit(it, CacheState(CacheStatus.Error)) }
 
       if (stopping) {
@@ -110,17 +113,30 @@ class ContentCachingService : LifecycleService() {
       return
     }
 
-    Timber.d("Starting caching for ${task.itemId}: option=${task.options}")
+    if (task.seriesId != null && registry.isRegistered(task.itemId)) {
+      Timber.d("Skipping series caching for ${task.itemId}: already downloading or queued")
+      return
+    }
+
+    Timber.d("Starting caching for ${task.itemId}: option=${task.options}, series=${task.seriesId}")
 
     val job =
       lifecycleScope.launch(start = CoroutineStart.LAZY) {
-        when (task.sequential) {
-          true -> sequentialLock.withLock { fetchAndCache(task) }
-          false -> fetchAndCache(task)
+        when (task.seriesId) {
+          null -> {
+            fetchAndCache(task)
+          }
+
+          else -> {
+            sequentialLock.withLock {
+              registry.markStarted(task.itemId)
+              fetchAndCache(task)
+            }
+          }
         }
       }
 
-    registry.register(task.itemId, job)
+    registry.register(task.itemId, job, task.seriesId)
 
     job.invokeOnCompletion {
       if (stopping.not() && registry.inProgress().not()) {
@@ -135,7 +151,12 @@ class ContentCachingService : LifecycleService() {
     mediaProvider
       .fetchBook(task.itemId, task.libraryType)
       .foldAsync(
-        onSuccess = { item -> cacheFetchedItem(item, task) },
+        onSuccess = { item ->
+          when (task.skipFinished && item.progress?.isFinished == true) {
+            true -> skipFinished(item)
+            false -> cacheFetchedItem(item, task)
+          }
+        },
         onFailure = {
           Timber.e("Unable to fetch book ${task.itemId} for caching: ${it.code}")
           registry.markError()
@@ -143,6 +164,12 @@ class ContentCachingService : LifecycleService() {
           cacheProgressBus.emit(task.itemId, CacheState(CacheStatus.Error))
         },
       )
+  }
+
+  private suspend fun skipFinished(item: DetailedItem) {
+    Timber.d("Skipping caching for ${item.id}: already finished")
+    registry.settle(item.id, currentCoroutineContext().job)
+    cacheProgressBus.emit(item.id, CacheState(CacheStatus.Idle))
   }
 
   private suspend fun cacheFetchedItem(

@@ -14,6 +14,8 @@ import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -45,6 +47,7 @@ import org.grakovne.lissen.persistence.preferences.LibraryPreferences
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
@@ -298,7 +301,7 @@ class CachingModelViewTest {
     }
 
     @Test
-    fun `enqueues every book of the series in series order, in full and one at a time`() {
+    fun `enqueues every book of the series in series order, in full, as one series`() {
       coEvery {
         mediaProvider.fetchSeriesItems("lib-1", "series-1", LibraryType.LIBRARY, includeFinished = true)
       } returns OperationResult.Success(listOf(book("book-3", "Saga #3"), book("book-1", "Saga #1"), book("book-2", "Saga #2")))
@@ -307,9 +310,56 @@ class CachingModelViewTest {
 
       assertEquals(listOf("book-1", "book-2", "book-3"), enqueued.map { it.itemId })
       assertTrue(enqueued.all { it.options == AllItemsDownloadOption })
-      assertTrue(enqueued.all { it.sequential })
+      assertTrue(enqueued.all { it.seriesId == "series-1" })
       assertTrue(enqueued.all { it.libraryType == LibraryType.LIBRARY })
     }
+
+    @Test
+    fun `skips finished books except the open one`() {
+      coEvery { mediaProvider.fetchSeriesItems(any(), any(), any(), any()) } returns
+        OperationResult.Success(listOf(book("book-1", "Saga #1"), book("book-2", "Saga #2")))
+
+      viewModel.cacheSeries(detailedItem(id = "book-2", series = listOf(BookSeries("2", "Saga", "series-1"))))
+
+      assertEquals(mapOf("book-1" to true, "book-2" to false), enqueued.associate { it.itemId to it.skipFinished })
+    }
+
+    @Test
+    fun `stops queuing and reports once when the download service cannot start`() =
+      runTest(testDispatcher) {
+        every { ContentCachingService.requestStart(any(), any()) } returns false
+        coEvery { mediaProvider.fetchSeriesItems(any(), any(), any(), any()) } returns
+          OperationResult.Success(listOf(book("book-1", "Saga #1"), book("book-2", "Saga #2")))
+
+        viewModel.cacheSeries(detailedItem(id = "book-2", series = listOf(BookSeries("2", "Saga", "series-1"))))
+
+        assertEquals(listOf("book-1"), enqueued.map { it.itemId })
+        coVerify(exactly = 1) { contentCachingProgress.emit(any(), CacheState(CacheStatus.Error)) }
+        coVerify { contentCachingProgress.emit("book-2", CacheState(CacheStatus.Error)) }
+      }
+
+    @Test
+    fun `stopping the open book stops the rest of its series`() =
+      runTest(testDispatcher) {
+        every { cachingSessionRegistry.cancelSeries("series-1") } returns listOf("book-1", "book-2", "book-3")
+
+        viewModel.stopCaching(detailedItem(series = listOf(BookSeries("1", "Saga", "series-1"))))
+
+        verify { cachingSessionRegistry.cancel("book-1") }
+        verify { cachingSessionRegistry.cancelSeries("series-1") }
+        listOf("book-1", "book-2", "book-3").forEach {
+          coVerify(exactly = 1) { contentCachingProgress.emit(it, CacheState(CacheStatus.Idle)) }
+        }
+      }
+
+    @Test
+    fun `series caching state follows the registry`() =
+      runTest(testDispatcher) {
+        every { cachingSessionRegistry.activeSeries } returns MutableStateFlow(setOf("series-1"))
+
+        assertTrue(viewModel.provideSeriesCachingState("series-1").first())
+        assertFalse(viewModel.provideSeriesCachingState("series-2").first())
+      }
 
     @Test
     fun `does nothing for a book outside any series`() {
@@ -340,11 +390,11 @@ class CachingModelViewTest {
       }
 
     @Test
-    fun `single book downloads stay parallel`() {
+    fun `single book downloads are not series downloads`() {
       viewModel.cache(detailedItem(), 0.0, CurrentItemDownloadOption)
 
       assertEquals(1, enqueued.size)
-      assertFalse(enqueued.single().sequential)
+      assertNull(enqueued.single().seriesId)
     }
 
     private fun book(

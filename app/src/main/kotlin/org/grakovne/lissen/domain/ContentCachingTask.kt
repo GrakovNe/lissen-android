@@ -9,5 +9,7 @@ data class ContentCachingTask(
   val options: DownloadOption,
   val currentPosition: Double,
   val libraryType: LibraryType? = null,
-  val sequential: Boolean = false,
+  // set for a series download: its books are fetched one at a time and can be stopped together
+  val seriesId: String? = null,
+  val skipFinished: Boolean = false,
 ) : Serializable
