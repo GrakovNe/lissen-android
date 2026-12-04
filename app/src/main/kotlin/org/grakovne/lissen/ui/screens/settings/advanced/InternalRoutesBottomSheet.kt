@@ -1,7 +1,6 @@
 package org.grakovne.lissen.ui.screens.settings.advanced
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -55,6 +54,8 @@ import org.grakovne.lissen.ui.components.LissenModalBottomSheet
  * There is no switch to turn this on and no order to arrange: every address listed is tried, and the
  * first one the server answers on is used. Whether the app is reachable over the local network is a
  * property of the network the phone is on, not something the listener has to manage per network.
+ *
+ * An empty list is left empty rather than explained: the row above it already says what to do.
  */
 @Composable
 fun InternalRoutesBottomSheet(
@@ -124,19 +125,13 @@ fun InternalRoutesBottomSheet(
         onSubmit = { submitRoute() },
       )
 
-      if (routes.isEmpty()) {
-        EmptyState()
-      } else {
+      routes.forEach { route ->
         HorizontalDivider()
 
-        routes.forEach { route ->
-          RouteRow(
-            route = route,
-            onDelete = { onDeleteRoute(route) },
-          )
-
-          HorizontalDivider()
-        }
+        RouteRow(
+          route = route,
+          onDelete = { onDeleteRoute(route) },
+        )
       }
     }
   }
@@ -260,34 +255,6 @@ private fun RouteRow(
         modifier = Modifier.size(24.dp),
       )
     }
-  }
-}
-
-@Composable
-private fun EmptyState() {
-  Column(
-    modifier =
-      Modifier
-        .fillMaxWidth()
-        .padding(horizontal = 24.dp, vertical = 28.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.Center,
-  ) {
-    Text(
-      text = stringResource(R.string.local_route_empty),
-      style = typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-      color = colorScheme.onSurface,
-      textAlign = TextAlign.Center,
-    )
-
-    Spacer(modifier = Modifier.height(6.dp))
-
-    Text(
-      text = stringResource(R.string.local_route_empty_hint),
-      style = typography.bodySmall,
-      color = colorScheme.onSurfaceVariant,
-      textAlign = TextAlign.Center,
-    )
   }
 }
 
