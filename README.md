@@ -11,7 +11,7 @@
 
 From **18 December 2026** to **11 January 2027**, I will be away celebrating my annual Russian holidays. During this period, I will not be able to work on the project.
 
-After **11 January 2026**, I will return, and we will **continue** building a clean, reliable, and beautiful audiobook application together.
+After **11 January 2027**, I will return, and we will **continue** building a clean, reliable, and beautiful audiobook application together.
 
 Wishing everyone a warm and joyful holiday season
 
