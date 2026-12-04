@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -37,11 +36,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.grakovne.lissen.R
@@ -105,16 +102,20 @@ fun InternalRoutesBottomSheet(
       onDismiss()
     },
   ) {
-    Column(modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 16.dp)) {
+    Column(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .padding(bottom = 16.dp)
+          .padding(start = 4.dp, end = 4.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
       Text(
         text = stringResource(R.string.settings_screen_internal_connection_url_title),
-        style = typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-        textAlign = TextAlign.Center,
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp, bottom = 4.dp),
+        style = typography.bodyLarge,
       )
+
+      Spacer(modifier = Modifier.height(8.dp))
 
       AddRouteRow(
         isAdding = isAdding,
@@ -158,7 +159,7 @@ private fun AddRouteRow(
     Column(modifier = Modifier.weight(1f)) {
       Text(
         text = stringResource(R.string.local_route_add),
-        style = typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+        style = typography.bodyMedium,
         color = colorScheme.primary,
       )
 
