@@ -33,8 +33,10 @@ class NetworkServiceTest {
   private fun capabilities(
     wifi: Boolean = false,
     cellular: Boolean = false,
+    vpn: Boolean = false,
     internet: Boolean = true,
   ) = mockk<NetworkCapabilities> {
+    every { hasTransport(NetworkCapabilities.TRANSPORT_VPN) } returns vpn
     every { hasTransport(NetworkCapabilities.TRANSPORT_WIFI) } returns wifi
     every { hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) } returns cellular
     every { hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) } returns internet
@@ -122,6 +124,24 @@ class NetworkServiceTest {
       assertFalse(networkService.networkAvailable.value)
     }
 
+    @Test
+    fun `every change of the default network starts a new generation`() {
+      val wifi = network(1L)
+      val cellular = network(2L)
+      val initial = networkService.getNetworkGeneration()
+
+      networkService.defaultNetworkCallback.onAvailable(wifi)
+      val onWifi = networkService.getNetworkGeneration()
+
+      networkService.defaultNetworkCallback.onAvailable(cellular)
+      networkService.defaultNetworkCallback.onLost(wifi)
+      val onCellular = networkService.getNetworkGeneration()
+
+      networkService.defaultNetworkCallback.onLost(cellular)
+      val offline = networkService.getNetworkGeneration()
+
+      assertEquals(4, setOf(initial, onWifi, onCellular, offline).size)
+    }
   }
 
   @Nested
@@ -161,5 +181,47 @@ class NetworkServiceTest {
     }
   }
 
+  @Nested
+  inner class PrivateAddressReachability {
+    @Test
+    fun `wifi reaches private addresses`() {
+      activeNetwork(capabilities(wifi = true))
 
+      assertTrue(networkService.reachesPrivateAddresses())
+    }
+
+    @Test
+    fun `ethernet reaches private addresses`() {
+      activeNetwork(capabilities())
+
+      assertTrue(networkService.reachesPrivateAddresses())
+    }
+
+    @Test
+    fun `cellular does not reach private addresses`() {
+      activeNetwork(capabilities(cellular = true))
+
+      assertFalse(networkService.reachesPrivateAddresses())
+    }
+
+    @Test
+    fun `a vpn over cellular reaches private addresses`() {
+      activeNetwork(capabilities(cellular = true, vpn = true))
+
+      assertTrue(networkService.reachesPrivateAddresses())
+    }
+
+    @Test
+    fun `nothing is reachable without an active network`() {
+      every { connectivityManager.activeNetwork } returns null
+
+      assertFalse(networkService.reachesPrivateAddresses())
+    }
+
+    private fun activeNetwork(capabilities: NetworkCapabilities) {
+      val network = mockk<Network>()
+      every { connectivityManager.activeNetwork } returns network
+      every { connectivityManager.getNetworkCapabilities(network) } returns capabilities
+    }
+  }
 }

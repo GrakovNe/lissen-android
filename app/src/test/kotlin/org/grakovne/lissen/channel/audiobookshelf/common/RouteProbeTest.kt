@@ -8,209 +8,221 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import org.grakovne.lissen.channel.audiobookshelf.common.api.RequestHeadersProvider
 import org.grakovne.lissen.domain.connection.LocalUrl
+import org.grakovne.lissen.domain.connection.ServerRequestHeader
 import org.grakovne.lissen.persistence.preferences.ConnectionPreferences
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.net.ServerSocket
+import java.time.Duration
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 
-/**
- * The probe is exercised against real HTTP servers rather than a mocked client: whether an address
- * runs the server is decided by sockets, status codes and response bodies, and a mock would only
- * restate the code under test.
- */
 class RouteProbeTest {
   private val context = mockk<Context>(relaxed = true)
   private val connection = mockk<ConnectionPreferences>(relaxed = true)
+  private val requestHeadersProvider = mockk<RequestHeadersProvider>()
 
   private val servers = mutableListOf<MockWebServer>()
+  private val unansweredRequests = CountDownLatch(1)
+
   private lateinit var probe: RouteProbe
 
   @BeforeEach
   fun setUp() {
     every { connection.getSslBypass() } returns true
     every { connection.getClientCertAlias() } returns null
+    every { requestHeadersProvider.fetchRequestHeaders() } returns emptyList()
 
-    probe = RouteProbe(context, connection)
+    probe = RouteProbe(context, connection, requestHeadersProvider)
   }
 
   @AfterEach
   fun tearDown() {
+    unansweredRequests.countDown()
     servers.forEach { it.close() }
   }
 
   @Test
   fun `finds nothing when no addresses are configured`() {
-    assertNull(runBlocking { probe.firstServing(emptyList()) })
+    assertNull(firstServing())
   }
 
   @Test
   fun `finds the address the server answers on`() {
-    val server = startServer(ABS_RESPONSE)
+    val server = audiobookshelf()
 
-    assertEquals(server.url("/").toString(), runBlocking { probe.firstServing(listOf(localUrl(server))) }?.route)
+    assertEquals(localUrl(server), firstServing(localUrl(server)))
   }
 
   @Test
   fun `finds nothing when nobody is listening`() {
-    val dead = LocalUrl(route = "http://127.0.0.1:${deadPort()}/")
+    val dead = LocalUrl(route = "http://127.0.0.1:${unusedPort()}/")
 
-    assertNull(runBlocking { probe.firstServing(listOf(dead)) })
+    assertNull(firstServing(dead))
   }
 
   @Test
   fun `asks the ping endpoint`() {
-    val server = startServer(ABS_RESPONSE)
+    val server = audiobookshelf()
 
-    runBlocking { probe.firstServing(listOf(localUrl(server))) }
+    firstServing(localUrl(server))
 
     assertEquals("/ping", server.takeRequest(2, TimeUnit.SECONDS)?.url?.encodedPath)
   }
 
   @Test
-  fun `rejects an error response`() {
-    val server = startServer(MockResponse.Builder().code(401).body("""{"success":true}""").build())
+  fun `asks the ping endpoint below the base path of the address`() {
+    val server = audiobookshelf()
+    val route = LocalUrl(route = server.url("/audiobookshelf/").toString())
 
-    assertNull(runBlocking { probe.firstServing(listOf(localUrl(server))) })
+    assertEquals(route, firstServing(route))
+    assertEquals("/audiobookshelf/ping", server.takeRequest(2, TimeUnit.SECONDS)?.url?.encodedPath)
   }
 
-  /**
-   * The regression this guards: a private address is probed on whatever network the phone is on, and
-   * something is usually listening there. A router admin page or a captive portal answers 200 with its
-   * own HTML, and accepting that would send every API call to a host that has no Audiobookshelf.
-   */
+  @Test
+  fun `asks with the configured request headers`() {
+    every { requestHeadersProvider.fetchRequestHeaders() } returns
+      listOf(
+        ServerRequestHeader("X-Proxy-Token", "secret"),
+        ServerRequestHeader("User-Agent", "Lissen-Test"),
+      )
+    val server = audiobookshelf()
+
+    firstServing(localUrl(server))
+
+    val request = server.takeRequest(2, TimeUnit.SECONDS)
+    assertEquals("secret", request?.headers?.get("X-Proxy-Token"))
+    assertEquals("Lissen-Test", request?.headers?.get("User-Agent"))
+  }
+
+  @Test
+  fun `rejects an error response`() {
+    val server = answering(response(code = 401, body = SUCCESS_BODY))
+
+    assertNull(firstServing(localUrl(server)))
+  }
+
   @Test
   fun `rejects a foreign server answering on the same address`() {
-    val router = startServer(MockResponse.Builder().code(200).body("<html><title>Router Setup</title></html>").build())
+    val router = answering(response(body = "<html><title>Router Setup</title></html>"))
 
-    assertNull(runBlocking { probe.firstServing(listOf(localUrl(router))) })
+    assertNull(firstServing(localUrl(router)))
   }
 
   @Test
-  fun `rejects a redirect, the way a captive portal answers`() {
+  fun `rejects a redirect even when it leads to a server`() {
+    val server = audiobookshelf()
     val portal =
-      startServer(
+      answering(
         MockResponse
           .Builder()
           .code(302)
-          .addHeader("Location", "http://portal.example/login")
+          .addHeader("Location", server.url("/ping").toString())
           .build(),
       )
 
-    assertNull(runBlocking { probe.firstServing(listOf(localUrl(portal))) })
+    assertNull(firstServing(localUrl(portal)))
   }
 
   @Test
-  fun `prefers the first configured address when several of them serve the server`() {
-    val first = startServer(ABS_RESPONSE)
-    val second = startServer(ABS_RESPONSE)
+  fun `skips an address that is not a url`() {
+    val server = audiobookshelf()
 
-    val chosen = runBlocking { probe.firstServing(listOf(localUrl(first), localUrl(second))) }
-
-    assertEquals(first.url("/").toString(), chosen?.route)
+    assertNull(firstServing(LocalUrl(route = "http://not a host/")))
+    assertEquals(localUrl(server), firstServing(LocalUrl(route = "http://not a host/"), localUrl(server)))
   }
 
   @Test
-  fun `falls through to the next address when the first one does not serve`() {
-    val foreign = startServer(MockResponse.Builder().code(200).body("<html>nginx</html>").build())
-    val server = startServer(ABS_RESPONSE)
+  fun `skips an address when a request header is malformed`() {
+    every { requestHeadersProvider.fetchRequestHeaders() } returns listOf(ServerRequestHeader("Bad Name\n", "value"))
+    val server = audiobookshelf()
 
-    val chosen = runBlocking { probe.firstServing(listOf(localUrl(foreign), localUrl(server))) }
-
-    assertEquals(server.url("/").toString(), chosen?.route)
+    assertNull(firstServing(localUrl(server)))
   }
 
-  /**
-   * Each server answers only once it has seen the other one's request, which can happen only if both
-   * are asked at the same time. A probe that went through the addresses one after another would block
-   * on the first forever and never ask the second, so nothing would be found.
-   */
   @Test
-  fun `asks every address at the same time`() {
-    val arrived = CountDownLatch(2)
-    val barrier =
+  fun `finds the serving address listed after a foreign one`() {
+    val foreign = answering(response(body = "<html>nginx</html>"))
+    val server = audiobookshelf()
+
+    assertEquals(localUrl(server), firstServing(localUrl(foreign), localUrl(server)))
+  }
+
+  @Test
+  fun `does not wait for an address that never answers once another one serves`() {
+    probe.timeout = 10.minutes
+    val silent = neverAnswering()
+    val server = audiobookshelf()
+
+    val chosen =
+      assertTimeoutPreemptively<LocalUrl?>(Duration.ofSeconds(5)) {
+        firstServing(localUrl(silent), localUrl(server))
+      }
+
+    assertEquals(localUrl(server), chosen)
+  }
+
+  @Test
+  fun `gives up on an address that never answers`() {
+    probe.timeout = 200.milliseconds
+    val silent = neverAnswering()
+
+    assertNull(firstServing(localUrl(silent)))
+  }
+
+  private fun firstServing(vararg routes: LocalUrl): LocalUrl? = runBlocking { probe.firstServing(routes.toList()) }
+
+  private fun audiobookshelf(): MockWebServer = answering(response(body = SUCCESS_BODY))
+
+  private fun answering(response: MockResponse): MockWebServer =
+    started(
+      object : Dispatcher() {
+        override fun dispatch(request: RecordedRequest): MockResponse = response
+      },
+    )
+
+  private fun neverAnswering(): MockWebServer =
+    started(
       object : Dispatcher() {
         override fun dispatch(request: RecordedRequest): MockResponse {
-          arrived.countDown()
-          arrived.await(5, TimeUnit.SECONDS)
-          return ABS_RESPONSE
+          unansweredRequests.await()
+          return response(code = 503, body = "")
         }
-      }
-
-    val first = MockWebServer().apply { dispatcher = barrier }
-    val second = MockWebServer().apply { dispatcher = barrier }
-    first.start()
-    second.start()
-    servers.addAll(listOf(first, second))
-
-    val chosen = runBlocking { probe.firstServing(listOf(localUrl(first), localUrl(second))) }
-
-    assertEquals(first.url("/").toString(), chosen?.route)
-  }
-
-  /**
-   * The point of cancelling the tail: the second address is slow enough that waiting for it would push
-   * the whole probe past the first one's timeout. The answer must arrive without that wait, otherwise
-   * the probe costs the slowest address rather than the chosen one.
-   */
-  @Test
-  fun `does not wait for the addresses below the one it chose`() {
-    val server = startServer(ABS_RESPONSE)
-
-    val slow =
-      MockWebServer().apply {
-        dispatcher =
-          object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse =
-              MockResponse
-                .Builder()
-                .code(200)
-                .body("""{"success":true}""")
-                .headersDelay(10, TimeUnit.SECONDS)
-                .build()
-          }
-        start()
-      }
-    servers.add(slow)
-
-    val startedAt = System.currentTimeMillis()
-    val chosen = runBlocking { probe.firstServing(listOf(localUrl(server), localUrl(slow))) }
-    val elapsed = System.currentTimeMillis() - startedAt
-
-    assertEquals(server.url("/").toString(), chosen?.route)
-    assertTrue(
-      elapsed < TIMEOUT_MILLIS,
-      "probe waited for the slow address: took ${elapsed}ms, timeout is ${TIMEOUT_MILLIS}ms",
+      },
     )
-  }
 
-  private fun startServer(response: MockResponse): MockWebServer =
+  private fun started(dispatcher: Dispatcher): MockWebServer =
     MockWebServer().apply {
-      enqueue(response)
+      this.dispatcher = dispatcher
       start()
       servers.add(this)
     }
 
-  private fun localUrl(server: MockWebServer) = LocalUrl(route = server.url("/").toString())
+  private fun response(
+    code: Int = 200,
+    body: String,
+  ): MockResponse =
+    MockResponse
+      .Builder()
+      .code(code)
+      .body(body)
+      .build()
 
-  /** A port the OS hands out and immediately releases, so nothing is listening on it. */
-  private fun deadPort(): Int = ServerSocket(0).use { it.localPort }
+  private val routes = mutableMapOf<MockWebServer, LocalUrl>()
+
+  private fun localUrl(server: MockWebServer) = routes.getOrPut(server) { LocalUrl(route = server.url("/").toString()) }
+
+  private fun unusedPort(): Int = ServerSocket(0).use { it.localPort }
 
   companion object {
-    private const val TIMEOUT_MILLIS = 3_000L
-
-    /** What Audiobookshelf answers on /ping. */
-    private val ABS_RESPONSE: MockResponse =
-      MockResponse
-        .Builder()
-        .code(200)
-        .body("""{"success":true}""")
-        .build()
+    private const val SUCCESS_BODY = """{"success":true}"""
   }
 }

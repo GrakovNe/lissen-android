@@ -129,9 +129,6 @@
     <string name="library_type_library">Libri</string>
     <string name="library_type_podcast">Podcast</string>
     <string name="settings_screen_internal_connection_url_title">Indirizzo server rete locale</string>
-    <string name="local_url_hint_ssid_name">Nome rete WiFi</string>
-    <string name="location_permission_request_hint">L\'app necessita dell\'accesso alla posizione per rilevare il nome del Wi-Fi</string>
-    <string name="permission_request_grant_button">Consenti</string>
     <string name="settings_screen_clear_thumbnail_cache_title">Pulisci cache anteprime</string>
     <string name="settings_screen_clear_thumbnail_cache_hint">Rimuovi le anteprime in cache per liberare spazio</string>
     <string name="settings_screen_clear_thumbnail_cache_success_toast">Cache delle anteprime pulita</string>
@@ -203,7 +200,6 @@
     <string name="settings_screen_default_sleep_timer_title">Timer di spegnimento predefinito durante la riproduzione</string>
     <string name="settings_screen_audio_focus_loss_policy_title">Riproduzione nella notifica</string>
     <string name="settings_screen_audio_focus_loss_policy_option_lower_volume">Abbassa volume</string>
-    <string name="local_network_permission_request_hint">L\'app richiede l\'accesso alla rete locale per connettersi ai server nelle vicinanze</string>
     <string name="downloads_menu_download_option_decrease">Diminuisci numero</string>
     <string name="downloads_menu_download_option_increase">Aumenta numero</string>
     <string name="a11y_back">Indietro</string>

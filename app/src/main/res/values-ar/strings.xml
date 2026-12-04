@@ -133,9 +133,6 @@
     <string name="library_type_library">كتب</string>
     <string name="library_type_podcast">بودكاست</string>
     <string name="settings_screen_internal_connection_url_title">عنوان خادم الشبكة المحلية</string>
-    <string name="local_url_hint_ssid_name">اسم شبكة WiFi</string>
-    <string name="location_permission_request_hint">التطبيق يحتاج صلاحيات الموقع للتعرف على اسم شبكة الـWiFi</string>
-    <string name="permission_request_grant_button">السماح</string>
     <string name="settings_screen_clear_thumbnail_cache_title">مسح ذاكرة التخزين المؤقتة للصور المصغرة</string>
     <string name="settings_screen_clear_thumbnail_cache_hint">إزالة الصور المصغّرة المخزّنة مؤقتاً لتحرير المساحة.</string>
     <string name="settings_screen_clear_thumbnail_cache_success_toast">تم مسح ذاكرة الصور المصغّرة</string>

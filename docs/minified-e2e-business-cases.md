@@ -134,7 +134,7 @@ effect (where observable in UI), restore default, back out.
 | 5.18 | Disable SSL verification | toggle flips, persists |
 | 5.19 | Change User Agent + Restore Default | edit value → persists; restore → default returns |
 | 5.20 | Custom Headers: add + delete | add Key/Value row → visible; delete → gone |
-| 5.21 | Local network server address: add + delete | add URL + SSID row → visible; delete → gone |
+| 5.21 | Local network server address: add + delete | open sheet → add URL → row visible; delete → gone |
 | 5.22 | Client certificate screen | opens, empty state "No client certificate selected" |
 
 ### 5.v Advanced

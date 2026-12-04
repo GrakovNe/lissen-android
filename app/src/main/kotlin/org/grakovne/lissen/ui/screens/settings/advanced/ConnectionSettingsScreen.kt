@@ -137,6 +137,7 @@ fun ConnectionSettingsScreen(
         routes = localUrls,
         onAddRoute = { route -> viewModel.updateLocalUrls(localUrls + LocalUrl(route)) },
         onDeleteRoute = { route -> viewModel.updateLocalUrls(localUrls.filterNot { it.id == route.id }) },
+        onLocalNetworkAccessGranted = viewModel::onLocalNetworkAccessGranted,
         onDismiss = { internalRoutesExpanded = false },
       )
     }

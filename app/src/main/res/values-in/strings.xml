@@ -133,9 +133,6 @@
     <string name="library_type_podcast">Podcast</string>
     <string name="settings_screen_internal_connection_url_title">Alamat server jaringan lokal</string>
     <string name="settings_screen_internal_connection_url_description">Atur akses server untuk Wi-Fi rumah</string>
-    <string name="local_url_hint_ssid_name">Nama jaringan Wi-Fi</string>
-    <string name="location_permission_request_hint">Akses lokasi diperlukan agar dapat mendeteksi nama Wi-Fi</string>
-    <string name="permission_request_grant_button">Izinkan</string>
     <string name="settings_screen_clear_thumbnail_cache_title">Hapus cache thumbnail</string>
     <string name="settings_screen_clear_thumbnail_cache_hint">Hapus cache thumbnail untuk membebaskan ruang</string>
     <string name="settings_screen_clear_thumbnail_cache_success_toast">Cache thumbnail berhasil dibersihkan</string>
@@ -178,7 +175,6 @@
     <string name="export_logs_no_logs">Tidak ada log yang tersedia</string>
     <string name="export_logs_title">Ekspor log</string>
     <string name="export_logs_description">Bagikan data diagnostik untuk perbaikan</string>
-    <string name="local_network_permission_request_hint">Aplikasi memerlukan akses jaringan lokal untuk terhubung ke server terdekat</string>
     <string name="library_quick_settings_filters_title">Filter</string>
     <string name="library_quick_settings_sort_title">Urutkan</string>
     <plurals name="seek_interval_seconds">

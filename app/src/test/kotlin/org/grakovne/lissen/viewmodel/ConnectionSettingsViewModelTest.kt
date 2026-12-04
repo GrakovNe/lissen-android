@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import org.grakovne.lissen.channel.audiobookshelf.AudiobookshelfHostProvider
 import org.grakovne.lissen.channel.audiobookshelf.Host
 import org.grakovne.lissen.channel.audiobookshelf.common.api.ConditionalCache
 import org.grakovne.lissen.channel.common.ConnectionInfo
@@ -41,6 +42,7 @@ class ConnectionSettingsViewModelTest {
   private val mediaRepository = mockk<MediaRepository>(relaxed = true)
   private val mediaChannel = mockk<LissenMediaProvider>(relaxed = true)
   private val conditionalCache = mockk<ConditionalCache>(relaxed = true)
+  private val hostProvider = mockk<AudiobookshelfHostProvider>(relaxed = true)
   private lateinit var viewModel: ConnectionSettingsViewModel
 
   private fun buildViewModel() =
@@ -52,6 +54,7 @@ class ConnectionSettingsViewModelTest {
       preferencesReset,
       offlineSessionSyncService,
       conditionalCache,
+      hostProvider,
     )
 
   @BeforeEach
@@ -130,10 +133,35 @@ class ConnectionSettingsViewModelTest {
     }
 
     @Test
+    fun `updateLocalUrls drops an address that is not a url`() {
+      viewModel.updateLocalUrls(listOf(LocalUrl(route = "not a host"), LocalUrl(route = "192.168.1.1")))
+
+      verify { connection.saveLocalUrls(match { saved -> saved.single().route == "http://192.168.1.1/" }) }
+      assertEquals(
+        "http://192.168.1.1/",
+        viewModel.localUrls.value
+          .single()
+          .route,
+      )
+    }
+
+    @Test
+    fun `granting local network access makes the host be chosen again`() {
+      viewModel.onLocalNetworkAccessGranted()
+
+      verify { hostProvider.invalidateHost() }
+    }
+
+    @Test
     fun `updateLocalUrls shows the saved addresses rather than what was typed`() {
       viewModel.updateLocalUrls(listOf(LocalUrl(route = "192.168.1.1")))
 
-      assertEquals("http://192.168.1.1/", viewModel.localUrls.value.single().route)
+      assertEquals(
+        "http://192.168.1.1/",
+        viewModel.localUrls.value
+          .single()
+          .route,
+      )
     }
   }
 

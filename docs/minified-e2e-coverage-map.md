@@ -88,7 +88,7 @@ content description, or visible string on `main`.
 | Bookmark create/delete (4.5+) | mutates the shared demo server irreversibly; no delete affordance |
 | Storage location switch (5.15) | wipes downloads; dialog open/cancel only |
 | Sleep timer firing, end-of-chapter default timer | ≥10 min wall clock |
-| Local network URL delete (5.21) | delete button has `contentDescription = null` — no selector; add-only would leave junk config |
+| Local network server address add + delete (5.21) | not automated yet; selectors exist: `addLocalRouteRow`, `localRouteInput`, `addLocalRoute`, `localRouteRow`, `deleteLocalRoute` |
 
 ## 4. Review notes (self-review of this map)
 

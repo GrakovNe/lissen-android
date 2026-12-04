@@ -15,11 +15,6 @@
       that lack them. None is a hard requirement: AppActivity rotates freely and only the OAuth
       callback locks itself, and without Wi-Fi the host provider falls back to the external URL.
       An explicit android:required="false" overrides the implied value.
-
-      Location is not requested at all: local routes used to be matched against the Wi-Fi SSID, which
-      is only readable with ACCESS_FINE_LOCATION, and that permission now needs a Play declaration.
-      Routes are probed directly instead, so the app no longer needs to know which network it is on.
-      Verified against the release APK with `aapt2 dump badging`.
     -->
     <uses-feature
         android:name="android.hardware.screen.portrait"

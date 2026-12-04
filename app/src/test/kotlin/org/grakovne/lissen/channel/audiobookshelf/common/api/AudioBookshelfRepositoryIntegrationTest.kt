@@ -3,9 +3,9 @@ package org.grakovne.lissen.channel.audiobookshelf.common.api
 import android.content.Context
 import android.os.StatFs
 import com.squareup.moshi.Moshi
+import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.every
-import io.mockk.Runs
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.mockkConstructor
@@ -55,7 +55,7 @@ class AudioBookshelfRepositoryIntegrationTest {
 
     every { context.cacheDir } returns this@AudioBookshelfRepositoryIntegrationTest.cacheDir
     coEvery { hostProvider.resolveHost() } returns Host.external(server.url("").toString())
-    every { hostProvider.invalidateHost() } just Runs
+    every { hostProvider.invalidateInternalHost() } just Runs
     every { session.getAccessToken() } returns "token"
     every { connection.getSslBypass() } returns false
     every { connection.getClientCertAlias() } returns null

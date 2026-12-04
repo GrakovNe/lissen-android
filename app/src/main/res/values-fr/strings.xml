@@ -135,9 +135,6 @@
     <string name="library_type_podcast">Podcasts</string>
     <string name="settings_screen_internal_connection_url_title">Adresse serveur réseau local</string>
     <string name="settings_screen_internal_connection_url_description">Définir l\'accès au serveur pour le Wi-Fi domestique</string>
-    <string name="local_url_hint_ssid_name">Nom du réseau WiFi</string>
-    <string name="location_permission_request_hint">L\'application nécessite l\'accès à la localisation pour détecter le nom du Wi-Fi</string>
-    <string name="permission_request_grant_button">Autoriser</string>
     <string name="settings_screen_clear_thumbnail_cache_title">Nettoyer le cache des miniatures</string>
     <string name="settings_screen_clear_thumbnail_cache_hint">Supprimer le cache des miniatures pour libérer de l\'espace.</string>
     <string name="settings_screen_clear_thumbnail_cache_success_toast">Cache des miniatures nettoyé</string>

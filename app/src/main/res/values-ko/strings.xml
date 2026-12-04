@@ -133,9 +133,6 @@
     <string name="library_type_podcast">팟캐스트</string>
     <string name="settings_screen_internal_connection_url_title">로컬 네트워크 주소</string>
     <string name="settings_screen_internal_connection_url_description">홈 WiFi 서버 설정</string>
-    <string name="local_url_hint_ssid_name">WiFi 네트워크 이름</string>
-    <string name="location_permission_request_hint">앱이 WiFi 이름을 감지하려면 위치 접근 권한이 필요합니다.</string>
-    <string name="permission_request_grant_button">허용</string>
     <string name="settings_screen_clear_thumbnail_cache_title">썸네일 캐시 삭제</string>
     <string name="settings_screen_clear_thumbnail_cache_hint">공간 확보를 위해 썸네일 캐시 삭제</string>
     <string name="settings_screen_clear_thumbnail_cache_success_toast">썸네일 캐시 삭제됨</string>

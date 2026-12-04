@@ -2,6 +2,7 @@ package org.grakovne.lissen.domain.connection
 
 import androidx.annotation.Keep
 import com.squareup.moshi.JsonClass
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.grakovne.lissen.domain.fixUriScheme
 import java.util.UUID
 
@@ -16,6 +17,8 @@ data class LocalUrl(
 
     fun LocalUrl.clean(): LocalUrl = this.copy(route = this.route.cleanUrl())
 
+    fun LocalUrl.isReachable(): Boolean = this.route.toHttpUrlOrNull() != null
+
     private fun String.cleanUrl(): String {
       val validCharacters = Regex("[\\x20-\\x7E]")
       val trimmed =
@@ -23,8 +26,6 @@ data class LocalUrl(
           .filter { validCharacters.matches(it.toString()) }
           .trim()
 
-      // an empty address must stay empty: fixUriScheme would turn it into a bare "http://", which
-      // reads as configured but can only ever fail
       if (trimmed.isEmpty()) return trimmed
 
       return trimmed.fixUriScheme()

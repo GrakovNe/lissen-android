@@ -54,8 +54,6 @@ class ConnectionPreferences
       val type = Types.newParameterizedType(List::class.java, LocalUrl::class.java)
       val adapter = moshi.adapter<List<LocalUrl>>(type)
 
-      // a saved list written by a newer version is not this version's problem to solve, and losing the
-      // local routes is a far better outcome than failing wherever the addresses are read
       return runCatching { adapter.fromJson(json) }.getOrNull() ?: emptyList()
     }
 

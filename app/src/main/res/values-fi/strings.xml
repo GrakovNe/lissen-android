@@ -139,9 +139,6 @@
     <string name="library_type_podcast">Podcastit</string>
     <string name="settings_screen_internal_connection_url_title">Paikallisen palvelimen osoite</string>
     <string name="settings_screen_internal_connection_url_description">Määritä palvelinyhteys kotiverkossa</string>
-    <string name="local_url_hint_ssid_name">WiFi-verkon nimi</string>
-    <string name="location_permission_request_hint">Sovellus tarvitsee sijaintioikeuden verkon tunnistamiseen</string>
-    <string name="permission_request_grant_button">Salli</string>
     <string name="settings_screen_clear_thumbnail_cache_title">Tyhjennä pikkukuvien välimuisti</string>
     <string name="settings_screen_clear_thumbnail_cache_hint">Poista välimuistissa olevat pikkukuvat tilan vapauttamiseksi.</string>
     <string name="settings_screen_clear_thumbnail_cache_success_toast">Pikkukuvien välimuisti tyhjennetty</string>

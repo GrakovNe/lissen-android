@@ -140,9 +140,6 @@
     <string name="library_type_podcast">Podcasts</string>
     <string name="settings_screen_internal_connection_url_title">Dirección del servidor de red local</string>
     <string name="settings_screen_internal_connection_url_description">Define el acceso al servidor para tu Wi-Fi de casa</string>
-    <string name="local_url_hint_ssid_name">Nombre de la red WiFi</string>
-    <string name="location_permission_request_hint">La app necesita acceso a la ubicación para detectar el nombre de la red Wi-Fi</string>
-    <string name="permission_request_grant_button">Permitir</string>
     <string name="settings_screen_clear_thumbnail_cache_title">Borrar caché de miniaturas</string>
     <string name="settings_screen_clear_thumbnail_cache_hint">Eliminar miniaturas en caché para liberar espacio</string>
     <string name="settings_screen_clear_thumbnail_cache_success_toast">Caché de miniaturas borrada</string>

@@ -141,9 +141,6 @@
     <string name="library_type_podcast">Podcasty</string>
     <string name="settings_screen_internal_connection_url_title">Adresa serveru na lokální síti</string>
     <string name="settings_screen_internal_connection_url_description">Definovat přístup k serveru z domácí WiFi</string>
-    <string name="local_url_hint_ssid_name">Název WiFi sítě</string>
-    <string name="location_permission_request_hint">Pro detekci názvu WiFi aplikace vyžaduje přístup k lokaci</string>
-    <string name="permission_request_grant_button">Povolit</string>
     <string name="settings_screen_clear_thumbnail_cache_title">Vyčistit mezipaměť obrázků</string>
     <string name="settings_screen_clear_thumbnail_cache_hint">Odstranit obrázky z mezipaměti pro uvolnění místa.</string>
     <string name="settings_screen_clear_thumbnail_cache_success_toast">Mezipaměť s obrázky uvolněna</string>

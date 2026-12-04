@@ -2,68 +2,56 @@ package org.grakovne.lissen.channel.audiobookshelf.common
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import org.grakovne.lissen.channel.audiobookshelf.common.api.RequestHeadersProvider
 import org.grakovne.lissen.common.withSslBypass
 import org.grakovne.lissen.common.withTrustedCertificates
 import org.grakovne.lissen.domain.connection.LocalUrl
 import org.grakovne.lissen.persistence.preferences.ConnectionPreferences
 import timber.log.Timber
 import java.io.IOException
-import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.toJavaDuration
 
-/**
- * Finds which of the configured local addresses runs the server.
- *
- * Addresses are asked at the same time so a dead one does not add up with the others, but the answer
- * is taken in the order the user configured: once one is confirmed the rest are cancelled, so a slow
- * address cannot hold up a good one that already answered. The calls are asynchronous rather than
- * blocking for that reason - a blocking probe cannot be cancelled, and the wait would still be the
- * slowest address of the lot.
- *
- * Confirmation means the server says who it is, not merely that something replied. A private address
- * is tried on whatever network the phone happens to be on, and 192.168.1.x is the most common subnet
- * there: a router admin page or a hotel captive portal answers any HTTP request happily, and treating
- * that as the server would send every API call to a host that does not have it.
- */
 @Singleton
 class RouteProbe
   @Inject
   constructor(
     @param:ApplicationContext private val context: Context,
     private val connection: ConnectionPreferences,
+    private val requestHeadersProvider: RequestHeadersProvider,
   ) {
-    private var cachedClient: OkHttpClient? = null
-    private var cachedConfig: ProbeConfig? = null
+    internal var timeout: Duration = DEFAULT_TIMEOUT
+
+    @Volatile
+    private var probeClient: ProbeClient? = null
 
     suspend fun firstServing(routes: List<LocalUrl>): LocalUrl? =
-      withContext(Dispatchers.IO) {
-        coroutineScope {
-          val pending = routes.map { route -> async { if (serves(route)) route else null } }
-
-          try {
-            // awaited in configured order, so the first address the user listed wins whenever it serves
-            pending.firstNotNullOfOrNull { it.await() }
-          } finally {
-            pending.forEach { it.cancel() }
-          }
+      channelFlow {
+        routes.forEach { route ->
+          launch { if (serves(route)) send(route) }
         }
-      }
+      }.firstOrNull()
 
-    private suspend fun serves(route: LocalUrl): Boolean =
-      suspendCancellableCoroutine { continuation ->
-        val call = probeClient().newCall(pingRequest(route))
+    private suspend fun serves(route: LocalUrl): Boolean {
+      val request = pingRequest(route) ?: return false
+
+      return suspendCancellableCoroutine { continuation ->
+        val call = client().newCall(request)
 
         continuation.invokeOnCancellation { call.cancel() }
 
@@ -74,28 +62,30 @@ class RouteProbe
               e: IOException,
             ) {
               Timber.d("Local address ${route.route} is not answering: ${e.message}")
-              if (continuation.isActive) continuation.resume(false)
+              continuation.resume(false)
             }
 
             override fun onResponse(
               call: Call,
               response: Response,
             ) {
-              val confirmed = confirms(route, response)
-              response.close()
-
-              if (continuation.isActive) continuation.resume(confirmed)
+              continuation.resume(response.use { confirms(route, it) })
             }
           },
         )
       }
+    }
 
     private fun confirms(
       route: LocalUrl,
       response: Response,
     ): Boolean {
-      val body = runCatching { response.body?.string().orEmpty() }.getOrDefault("")
-      val confirmed = response.isSuccessful && SUCCESS_PATTERN.containsMatchIn(body)
+      val confirmed =
+        try {
+          response.isSuccessful && SUCCESS_PATTERN.containsMatchIn(response.peekBody(BODY_LIMIT_BYTES).string())
+        } catch (e: IOException) {
+          false
+        }
 
       if (!confirmed) {
         Timber.d("Local address ${route.route} answered but is not the server: http=${response.code}")
@@ -104,25 +94,34 @@ class RouteProbe
       return confirmed
     }
 
-    private fun pingRequest(route: LocalUrl): Request =
-      Request
-        .Builder()
-        .url(route.route.trimEnd('/') + PING_PATH)
-        .get()
-        .build()
+    private fun pingRequest(route: LocalUrl): Request? =
+      runCatching {
+        val url =
+          route
+            .route
+            .toHttpUrlOrNull()
+            ?.newBuilder()
+            ?.addPathSegment(PING_SEGMENT)
+            ?.build()
+            ?: return null
 
-    /** A home server has to be reached by the probe exactly as by the app, so the configured trust settings are reused. */
-    private fun probeClient(): OkHttpClient {
-      val config = ProbeConfig(connection.getSslBypass(), connection.getClientCertAlias())
+        Request
+          .Builder()
+          .url(url)
+          .apply { requestHeadersProvider.fetchRequestHeaders().forEach { header(it.name, it.value) } }
+          .get()
+          .build()
+      }.onFailure { Timber.d("Local address ${route.route} cannot be asked: ${it.message}") }
+        .getOrNull()
 
-      cachedClient
-        ?.takeIf { cachedConfig == config }
-        ?.let { return it }
+    private fun client(): OkHttpClient {
+      val config = ProbeConfig(connection.getSslBypass(), connection.getClientCertAlias(), timeout)
 
-      return buildClient(config).also {
-        cachedClient = it
-        cachedConfig = config
-      }
+      probeClient
+        ?.takeIf { it.config == config }
+        ?.let { return it.client }
+
+      return buildClient(config).also { probeClient = ProbeClient(config, it) }
     }
 
     private fun buildClient(config: ProbeConfig): OkHttpClient {
@@ -133,21 +132,27 @@ class RouteProbe
         }
 
       return builder
-        .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .callTimeout(config.timeout.toJavaDuration())
+        .followRedirects(false)
+        .followSslRedirects(false)
         .build()
     }
 
     private data class ProbeConfig(
       val bypassSsl: Boolean,
       val clientCertAlias: String?,
+      val timeout: Duration,
+    )
+
+    private data class ProbeClient(
+      val config: ProbeConfig,
+      val client: OkHttpClient,
     )
 
     companion object {
-      private const val PING_PATH = "/ping"
-      private const val TIMEOUT_SECONDS = 3L
-
-      /** What Audiobookshelf answers on /ping: {"success":true}. */
+      private const val PING_SEGMENT = "ping"
+      private const val BODY_LIMIT_BYTES = 1024L
+      private val DEFAULT_TIMEOUT = 1500.milliseconds
       private val SUCCESS_PATTERN = Regex(""""success"\s*:\s*true""")
     }
   }

@@ -57,8 +57,7 @@ class AudioBookShelfApiService
           ?: return networkError()
 
       if (failureCode(result) == OperationError.NetworkError) {
-        Timber.d("Request could not be delivered, dropping the chosen host")
-        hostProvider.invalidateHost()
+        hostProvider.invalidateInternalHost()
       }
 
       if (failureCode(result) == OperationError.Unauthorized) {
@@ -118,14 +117,6 @@ class AudioBookShelfApiService
 
     private suspend fun getClientInstance(): AudiobookshelfApiClient? = getClients()?.api
 
-    /**
-     * The client for the current configuration, rebuilt only when that configuration changes.
-     *
-     * The host is resolved here because this is where a host change has to land: the address is part
-     * of the client, so picking a different one means building a new client. Resolving it is cheap on
-     * the way in - the provider keeps its answer until the network or the configured addresses change,
-     * and re-probes on its own once a request turns out undeliverable.
-     */
     private suspend fun getClients(): ChannelClients? {
       val config =
         ClientConfig(
@@ -149,8 +140,6 @@ class AudioBookShelfApiService
     }
 
     private fun createClients(resolvedHost: Host?): ChannelClients? {
-      // the host is handed in rather than read again here: the client has to be built for the very
-      // host the cached config was keyed on, or a concurrent network change could pair one with the other
       val host = resolvedHost?.url
       val headers = requestHeadersProvider.fetchRequestHeaders()
 

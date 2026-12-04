@@ -1,9 +1,9 @@
 package org.grakovne.lissen.channel.audiobookshelf.common.api
 
 import android.content.Context
+import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.every
-import io.mockk.Runs
 import io.mockk.just
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +43,7 @@ class AudioBookShelfApiServiceClientCacheTest {
   @BeforeEach
   fun setup() {
     coEvery { hostProvider.resolveHost() } returns Host.external("https://example.org")
-    every { hostProvider.invalidateHost() } just Runs
+    every { hostProvider.invalidateInternalHost() } just Runs
     every { session.getAccessToken() } returns "access-token"
     every { connection.getSslBypass() } returns false
     every { connection.getClientCertAlias() } returns null

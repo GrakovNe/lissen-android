@@ -44,23 +44,18 @@ import androidx.compose.ui.unit.dp
 import org.grakovne.lissen.R
 import org.grakovne.lissen.domain.connection.LocalUrl
 import org.grakovne.lissen.ui.components.LissenModalBottomSheet
+import org.grakovne.lissen.ui.screens.common.RequestLocalNetworkPermission
 
-/**
- * The local addresses the server may be reachable on.
- *
- * There is no switch to turn this on and no order to arrange: every address listed is tried, and the
- * first one the server answers on is used. Whether the app is reachable over the local network is a
- * property of the network the phone is on, not something the listener has to manage per network.
- *
- * An empty list is left empty rather than explained: the row above it already says what to do.
- */
 @Composable
 fun InternalRoutesBottomSheet(
   routes: List<LocalUrl>,
   onAddRoute: (String) -> Unit,
   onDeleteRoute: (LocalUrl) -> Unit,
+  onLocalNetworkAccessGranted: () -> Unit,
   onDismiss: () -> Unit,
 ) {
+  RequestLocalNetworkPermission(onGranted = onLocalNetworkAccessGranted)
+
   val focusManager = LocalFocusManager.current
   val keyboardController = LocalSoftwareKeyboardController.current
   val inputFocusRequester = remember { FocusRequester() }
@@ -90,7 +85,6 @@ fun InternalRoutesBottomSheet(
     }
 
     onAddRoute(route)
-    // stay in the field: adding an IP address and its mDNS name back to back is the common case
     input = TextFieldValue("")
   }
 

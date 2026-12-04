@@ -63,12 +63,15 @@ class NetworkService
         }
       }
 
-    /**
-     * Counts how many times the default network changed. A cheap way to ask whether this is still the
-     * network a cached answer was valid for, without holding on to a network identity that stays equal
-     * across a reconnect, when reachability may well have changed.
-     */
     fun getNetworkGeneration(): Long = networkGeneration.get()
+
+    fun reachesPrivateAddresses(): Boolean {
+      val network = connectivityManager.activeNetwork ?: return false
+      val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
+
+      return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ||
+        !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+    }
 
     fun isNetworkAvailable(): Boolean {
       val network = connectivityManager.activeNetwork ?: return false
