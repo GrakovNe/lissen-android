@@ -186,7 +186,6 @@ fun AppNavHost(
         )
       }
 
-
       composable(route = ROUTE_SETTINGS_CUSTOM_HEADERS) {
         CustomHeadersSettingsScreen(onBack = navigationService::goBack)
       }
