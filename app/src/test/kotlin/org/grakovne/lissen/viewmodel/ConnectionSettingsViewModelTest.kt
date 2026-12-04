@@ -94,36 +94,46 @@ class ConnectionSettingsViewModelTest {
   @Nested
   inner class LocalUrls {
     @Test
-    fun `updateLocalUrls filters out entries with empty ssid`() {
+    fun `updateLocalUrls filters out entries without an address`() {
       val urls =
         listOf(
-          LocalUrl(ssid = "", route = "http://192.168.1.1"),
-          LocalUrl(ssid = "MyWifi", route = "http://192.168.1.2"),
+          LocalUrl(route = ""),
+          LocalUrl(route = "http://192.168.1.2"),
         )
       viewModel.updateLocalUrls(urls)
-      verify { connection.saveLocalUrls(match { saved -> saved.none { it.ssid.isEmpty() } }) }
+
+      verify { connection.saveLocalUrls(match { saved -> saved.size == 1 && saved.single().route == "http://192.168.1.2/" }) }
     }
 
     @Test
-    fun `updateLocalUrls keeps entries with valid ssid and route`() {
+    fun `updateLocalUrls keeps every distinct address`() {
       val urls =
         listOf(
-          LocalUrl(ssid = "HomeWifi", route = "http://192.168.1.1"),
-          LocalUrl(ssid = "WorkWifi", route = "http://10.0.0.1"),
+          LocalUrl(route = "http://192.168.1.1"),
+          LocalUrl(route = "http://nas.home.arpa:13378"),
         )
       viewModel.updateLocalUrls(urls)
+
       verify { connection.saveLocalUrls(match { it.size == 2 }) }
     }
 
     @Test
-    fun `updateLocalUrls deduplicates by ssid`() {
+    fun `updateLocalUrls deduplicates by address`() {
       val urls =
         listOf(
-          LocalUrl(ssid = "WiFi", route = "http://192.168.1.1"),
-          LocalUrl(ssid = "WiFi", route = "http://192.168.1.2"),
+          LocalUrl(route = "http://192.168.1.1"),
+          LocalUrl(route = "http://192.168.1.1/"),
         )
       viewModel.updateLocalUrls(urls)
+
       verify { connection.saveLocalUrls(match { it.size == 1 }) }
+    }
+
+    @Test
+    fun `updateLocalUrls shows the saved addresses rather than what was typed`() {
+      viewModel.updateLocalUrls(listOf(LocalUrl(route = "192.168.1.1")))
+
+      assertEquals("http://192.168.1.1/", viewModel.localUrls.value.single().route)
     }
   }
 

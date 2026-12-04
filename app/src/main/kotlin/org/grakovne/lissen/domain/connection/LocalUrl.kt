@@ -8,28 +8,26 @@ import java.util.UUID
 @Keep
 @JsonClass(generateAdapter = true)
 data class LocalUrl(
-  val ssid: String,
   val route: String,
   val id: UUID = UUID.randomUUID(),
 ) {
   companion object {
-    fun empty() = LocalUrl("", "")
+    fun empty() = LocalUrl("")
 
-    fun LocalUrl.clean(): LocalUrl {
-      val name = this.ssid.cleanSsid()
-      val value = this.route.cleanUrl()
-
-      return this.copy(ssid = name, route = value)
-    }
-
-    private fun String.cleanSsid() = this.trim()
+    fun LocalUrl.clean(): LocalUrl = this.copy(route = this.route.cleanUrl())
 
     private fun String.cleanUrl(): String {
       val validCharacters = Regex("[\\x20-\\x7E]")
-      return this
-        .filter { validCharacters.matches(it.toString()) }
-        .trim()
-        .fixUriScheme()
+      val trimmed =
+        this
+          .filter { validCharacters.matches(it.toString()) }
+          .trim()
+
+      // an empty address must stay empty: fixUriScheme would turn it into a bare "http://", which
+      // reads as configured but can only ever fail
+      if (trimmed.isEmpty()) return trimmed
+
+      return trimmed.fixUriScheme()
     }
   }
 }

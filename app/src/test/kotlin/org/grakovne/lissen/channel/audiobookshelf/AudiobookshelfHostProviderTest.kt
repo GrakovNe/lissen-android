@@ -1,110 +1,125 @@
 package org.grakovne.lissen.channel.audiobookshelf
 
-import android.content.Context
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.mockkStatic
-import io.mockk.unmockkAll
+import kotlinx.coroutines.runBlocking
+import org.grakovne.lissen.channel.audiobookshelf.common.RouteProbe
 import org.grakovne.lissen.common.NetworkService
 import org.grakovne.lissen.domain.NetworkType
 import org.grakovne.lissen.domain.connection.LocalUrl
 import org.grakovne.lissen.persistence.preferences.ConnectionPreferences
 import org.grakovne.lissen.persistence.preferences.SessionPreferences
-import org.grakovne.lissen.ui.screens.common.hasLocalNetworkPermission
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
+/**
+ * Asking the addresses is covered by [org.grakovne.lissen.channel.audiobookshelf.common.RouteProbeTest]
+ * against real servers; here the probe stands in for an answer so the choosing and the fallback can be
+ * tested on their own.
+ */
 class AudiobookshelfHostProviderTest {
-  private val context = mockk<Context>(relaxed = true)
-  private val session = mockk<SessionPreferences>(relaxed = true)
-  private val connection = mockk<ConnectionPreferences>(relaxed = true)
-  private val networkService = mockk<NetworkService>(relaxed = true)
+  private val session = mockk<SessionPreferences>()
+  private val connection = mockk<ConnectionPreferences>()
+  private val networkService = mockk<NetworkService>()
+  private val routeProbe = mockk<RouteProbe>()
 
   private lateinit var provider: AudiobookshelfHostProvider
 
+  private val external = "https://external.example"
+
   @BeforeEach
   fun setUp() {
-    mockkStatic("org.grakovne.lissen.ui.screens.common.RequestLocalNetworkPermissionKt")
-    every { hasLocalNetworkPermission(any()) } returns true
+    every { session.getHost() } returns external
+    every { connection.getLocalUrls() } returns emptyList()
+    every { networkService.getCurrentNetworkType() } returns NetworkType.WIFI
 
-    provider = AudiobookshelfHostProvider(context, session, connection, networkService)
-  }
-
-  @AfterEach
-  fun tearDown() {
-    unmockkAll()
+    provider = AudiobookshelfHostProvider(session, connection, networkService, routeProbe)
   }
 
   @Test
-  fun `returns null without a configured host`() {
+  fun `returns null without a configured server`() {
     every { session.getHost() } returns null
 
+    assertNull(runBlocking { provider.resolveHost() })
     assertNull(provider.provideHost())
   }
 
   @Test
-  fun `serves the external host when no local routes are configured`() {
-    every { session.getHost() } returns "https://external.example"
-    every { connection.getLocalUrls() } returns emptyList()
+  fun `serves the external server when no local addresses are configured`() {
+    assertEquals(Host.external(external), runBlocking { provider.resolveHost() })
 
-    assertEquals(Host("https://external.example", HostType.EXTERNAL), provider.provideHost())
+    coVerify(exactly = 0) { routeProbe.firstAnswering(any()) }
   }
 
   @Test
-  fun `serves the external host over cellular`() {
-    every { session.getHost() } returns "https://external.example"
-    every { connection.getLocalUrls() } returns listOf(localUrl("HomeWiFi", "http://local.example"))
+  fun `does not ask local addresses over cellular`() {
+    every { connection.getLocalUrls() } returns listOf(localUrl("http://192.168.1.5:13378"))
     every { networkService.getCurrentNetworkType() } returns NetworkType.CELLULAR
 
-    assertEquals(Host("https://external.example", HostType.EXTERNAL), provider.provideHost())
+    assertEquals(Host.external(external), runBlocking { provider.resolveHost() })
+
+    coVerify(exactly = 0) { routeProbe.firstAnswering(any()) }
   }
 
   @Test
-  fun `serves the external host when the wifi network cannot be detected`() {
-    every { session.getHost() } returns "https://external.example"
-    every { connection.getLocalUrls() } returns listOf(localUrl("HomeWiFi", "http://local.example"))
-    every { networkService.getCurrentNetworkType() } returns NetworkType.WIFI
-    every { networkService.getCurrentWifiSSID() } returns null
+  fun `uses the local address the server answers on`() {
+    val route = localUrl("http://192.168.1.5:13378")
+    every { connection.getLocalUrls() } returns listOf(route)
+    answering(route)
 
-    assertEquals(Host("https://external.example", HostType.EXTERNAL), provider.provideHost())
+    assertEquals(Host.internal(route.route), runBlocking { provider.resolveHost() })
   }
 
   @Test
-  fun `serves the internal route matching the current ssid case insensitively`() {
-    every { session.getHost() } returns "https://external.example"
-    every { connection.getLocalUrls() } returns listOf(localUrl("homewifi", "http://local.example"))
-    every { networkService.getCurrentNetworkType() } returns NetworkType.WIFI
-    every { networkService.getCurrentWifiSSID() } returns "HomeWiFi"
+  fun `falls back to the external server when no local address answers`() {
+    every { connection.getLocalUrls() } returns listOf(localUrl("http://192.168.1.5:13378"))
+    nothingAnswers()
 
-    assertEquals(Host("http://local.example", HostType.INTERNAL), provider.provideHost())
+    assertEquals(Host.external(external), runBlocking { provider.resolveHost() })
   }
 
   @Test
-  fun `serves the external host when no route matches the ssid`() {
-    every { session.getHost() } returns "https://external.example"
-    every { connection.getLocalUrls() } returns listOf(localUrl("OtherNet", "http://local.example"))
-    every { networkService.getCurrentNetworkType() } returns NetworkType.WIFI
-    every { networkService.getCurrentWifiSSID() } returns "HomeWiFi"
+  fun `serves the last answer synchronously, for playback and the oauth callback`() {
+    val route = localUrl("http://192.168.1.5:13378")
+    every { connection.getLocalUrls() } returns listOf(route)
+    answering(route)
 
-    assertEquals(Host("https://external.example", HostType.EXTERNAL), provider.provideHost())
+    runBlocking { provider.resolveHost() }
+
+    assertEquals(Host.internal(route.route), provider.provideHost())
   }
 
   @Test
-  fun `falls back to the external host without the local network permission`() {
-    every { hasLocalNetworkPermission(any()) } returns false
-    every { session.getHost() } returns "https://external.example"
-    every { connection.getLocalUrls() } returns listOf(localUrl("HomeWiFi", "http://local.example"))
-    every { networkService.getCurrentNetworkType() } returns NetworkType.WIFI
-    every { networkService.getCurrentWifiSSID() } returns "HomeWiFi"
+  fun `serves the external server synchronously before anything was asked`() {
+    every { connection.getLocalUrls() } returns listOf(localUrl("http://192.168.1.5:13378"))
 
-    assertEquals(Host("https://external.example", HostType.EXTERNAL), provider.provideHost())
+    assertEquals(Host.external(external), provider.provideHost())
   }
 
-  private fun localUrl(
-    ssid: String,
-    route: String,
-  ) = LocalUrl(ssid = ssid, route = route)
+  @Test
+  fun `drops the local address once it stops answering`() {
+    val route = localUrl("http://192.168.1.5:13378")
+    every { connection.getLocalUrls() } returns listOf(route)
+    answering(route)
+    runBlocking { provider.resolveHost() }
+
+    nothingAnswers()
+
+    assertEquals(Host.external(external), runBlocking { provider.resolveHost() })
+    assertEquals(Host.external(external), provider.provideHost())
+  }
+
+  private fun answering(route: LocalUrl) {
+    coEvery { routeProbe.firstAnswering(any()) } returns route
+  }
+
+  private fun nothingAnswers() {
+    coEvery { routeProbe.firstAnswering(any()) } returns null
+  }
+
+  private fun localUrl(route: String) = LocalUrl(route = route)
 }

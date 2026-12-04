@@ -249,7 +249,7 @@ class SettingsBackupManagerTest {
     @Test
     fun `maps custom headers and local urls`() {
       val headers = listOf(ServerRequestHeader(name = "X-Token", value = "abc"))
-      val urls = listOf(LocalUrl(ssid = "HomeWifi", route = "http://192.168.1.1"))
+      val urls = listOf(LocalUrl(route = "http://192.168.1.1"))
 
       val headersType = Types.newParameterizedType(List::class.java, ServerRequestHeader::class.java)
       val urlsType = Types.newParameterizedType(List::class.java, LocalUrl::class.java)
@@ -546,12 +546,12 @@ class SettingsBackupManagerTest {
     @Test
     fun `saves custom headers and local urls when present`() {
       val headers = listOf(ServerRequestHeader(name = "X-Token", value = "abc"))
-      val urls = listOf(LocalUrl(ssid = "HomeWifi", route = "http://192.168.1.1"))
+      val urls = listOf(LocalUrl(route = "http://192.168.1.1"))
 
       preferences.importSettings(SettingsBackup(customHeaders = headers, localUrls = urls))
 
       verify { editor.putString("custom_headers", match { it.contains("X-Token") }) }
-      verify { editor.putString("local_urls", match { it.contains("HomeWifi") }) }
+      verify { editor.putString("local_urls", match { it.contains("192.168.1.1") }) }
     }
 
     @Test

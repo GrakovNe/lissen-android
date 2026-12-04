@@ -109,14 +109,23 @@ class AudioBookShelfApiService
       }
     }
 
-    fun provideHttpClient(): OkHttpClient? = getClients()?.http
+    suspend fun provideHttpClient(): OkHttpClient? = getClients()?.http
 
-    private fun getClientInstance(): AudiobookshelfApiClient? = getClients()?.api
+    private suspend fun getClientInstance(): AudiobookshelfApiClient? = getClients()?.api
 
-    private fun getClients(): ChannelClients? {
+    /**
+     * The client for the current configuration, rebuilt only when that configuration changes.
+     *
+     * The host is resolved here rather than passed in because choosing it can cost a probe of the
+     * local routes: paying for that on every request would be wasteful, and paying for it anywhere
+     * the result is read synchronously - playback resolving a stream URI, the settings screen - would
+     * put network I/O on the main thread. A rebuild is the one moment where probing is both needed
+     * and affordable, and the resolved host then becomes part of the cached configuration.
+     */
+    private suspend fun getClients(): ChannelClients? {
       val config =
         ClientConfig(
-          host = hostProvider.provideHost(),
+          host = hostProvider.resolveHost(),
           headers = requestHeadersProvider.fetchRequestHeaders().map { it.name to it.value },
           bypassSsl = connection.getSslBypass(),
           clientCertAlias = connection.getClientCertAlias(),

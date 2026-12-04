@@ -2,6 +2,7 @@ package org.grakovne.lissen.channel.audiobookshelf.common.api
 
 import android.content.Context
 import com.squareup.moshi.Moshi
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
@@ -65,7 +66,7 @@ class ConditionalCacheIntegrationTest {
   fun setup() {
     server.start()
 
-    every { hostProvider.provideHost() } returns Host.external(server.url("/").toString())
+    coEvery { hostProvider.resolveHost() } returns Host.external(server.url("/").toString())
     every { session.getAccessToken() } returns "token"
     every { connection.getSslBypass() } returns false
     every { connection.getClientCertAlias() } returns null

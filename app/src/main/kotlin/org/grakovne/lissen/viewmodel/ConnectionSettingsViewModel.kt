@@ -92,15 +92,15 @@ class ConnectionSettingsViewModel
     fun clearClientCertAlias() = connection.clearClientCertAlias()
 
     fun updateLocalUrls(urls: List<LocalUrl>) {
-      _localUrls.value = urls
-
       val meaningfulRoutes =
         urls
           .map { it.clean() }
-          .distinctBy { it.ssid }
-          .filterNot { it.ssid.isEmpty() }
+          .distinctBy { it.route }
           .filterNot { it.route.isEmpty() }
 
+      // the list shown is the list that gets probed, so an address typed without a scheme must not
+      // appear in the sheet as typed
+      _localUrls.value = meaningfulRoutes
       connection.saveLocalUrls(meaningfulRoutes)
     }
 

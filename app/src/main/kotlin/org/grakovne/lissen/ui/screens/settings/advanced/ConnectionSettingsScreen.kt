@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import org.grakovne.lissen.R
 import org.grakovne.lissen.channel.common.DEFAULT_USER_AGENT
+import org.grakovne.lissen.domain.connection.LocalUrl
 import org.grakovne.lissen.ui.components.LissenModalBottomSheet
 import org.grakovne.lissen.ui.navigation.AppNavigationService
 import org.grakovne.lissen.ui.screens.settings.composable.DisconnectServerComposable
@@ -61,6 +62,9 @@ fun ConnectionSettingsScreen(
 
   val userAgent by viewModel.userAgent.collectAsState()
   var userAgentExpanded by remember { mutableStateOf(false) }
+
+  val localUrls by viewModel.localUrls.collectAsState()
+  var internalRoutesExpanded by remember { mutableStateOf(false) }
 
   Scaffold(
     topBar = {
@@ -115,7 +119,7 @@ fun ConnectionSettingsScreen(
         AdvancedSettingsNavigationItemComposable(
           title = stringResource(R.string.settings_screen_internal_connection_url_title),
           description = stringResource(R.string.settings_screen_internal_connection_url_description),
-          onclick = { navController.showLocalUrlSettings() },
+          onclick = { internalRoutesExpanded = true },
         )
 
         AdvancedSettingsSimpleItemComposable(
@@ -126,6 +130,15 @@ fun ConnectionSettingsScreen(
       }
 
       DisconnectServerComposable(navController, viewModel)
+    }
+
+    if (internalRoutesExpanded) {
+      InternalRoutesBottomSheet(
+        routes = localUrls,
+        onAddRoute = { route -> viewModel.updateLocalUrls(localUrls + LocalUrl(route)) },
+        onDeleteRoute = { route -> viewModel.updateLocalUrls(localUrls.filterNot { it.id == route.id }) },
+        onDismiss = { internalRoutesExpanded = false },
+      )
     }
 
     if (userAgentExpanded) {

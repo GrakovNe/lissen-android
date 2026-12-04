@@ -1,64 +1,66 @@
 package org.grakovne.lissen.channel.audiobookshelf
 
-import android.content.Context
 import androidx.annotation.Keep
-import dagger.hilt.android.qualifiers.ApplicationContext
+import org.grakovne.lissen.channel.audiobookshelf.common.RouteProbe
 import org.grakovne.lissen.common.NetworkService
 import org.grakovne.lissen.domain.NetworkType
+import org.grakovne.lissen.domain.connection.LocalUrl
 import org.grakovne.lissen.persistence.preferences.ConnectionPreferences
 import org.grakovne.lissen.persistence.preferences.SessionPreferences
-import org.grakovne.lissen.ui.screens.common.hasLocalNetworkPermission
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/**
+ * Decides between the configured server address and one of the local addresses.
+ *
+ * [resolveHost] asks the local addresses and remembers whichever answered first, so the choice is
+ * re-made whenever it is needed rather than being held until something restarts. [provideHost] serves
+ * that last answer without touching the network, for the places that read the host synchronously:
+ * playback building a stream URI, and the OAuth callback.
+ */
 @Singleton
 class AudiobookshelfHostProvider
   @Inject
   constructor(
-    @ApplicationContext private val context: Context,
     private val session: SessionPreferences,
     private val connection: ConnectionPreferences,
     private val networkService: NetworkService,
+    private val routeProbe: RouteProbe,
   ) {
-    fun provideHost(): Host? {
-      val externalHost =
-        session
-          .getHost()
-          ?.let(Host.Companion::external)
-          ?: return null
+    @Volatile
+    private var localHost: Host? = null
 
-      if (connection.getLocalUrls().isEmpty()) {
-        Timber.d("Using external host: ${externalHost.url}, no local routes")
-        return externalHost
-      }
+    fun provideHost(): Host? = localHost ?: externalHost()
 
+    suspend fun resolveHost(): Host? {
+      val external = externalHost() ?: return null
+
+      val routes = probeableRoutes()
+      localHost =
+        if (routes.isEmpty()) {
+          null
+        } else {
+          routeProbe.firstAnswering(routes)?.let { Host.internal(it.route) }
+        }
+
+      return localHost ?: external
+    }
+
+    /**
+     * Local addresses are not worth asking over cellular: a private address cannot be reached there,
+     * and waiting out the timeout would only delay every request.
+     */
+    private fun probeableRoutes(): List<LocalUrl> {
       if (networkService.getCurrentNetworkType() == NetworkType.CELLULAR) {
-        Timber.d("Using external host: ${externalHost.url}, no WiFi connection")
-        return externalHost
+        Timber.d("Ignoring local addresses: connected over cellular")
+        return emptyList()
       }
 
-      val currentNetwork =
-        networkService
-          .getCurrentWifiSSID()
-          ?: return externalHost.also { Timber.d("Using external host: ${externalHost.url}, can't detect WiFi network") }
-
-      return connection
-        .getLocalUrls()
-        .find { it.ssid.equals(currentNetwork, ignoreCase = true) }
-        ?.route
-        ?.takeIf { localAccessGranted(context, it) }
-        ?.let(Host.Companion::internal)
-        ?.also { Timber.d("Using internal host: ${it.url}") }
-        ?: externalHost.also { Timber.d("Using external host: ${it.url}, no internal matches") }
+      return connection.getLocalUrls()
     }
 
-    companion object {
-      private fun localAccessGranted(
-        context: Context,
-        url: String,
-      ): Boolean = hasLocalNetworkPermission(context)
-    }
+    private fun externalHost(): Host? = session.getHost()?.let(Host.Companion::external)
   }
 
 @Keep

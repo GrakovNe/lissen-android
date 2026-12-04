@@ -9,7 +9,6 @@ const val ROUTE_LOGIN = "login_screen"
 
 const val ROUTE_SETTINGS_CACHED_ITEMS = "$ROUTE_SETTINGS/cached_items"
 const val ROUTE_SETTINGS_CACHE = "$ROUTE_SETTINGS/cache_settings"
-const val ROUTE_SETTINGS_LOCAL_URL = "$ROUTE_SETTINGS/local_url"
 const val ROUTE_SETTINGS_CUSTOM_HEADERS = "$ROUTE_SETTINGS/custom_headers"
 const val ROUTE_SETTINGS_CLIENT_CERTIFICATE = "$ROUTE_SETTINGS/client_certificate"
 const val ROUTE_SETTINGS_CONNECTION = "$ROUTE_SETTINGS/connection_settings"
