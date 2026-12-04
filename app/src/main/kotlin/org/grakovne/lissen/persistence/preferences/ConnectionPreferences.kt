@@ -53,7 +53,10 @@ class ConnectionPreferences
       val json = store.getString(KEY_LOCAL_URLS) ?: return emptyList()
       val type = Types.newParameterizedType(List::class.java, LocalUrl::class.java)
       val adapter = moshi.adapter<List<LocalUrl>>(type)
-      return adapter.fromJson(json) ?: emptyList()
+
+      // a saved list written by a newer version is not this version's problem to solve, and losing the
+      // local routes is a far better outcome than failing wherever the addresses are read
+      return runCatching { adapter.fromJson(json) }.getOrNull() ?: emptyList()
     }
 
     fun getUserAgent(): String = store.getString(KEY_USER_AGENT) ?: DEFAULT_USER_AGENT

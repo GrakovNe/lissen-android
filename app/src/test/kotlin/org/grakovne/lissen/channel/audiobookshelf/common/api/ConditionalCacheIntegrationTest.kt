@@ -4,6 +4,8 @@ import android.content.Context
 import com.squareup.moshi.Moshi
 import io.mockk.coEvery
 import io.mockk.every
+import io.mockk.Runs
+import io.mockk.just
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.Dispatcher
@@ -67,6 +69,7 @@ class ConditionalCacheIntegrationTest {
     server.start()
 
     coEvery { hostProvider.resolveHost() } returns Host.external(server.url("/").toString())
+    every { hostProvider.invalidateHost() } just Runs
     every { session.getAccessToken() } returns "token"
     every { connection.getSslBypass() } returns false
     every { connection.getClientCertAlias() } returns null
@@ -98,7 +101,7 @@ class ConditionalCacheIntegrationTest {
         .build()
         .create(AudiobookshelfApiClient::class.java)
 
-    service.clientFactory = { AudioBookShelfApiService.ChannelClients(api = api, http = http) }
+    service.clientFactory = { _ -> AudioBookShelfApiService.ChannelClients(api = api, http = http) }
 
     repository = AudioBookshelfRepository(context, service)
   }

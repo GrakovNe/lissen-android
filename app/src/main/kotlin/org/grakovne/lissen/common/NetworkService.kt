@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.grakovne.lissen.domain.NetworkType
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -23,6 +24,8 @@ class NetworkService
 
     @Volatile
     private var defaultNetworkHandle: Long? = null
+
+    private val networkGeneration = AtomicLong()
 
     // the callback reports the current default network right away, so start with the network unavailable
     private val _networkAvailable = MutableStateFlow(false)
@@ -38,6 +41,7 @@ class NetworkService
       object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
           defaultNetworkHandle = network.networkHandle
+          networkGeneration.incrementAndGet()
           _networkAvailable.value = true
         }
 
@@ -54,9 +58,17 @@ class NetworkService
           if (defaultNetworkHandle != network.networkHandle) return
 
           defaultNetworkHandle = null
+          networkGeneration.incrementAndGet()
           _networkAvailable.value = false
         }
       }
+
+    /**
+     * Counts how many times the default network changed. A cheap way to ask whether this is still the
+     * network a cached answer was valid for, without holding on to a network identity that stays equal
+     * across a reconnect, when reachability may well have changed.
+     */
+    fun getNetworkGeneration(): Long = networkGeneration.get()
 
     fun isNetworkAvailable(): Boolean {
       val network = connectivityManager.activeNetwork ?: return false
