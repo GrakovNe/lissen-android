@@ -7,6 +7,14 @@
   --><a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22org.grakovne.lissen%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FGrakovNe%2Flissen-android%22%2C%22author%22%3A%22GrakovNe%22%2C%22name%22%3A%22Lissen%22%7D"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="89" align="middle"></a>
 </p>
 
+# Project Update
+
+From **18 December 2026** to **11 January 2027**, I will be away celebrating my annual Russian holidays. During this period, I will not be able to work on the project.
+
+After **11 January 2026**, I will return, and we will **continue** building a clean, reliable, and beautiful audiobook application together.
+
+Wishing everyone a warm and joyful holiday season
+
 ### Features
 
   * Beautiful Interface: Intuitive design that makes browsing and listening to your audiobooks easy and enjoyable.
