@@ -139,9 +139,6 @@
     <string name="library_type_podcast">பாட்காச்ட்கள்</string>
     <string name="settings_screen_internal_connection_url_title">உள்ளக பிணைய சேவையக முகவரி</string>
     <string name="settings_screen_internal_connection_url_description">வீட்டு Wi‑Fiக்கான சேவையக அணுகலை வரையறுக்கவும்</string>
-    <string name="local_url_hint_ssid_name">வைஃபை பிணையம் பெயர்</string>
-    <string name="location_permission_request_hint">Wi‑Fi பெயரைக் கண்டறிய, பயன்பாட்டிற்கு இருப்பிட அணுகல் தேவை</string>
-    <string name="permission_request_grant_button">இசைவு</string>
     <string name="settings_screen_clear_thumbnail_cache_title">சிறுபட தேக்ககத்தை அழிக்கவும்</string>
     <string name="settings_screen_clear_thumbnail_cache_hint">இடத்தைக் காலியாக்க, தற்காலிக சேமிப்பில் உள்ள சிறுபடங்களை அகற்றவும்.</string>
     <string name="settings_screen_clear_thumbnail_cache_success_toast">சிறுபட கேச் அழிக்கப்பட்டது</string>

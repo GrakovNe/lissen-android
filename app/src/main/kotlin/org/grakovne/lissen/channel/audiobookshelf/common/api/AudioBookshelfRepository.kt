@@ -55,7 +55,7 @@ class AudioBookshelfRepository
     @param:ApplicationContext private val context: Context,
     private val audioBookShelfApiService: AudioBookShelfApiService,
   ) {
-    fun provideHttpClient(): OkHttpClient? = audioBookShelfApiService.provideHttpClient()
+    suspend fun provideHttpClient(): OkHttpClient? = audioBookShelfApiService.provideHttpClient()
 
     suspend fun fetchLibraries(): OperationResult<LibrariesResponse> =
       audioBookShelfApiService

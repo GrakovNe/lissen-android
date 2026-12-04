@@ -29,7 +29,7 @@ interface MediaChannel {
     fileId: String,
   ): Uri
 
-  fun provideDownloadClient(): OkHttpClient?
+  suspend fun provideDownloadClient(): OkHttpClient?
 
   suspend fun syncProgress(
     sessionId: String,

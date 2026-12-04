@@ -32,7 +32,6 @@ import org.grakovne.lissen.ui.screens.settings.advanced.ClientCertificateSetting
 import org.grakovne.lissen.ui.screens.settings.advanced.ConfigBackupSettingsScreen
 import org.grakovne.lissen.ui.screens.settings.advanced.ConnectionSettingsScreen
 import org.grakovne.lissen.ui.screens.settings.advanced.CustomHeadersSettingsScreen
-import org.grakovne.lissen.ui.screens.settings.advanced.LocalUrlSettingsScreen
 import org.grakovne.lissen.ui.screens.settings.advanced.PlaybackPreferencesScreen
 import org.grakovne.lissen.ui.screens.settings.advanced.SeekSettingsScreen
 import org.grakovne.lissen.ui.screens.settings.advanced.SleepTimerSettingsScreen
@@ -185,10 +184,6 @@ fun AppNavHost(
           onBack = navigationService::goBack,
           navController = navigationService,
         )
-      }
-
-      composable(route = ROUTE_SETTINGS_LOCAL_URL) {
-        LocalUrlSettingsScreen(onBack = navigationService::goBack)
       }
 
       composable(route = ROUTE_SETTINGS_CUSTOM_HEADERS) {

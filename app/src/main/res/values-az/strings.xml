@@ -137,9 +137,6 @@
     <string name="library_type_podcast">Podkastlar</string>
     <string name="settings_screen_internal_connection_url_title">Yerli şəbəkə server ünvanı</string>
     <string name="settings_screen_internal_connection_url_description">Ev Wi‑Fi şəbəkəsi üçün server girişini təyin edin</string>
-    <string name="local_url_hint_ssid_name">Wi-Fi şəbəkəsinin adı</string>
-    <string name="location_permission_request_hint">Wi‑Fi adını müəyyən etmək üçün tətbiqə məkan icazəsi lazımdır</string>
-    <string name="permission_request_grant_button">İcazə ver</string>
     <string name="settings_screen_clear_thumbnail_cache_title">Eskiz keşini təmizlə</string>
     <string name="settings_screen_clear_thumbnail_cache_hint">Yer boşaltmaq üçün keşlənmiş eskizləri silin</string>
     <string name="settings_screen_clear_thumbnail_cache_success_toast">Eskiz keşi təmizləndi</string>
@@ -263,7 +260,6 @@
     <string name="download_settings_storage_switch_failed_toast">Yaddaş məkanını dəyişmək mümkün olmadı</string>
     <string name="download_settings_storage_confirmation_message">Endirilmiş məzmun bu cihazdan silinəcək. Serverdəki məlumatlarınıza təsir etməyəcək</string>
     <string name="download_settings_storage_confirm">Məkanı dəyiş</string>
-    <string name="local_network_permission_request_hint">Yaxınlıqdakı serverlərə qoşulmaq üçün tətbiqə yerli şəbəkə icazəsi lazımdır</string>
     <string name="clear_thumbnail_cache_confirmation_message">Keşlənmiş üz qabığı şəkilləri bu cihazdan silinəcək. Serverdəki məlumatlarınıza təsir etməyəcək</string>
     <string name="clear_thumbnail_cache_confirm">Təmizlə</string>
     <string name="settings_screen_client_cert_title">Müştəri sertifikatı</string>

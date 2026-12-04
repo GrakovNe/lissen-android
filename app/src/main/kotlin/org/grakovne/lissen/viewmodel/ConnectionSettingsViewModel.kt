@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import org.grakovne.lissen.channel.audiobookshelf.AudiobookshelfHostProvider
 import org.grakovne.lissen.channel.audiobookshelf.Host
 import org.grakovne.lissen.channel.audiobookshelf.common.api.ConditionalCache
 import org.grakovne.lissen.channel.common.DEFAULT_USER_AGENT
@@ -16,6 +17,7 @@ import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.domain.connection.LocalUrl
 import org.grakovne.lissen.domain.connection.LocalUrl.Companion.clean
+import org.grakovne.lissen.domain.connection.LocalUrl.Companion.isReachable
 import org.grakovne.lissen.domain.connection.ServerRequestHeader
 import org.grakovne.lissen.domain.connection.ServerRequestHeader.Companion.clean
 import org.grakovne.lissen.persistence.preferences.ConnectionPreferences
@@ -38,6 +40,7 @@ class ConnectionSettingsViewModel
     private val preferencesReset: PreferencesReset,
     private val offlineSessionSyncService: OfflineSessionSyncService,
     private val conditionalCache: ConditionalCache,
+    private val hostProvider: AudiobookshelfHostProvider,
   ) : ViewModel() {
     private val _host = MutableStateFlow<Host?>(session.getHost()?.let { Host.external(it) })
     val host: StateFlow<Host?> = _host.asStateFlow()
@@ -91,16 +94,16 @@ class ConnectionSettingsViewModel
 
     fun clearClientCertAlias() = connection.clearClientCertAlias()
 
-    fun updateLocalUrls(urls: List<LocalUrl>) {
-      _localUrls.value = urls
+    fun onLocalNetworkAccessGranted() = hostProvider.invalidateHost()
 
+    fun updateLocalUrls(urls: List<LocalUrl>) {
       val meaningfulRoutes =
         urls
           .map { it.clean() }
-          .distinctBy { it.ssid }
-          .filterNot { it.ssid.isEmpty() }
-          .filterNot { it.route.isEmpty() }
+          .filter { it.isReachable() }
+          .distinctBy { it.route }
 
+      _localUrls.value = meaningfulRoutes
       connection.saveLocalUrls(meaningfulRoutes)
     }
 

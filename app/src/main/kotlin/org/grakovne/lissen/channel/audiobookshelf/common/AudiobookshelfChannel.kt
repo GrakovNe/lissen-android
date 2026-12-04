@@ -55,7 +55,7 @@ abstract class AudiobookshelfChannel(
   private val localSessionSyncResponseConverter: LocalSessionSyncResponseConverter,
   private val libraryPlaylistsResponseConverter: LibraryPlaylistsResponseConverter,
 ) : MediaChannel {
-  override fun provideDownloadClient(): OkHttpClient? = dataRepository.provideHttpClient()
+  override suspend fun provideDownloadClient(): OkHttpClient? = dataRepository.provideHttpClient()
 
   override fun provideFileUri(
     libraryItemId: String,

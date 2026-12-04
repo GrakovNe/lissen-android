@@ -47,8 +47,6 @@ class AppNavigationService(
 
   fun showConnectionSettings() = host.navigate(ROUTE_SETTINGS_CONNECTION)
 
-  fun showLocalUrlSettings() = host.navigate(ROUTE_SETTINGS_LOCAL_URL)
-
   fun showClientCertificateSettings() = host.navigate(ROUTE_SETTINGS_CLIENT_CERTIFICATE)
 
   fun showSeekSettings() = host.navigate(ROUTE_SETTINGS_SEEK)

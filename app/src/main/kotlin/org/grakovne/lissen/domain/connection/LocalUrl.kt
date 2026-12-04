@@ -2,34 +2,33 @@ package org.grakovne.lissen.domain.connection
 
 import androidx.annotation.Keep
 import com.squareup.moshi.JsonClass
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.grakovne.lissen.domain.fixUriScheme
 import java.util.UUID
 
 @Keep
 @JsonClass(generateAdapter = true)
 data class LocalUrl(
-  val ssid: String,
   val route: String,
   val id: UUID = UUID.randomUUID(),
 ) {
   companion object {
-    fun empty() = LocalUrl("", "")
+    fun empty() = LocalUrl("")
 
-    fun LocalUrl.clean(): LocalUrl {
-      val name = this.ssid.cleanSsid()
-      val value = this.route.cleanUrl()
+    fun LocalUrl.clean(): LocalUrl = this.copy(route = this.route.cleanUrl())
 
-      return this.copy(ssid = name, route = value)
-    }
-
-    private fun String.cleanSsid() = this.trim()
+    fun LocalUrl.isReachable(): Boolean = this.route.toHttpUrlOrNull() != null
 
     private fun String.cleanUrl(): String {
       val validCharacters = Regex("[\\x20-\\x7E]")
-      return this
-        .filter { validCharacters.matches(it.toString()) }
-        .trim()
-        .fixUriScheme()
+      val trimmed =
+        this
+          .filter { validCharacters.matches(it.toString()) }
+          .trim()
+
+      if (trimmed.isEmpty()) return trimmed
+
+      return trimmed.fixUriScheme()
     }
   }
 }

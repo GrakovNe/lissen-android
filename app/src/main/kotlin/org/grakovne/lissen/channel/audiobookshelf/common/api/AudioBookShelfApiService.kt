@@ -35,7 +35,7 @@ class AudioBookShelfApiService
     private var cachedConfig: ClientConfig? = null
     private var clientCache: ChannelClients? = null
 
-    internal var clientFactory: () -> ChannelClients? = ::createClients
+    internal var clientFactory: (Host?) -> ChannelClients? = ::createClients
 
     private val mutex = Mutex()
 
@@ -55,6 +55,10 @@ class AudioBookShelfApiService
         getClientInstance()
           ?.let { call.invoke(it) }
           ?: return networkError()
+
+      if (failureCode(result) == OperationError.NetworkError) {
+        hostProvider.invalidateInternalHost()
+      }
 
       if (failureCode(result) == OperationError.Unauthorized) {
         Timber.d("Request returned 401, refreshing token and retrying")
@@ -109,14 +113,14 @@ class AudioBookShelfApiService
       }
     }
 
-    fun provideHttpClient(): OkHttpClient? = getClients()?.http
+    suspend fun provideHttpClient(): OkHttpClient? = getClients()?.http
 
-    private fun getClientInstance(): AudiobookshelfApiClient? = getClients()?.api
+    private suspend fun getClientInstance(): AudiobookshelfApiClient? = getClients()?.api
 
-    private fun getClients(): ChannelClients? {
+    private suspend fun getClients(): ChannelClients? {
       val config =
         ClientConfig(
-          host = hostProvider.provideHost(),
+          host = hostProvider.resolveHost(),
           headers = requestHeadersProvider.fetchRequestHeaders().map { it.name to it.value },
           bypassSsl = connection.getSslBypass(),
           clientCertAlias = connection.getClientCertAlias(),
@@ -127,7 +131,7 @@ class AudioBookShelfApiService
           ?.takeIf { config == cachedConfig }
           ?.let { return it }
 
-        return clientFactory()
+        return clientFactory(config.host)
           ?.also {
             clientCache = it
             cachedConfig = config
@@ -135,8 +139,8 @@ class AudioBookShelfApiService
       }
     }
 
-    private fun createClients(): ChannelClients? {
-      val host = hostProvider.provideHost()?.url
+    private fun createClients(resolvedHost: Host?): ChannelClients? {
+      val host = resolvedHost?.url
       val headers = requestHeadersProvider.fetchRequestHeaders()
 
       if (host.isNullOrBlank()) {

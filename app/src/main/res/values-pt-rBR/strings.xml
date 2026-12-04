@@ -139,9 +139,6 @@
     <string name="library_type_podcast">Podcasts</string>
     <string name="settings_screen_internal_connection_url_title">Endereço do servidor na rede local</string>
     <string name="settings_screen_internal_connection_url_description">Configurar acesso ao servidor via Wi-Fi doméstica</string>
-    <string name="local_url_hint_ssid_name">Nome da rede Wi-Fi</string>
-    <string name="location_permission_request_hint">O aplicativo precisa de acesso à localização para identificar o nome do Wi-Fi</string>
-    <string name="permission_request_grant_button">Permitir</string>
     <string name="settings_screen_clear_thumbnail_cache_title">Limpar o cache de miniaturas</string>
     <string name="settings_screen_clear_thumbnail_cache_hint">Limpar miniaturas em cache para liberar espaço.</string>
     <string name="settings_screen_clear_thumbnail_cache_success_toast">Cache de miniaturas limpo</string>
@@ -254,7 +251,6 @@
     <string name="download_settings_storage_switch_failed_toast">Não foi possível alterar o local de armazenamento</string>
     <string name="download_settings_storage_confirmation_message">Conteúdo baixado neste dispositivo será removido. Os dados do seu servidor não serão afetados</string>
     <string name="download_settings_storage_confirm">Trocar localização</string>
-    <string name="local_network_permission_request_hint">O aplicativo precisa de acesso à rede local para se conectar a servidores próximos</string>
     <string name="clear_thumbnail_cache_confirmation_message">As imagens de capa armazenadas em cache serão removidas deste dispositivo. Os dados do seu servidor não serão afetados</string>
     <string name="clear_thumbnail_cache_confirm">Limpar</string>
     <string name="settings_screen_client_cert_title">Certificado do cliente</string>

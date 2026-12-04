@@ -139,9 +139,6 @@
     <string name="library_type_podcast">Podcaster</string>
     <string name="settings_screen_internal_connection_url_title">Adressen til den lokale nettverksserveren</string>
     <string name="settings_screen_internal_connection_url_description">Angi serveradgang for hjemmenettverket</string>
-    <string name="local_url_hint_ssid_name">Navn på Wi-Fi-nettverk</string>
-    <string name="location_permission_request_hint">Appen trenger tilgang til posisjonsdata for å gjenkjenne Wi-Fi-navnet</string>
-    <string name="permission_request_grant_button">Tillat</string>
     <string name="settings_screen_clear_thumbnail_cache_title">Tøm minnebufferen for miniatyrbilder</string>
     <string name="settings_screen_clear_thumbnail_cache_hint">Fjern minnebufferte miniatyrbilder for å frigjøre plass</string>
     <string name="settings_screen_clear_thumbnail_cache_success_toast">Miniatyrbuferen er tømt</string>
@@ -202,7 +199,6 @@
     <string name="settings_screen_user_agent_title">Endre brukeragent</string>
     <string name="settings_screen_user_agent_hint">Tilpass applikasjonens User-Agent-overskrift</string>
     <string name="settings_screen_user_agent_restore_default">Gjenopprett standardinnstillinger</string>
-    <string name="local_network_permission_request_hint">Appen trenger tilgang til det lokale nettverket for å koble seg til servere i nærheten</string>
     <string name="a11y_back">Tilbake</string>
     <string name="a11y_menu">Meny</string>
     <string name="a11y_search">Søk</string>

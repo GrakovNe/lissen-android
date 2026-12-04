@@ -3,9 +3,11 @@ package org.grakovne.lissen.content.cache.persistent
 import android.content.Context
 import android.net.Uri
 import com.squareup.moshi.Moshi
+import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
@@ -133,7 +135,9 @@ class ContentCachingIntegrationTest {
         every { getSystemService(any<Class<Any>>()) } returns null
       }
 
+    coEvery { hostProvider.resolveHost() } returns Host.external(server.url("").toString())
     every { hostProvider.provideHost() } returns Host.external(server.url("").toString())
+    every { hostProvider.invalidateInternalHost() } just Runs
     every { session.getAccessToken() } returns "token"
     every { connection.getSslBypass() } returns false
     every { connection.getClientCertAlias() } returns null
@@ -161,7 +165,7 @@ class ContentCachingIntegrationTest {
         .build()
         .create(AudiobookshelfApiClient::class.java)
 
-    service.clientFactory = { AudioBookShelfApiService.ChannelClients(api = api, http = http) }
+    service.clientFactory = { _ -> AudioBookShelfApiService.ChannelClients(api = api, http = http) }
 
     val repository = AudioBookshelfRepository(context, service)
 

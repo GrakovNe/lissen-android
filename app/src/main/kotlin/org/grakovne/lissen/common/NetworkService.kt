@@ -5,13 +5,12 @@ import android.content.Context.CONNECTIVITY_SERVICE
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.grakovne.lissen.domain.NetworkType
-import timber.log.Timber
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -23,11 +22,10 @@ class NetworkService
   ) : RunningComponent {
     private val connectivityManager = context.getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
 
-    private var cachedNetworkHandle: Long? = null
-    private var cachedSsid: String? = null
-
     @Volatile
     private var defaultNetworkHandle: Long? = null
+
+    private val networkGeneration = AtomicLong()
 
     // the callback reports the current default network right away, so start with the network unavailable
     private val _networkAvailable = MutableStateFlow(false)
@@ -36,23 +34,6 @@ class NetworkService
 
     override fun onCreate() {
       connectivityManager.registerDefaultNetworkCallback(defaultNetworkCallback)
-
-      val networkRequest =
-        NetworkRequest
-          .Builder()
-          .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-          .build()
-
-      val networkCallback =
-        object : ConnectivityManager.NetworkCallback() {
-          override fun onLost(network: Network) {
-            if (cachedNetworkHandle == network.getNetworkHandle()) {
-              cachedSsid = null
-            }
-          }
-        }
-
-      connectivityManager.registerNetworkCallback(networkRequest, networkCallback)
     }
 
     /** During a handover the new default network is reported before the old one is lost. Only losing the current default means offline. */
@@ -60,6 +41,7 @@ class NetworkService
       object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
           defaultNetworkHandle = network.networkHandle
+          networkGeneration.incrementAndGet()
           _networkAvailable.value = true
         }
 
@@ -76,9 +58,20 @@ class NetworkService
           if (defaultNetworkHandle != network.networkHandle) return
 
           defaultNetworkHandle = null
+          networkGeneration.incrementAndGet()
           _networkAvailable.value = false
         }
       }
+
+    fun getNetworkGeneration(): Long = networkGeneration.get()
+
+    fun reachesPrivateAddresses(): Boolean {
+      val network = connectivityManager.activeNetwork ?: return false
+      val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
+
+      return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ||
+        !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+    }
 
     fun isNetworkAvailable(): Boolean {
       val network = connectivityManager.activeNetwork ?: return false
@@ -100,29 +93,5 @@ class NetworkService
         capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> NetworkType.CELLULAR
         else -> null
       }
-    }
-
-    fun getCurrentWifiSSID(): String? {
-      val network = connectivityManager.activeNetwork ?: return null
-      val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return null
-
-      if (!capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return null
-
-      val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
-
-      @Suppress("DEPRECATION")
-      val wifiInfo = wifiManager.connectionInfo
-      val ssid = wifiInfo.ssid
-
-      if (ssid == "<unknown ssid>") {
-        Timber.d("Using cached value $cachedSsid because the actual SSID cannot be checked")
-        return cachedSsid
-      }
-
-      val networkSsid = ssid.removeSurrounding("\"")
-
-      cachedSsid = networkSsid
-      cachedNetworkHandle = network.networkHandle
-      return cachedSsid
     }
   }

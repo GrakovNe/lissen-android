@@ -130,9 +130,6 @@
     <string name="library_type_podcast">Podcastek</string>
     <string name="settings_screen_internal_connection_url_title">Helyi hálózaton található kiszolgáló címe</string>
     <string name="settings_screen_internal_connection_url_description">Kiszolgáló-hozzáférés meghatározása az otthoni WiFi-hez</string>
-    <string name="local_url_hint_ssid_name">WiFi hálózat neve</string>
-    <string name="location_permission_request_hint">Az alkalmazásnak szüksége van a helymeghatározáshoz a WiFi hálózat nevének érzékeléséhez</string>
-    <string name="permission_request_grant_button">Engedélyezés</string>
     <string name="settings_screen_connection_type">Kapcsolat típusa</string>
     <string name="settings_screen_connection_local">Helyi hálózat</string>
     <string name="settings_screen_connection_external">Távoli hálózat</string>

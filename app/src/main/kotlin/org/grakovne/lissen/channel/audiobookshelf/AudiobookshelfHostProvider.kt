@@ -1,13 +1,12 @@
 package org.grakovne.lissen.channel.audiobookshelf
 
-import android.content.Context
 import androidx.annotation.Keep
-import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.grakovne.lissen.channel.audiobookshelf.common.RouteProbe
 import org.grakovne.lissen.common.NetworkService
-import org.grakovne.lissen.domain.NetworkType
 import org.grakovne.lissen.persistence.preferences.ConnectionPreferences
 import org.grakovne.lissen.persistence.preferences.SessionPreferences
-import org.grakovne.lissen.ui.screens.common.hasLocalNetworkPermission
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -16,49 +15,79 @@ import javax.inject.Singleton
 class AudiobookshelfHostProvider
   @Inject
   constructor(
-    @ApplicationContext private val context: Context,
     private val session: SessionPreferences,
     private val connection: ConnectionPreferences,
     private val networkService: NetworkService,
+    private val routeProbe: RouteProbe,
   ) {
+    private val probing = Mutex()
+
+    @Volatile
+    private var decision: Decision? = null
+
     fun provideHost(): Host? {
-      val externalHost =
-        session
-          .getHost()
-          ?.let(Host.Companion::external)
-          ?: return null
+      val external = externalHost() ?: return null
 
-      if (connection.getLocalUrls().isEmpty()) {
-        Timber.d("Using external host: ${externalHost.url}, no local routes")
-        return externalHost
+      return decidedHost(probeKey()) ?: external
+    }
+
+    suspend fun resolveHost(): Host? {
+      val external = externalHost() ?: return null
+
+      decidedHost(probeKey())?.let { return it }
+
+      return probing.withLock {
+        val key = probeKey()
+
+        decidedHost(key)
+          ?: probe(external).also { decision = Decision(key, it) }
+      }
+    }
+
+    fun invalidateHost() {
+      decision = null
+    }
+
+    fun invalidateInternalHost() {
+      if (decision?.host?.type != HostType.INTERNAL) return
+
+      Timber.d("Dropping the internal host: a request over it could not be delivered")
+      decision = null
+    }
+
+    private fun decidedHost(key: ProbeKey): Host? = decision?.takeIf { it.key == key }?.host
+
+    private suspend fun probe(external: Host): Host {
+      val routes = connection.getLocalUrls()
+
+      if (routes.isEmpty() || !networkService.reachesPrivateAddresses()) {
+        return external
       }
 
-      if (networkService.getCurrentNetworkType() == NetworkType.CELLULAR) {
-        Timber.d("Using external host: ${externalHost.url}, no WiFi connection")
-        return externalHost
-      }
-
-      val currentNetwork =
-        networkService
-          .getCurrentWifiSSID()
-          ?: return externalHost.also { Timber.d("Using external host: ${externalHost.url}, can't detect WiFi network") }
-
-      return connection
-        .getLocalUrls()
-        .find { it.ssid.equals(currentNetwork, ignoreCase = true) }
-        ?.route
-        ?.takeIf { localAccessGranted(context, it) }
-        ?.let(Host.Companion::internal)
+      return routeProbe
+        .firstServing(routes)
+        ?.let { Host.internal(it.route) }
         ?.also { Timber.d("Using internal host: ${it.url}") }
-        ?: externalHost.also { Timber.d("Using external host: ${it.url}, no internal matches") }
+        ?: external
     }
 
-    companion object {
-      private fun localAccessGranted(
-        context: Context,
-        url: String,
-      ): Boolean = hasLocalNetworkPermission(context)
-    }
+    private fun probeKey() =
+      ProbeKey(
+        networkGeneration = networkService.getNetworkGeneration(),
+        routes = connection.getLocalUrls().map { it.route }.toSet(),
+      )
+
+    private fun externalHost(): Host? = session.getHost()?.let(Host.Companion::external)
+
+    private data class Decision(
+      val key: ProbeKey,
+      val host: Host,
+    )
+
+    private data class ProbeKey(
+      val networkGeneration: Long,
+      val routes: Set<String>,
+    )
   }
 
 @Keep
