@@ -309,4 +309,5 @@
     <string name="playing_finished_see_all_author">Više knjiga autora</string>
     <string name="playing_finished_see_all_library">Povratak u knjižnicu</string>
     <string name="tree_node_new">Novo</string>
+    <string name="downloads_menu_download_option_entire_series">Cijela serija</string>
 </resources>
