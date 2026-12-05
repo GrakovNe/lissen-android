@@ -57,13 +57,6 @@ class AudiobookshelfAuthService
   ) : ChannelAuthService(session) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    override suspend fun resolveHost(host: String): String? = hostResolver.resolve(host)
-
-    private suspend fun resolveAndRemember(host: String): String? =
-      hostResolver
-        .resolve(host)
-        ?.also { session.saveHost(it) }
-
     override suspend fun authorize(
       host: String,
       username: String,
@@ -72,7 +65,7 @@ class AudiobookshelfAuthService
     ): OperationResult<UserAccount> {
       Timber.d("Authorizing with credentials for $host")
 
-      val resolved = resolveAndRemember(host) ?: return OperationResult.Error(OperationError.InvalidCredentialsHost)
+      val resolved = hostResolver.resolve(host) ?: return OperationResult.Error(OperationError.InvalidCredentialsHost)
 
       lateinit var apiService: AudiobookshelfApiClient
 
@@ -167,7 +160,7 @@ class AudiobookshelfAuthService
       Timber.d("Starting OAuth flow for $host")
 
       val resolved =
-        resolveAndRemember(host)
+        hostResolver.resolve(host)
           ?: run {
             onFailure(OperationError.InvalidCredentialsHost)
             return

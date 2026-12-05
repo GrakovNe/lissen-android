@@ -42,8 +42,8 @@ sealed interface HostEndpoint {
         return if (url.host.isEmpty()) null else Explicit(normalized = normalized)
       }
 
-      // a lone scheme is not an address, it is only a guess with nothing to connect to
-      if (trimmed.startsWith("https:")) return null
+      // a scheme of its own is not an address to connect to
+      if (trimmed.equals("https", true) || trimmed.equals("http", true)) return null
 
       val candidates = guess(trimmed)
 

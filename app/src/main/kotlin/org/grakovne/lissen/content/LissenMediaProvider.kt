@@ -577,8 +577,6 @@ class LissenMediaProvider
 
     fun provideAuthService(): ChannelAuthService = channelProvider.provideChannelAuth()
 
-    suspend fun resolveHost(host: String): String? = provideAuthService().resolveHost(host)
-
     fun providePreferredChannel(): MediaChannel = channelProvider.provideMediaChannel()
 
     fun provideChannelFor(libraryType: LibraryType?): MediaChannel = channelProvider.provideMediaChannel(libraryType)

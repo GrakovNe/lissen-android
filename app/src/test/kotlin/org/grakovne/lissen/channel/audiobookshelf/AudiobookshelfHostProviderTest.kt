@@ -30,13 +30,16 @@ class AudiobookshelfHostProviderTest {
   private val external = "https://external.example"
   private val route = LocalUrl(route = "http://192.168.1.5:13378/")
 
+  // the address the probe reports back is the one used, not the route as it was typed
+  private val served = "http://192.168.1.5:13378/"
+
   @BeforeEach
   fun setUp() {
     every { session.getHost() } returns external
     every { connection.getLocalUrls() } returns listOf(route)
     every { networkService.reachesPrivateAddresses() } returns true
     every { networkService.getNetworkGeneration() } returns 1L
-    serving(route)
+    serving(served)
 
     provider = AudiobookshelfHostProvider(session, connection, networkService, routeProbe)
   }
@@ -67,7 +70,16 @@ class AudiobookshelfHostProviderTest {
 
   @Test
   fun `uses the local address the server serves on`() {
-    assertEquals(Host.internal(route.route), resolveHost())
+    assertEquals(Host.internal(served), resolveHost())
+  }
+
+  @Test
+  fun `uses the scheme the probe settled on rather than the typed one`() {
+    val bare = LocalUrl(route = "192.168.1.5:13378")
+    every { connection.getLocalUrls() } returns listOf(bare)
+    serving("https://192.168.1.5:13378/")
+
+    assertEquals(Host.internal("https://192.168.1.5:13378/"), resolveHost())
   }
 
   @Test
@@ -87,14 +99,14 @@ class AudiobookshelfHostProviderTest {
   @Test
   fun `shares one probe between concurrent requests`() =
     runTest {
-      val answer = CompletableDeferred<LocalUrl?>()
+      val answer = CompletableDeferred<String?>()
       coEvery { routeProbe.firstServing(any()) } coAnswers { answer.await() }
 
       val requests = List(5) { async { provider.resolveHost() } }
       testScheduler.advanceUntilIdle()
-      answer.complete(route)
+      answer.complete(served)
 
-      assertEquals(List(5) { Host.internal(route.route) }, requests.awaitAll())
+      assertEquals(List(5) { Host.internal(served) }, requests.awaitAll())
       assertProbed(times = 1)
     }
 
@@ -200,8 +212,8 @@ class AudiobookshelfHostProviderTest {
 
   private fun resolveHost(): Host? = runBlocking { provider.resolveHost() }
 
-  private fun serving(route: LocalUrl?) {
-    coEvery { routeProbe.firstServing(any()) } returns route
+  private fun serving(address: String?) {
+    coEvery { routeProbe.firstServing(any()) } returns address
   }
 
   private fun assertProbed(times: Int) {

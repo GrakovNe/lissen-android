@@ -46,7 +46,7 @@ class HostEndpointTest {
   }
 
   @Test
-  fun `is nothing for an address that cannot hold a host`() {
-    assertNull(endpointOf("https://"))
+  fun `is nothing for a scheme without an address behind it`() {
+    assertNull(endpointOf("https"))
   }
 }

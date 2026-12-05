@@ -1,21 +1,23 @@
 package org.grakovne.lissen.channel.common
 
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import org.grakovne.lissen.channel.audiobookshelf.common.RouteProbe
 import org.grakovne.lissen.domain.connection.HostEndpoint
-import timber.log.Timber
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/**
+ * Settles the scheme of an address: one that carries a scheme is used as it is, one without it is
+ * asked protected first and unprotected once the protected one is out of the way.
+ */
 @Singleton
 class HostResolver
   @Inject
   constructor(
     private val routeProbe: RouteProbe,
   ) {
-    private val guessing = Mutex()
-    private val remembered = mutableMapOf<String, String>()
+    // what a probe settled on, so the same address is not guessed again for every request
+    private val settled = ConcurrentHashMap<String, String>()
 
     suspend fun resolve(host: String): String? =
       HostEndpoint
@@ -29,21 +31,15 @@ class HostResolver
       }
 
     private suspend fun resolveGuessed(endpoint: HostEndpoint.Guessed): String? {
-      remembered[endpoint.id()]?.let { return it }
+      val key = endpoint.id()
 
-      return guessing.withLock {
-        remembered[endpoint.id()]
-          ?: guess(endpoint)?.also { url ->
-            Timber.d("Resolved the schemeless host to $url")
-            remembered[endpoint.id()] = url
-          }
-      }
+      settled[key]?.let { return it }
+
+      return probe(endpoint)?.also { settled[key] = it }
     }
 
-    private suspend fun guess(endpoint: HostEndpoint.Guessed): String? =
-      routeProbe
-        .firstServingUrls(endpoint.candidates)
-        .takeIf { candidate -> endpoint.candidates.contains(candidate) }
+    // nothing is remembered when nothing answered, so a timeout does not settle a scheme for good
+    private suspend fun probe(endpoint: HostEndpoint.Guessed): String? = routeProbe.firstServingAddress(endpoint.candidates)
 
     // the host part, so both a bare and a scheme-typed spelling of the same server share one answer
     private fun HostEndpoint.Guessed.id(): String =

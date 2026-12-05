@@ -64,9 +64,10 @@ class AudiobookshelfHostProvider
         return external
       }
 
+      // the answered address, not the route as it was typed: the scheme the probe settled on is the one to use
       return routeProbe
         .firstServing(routes)
-        ?.let { Host.internal(it.route) }
+        ?.let { Host.internal(it) }
         ?.also { Timber.d("Using internal host: ${it.url}") }
         ?: external
     }

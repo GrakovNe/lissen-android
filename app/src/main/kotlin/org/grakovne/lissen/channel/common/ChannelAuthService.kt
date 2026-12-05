@@ -6,8 +6,6 @@ import org.grakovne.lissen.persistence.preferences.SessionPreferences
 abstract class ChannelAuthService(
   private val session: SessionPreferences,
 ) {
-  abstract suspend fun resolveHost(host: String): String?
-
   abstract suspend fun authorize(
     host: String,
     username: String,

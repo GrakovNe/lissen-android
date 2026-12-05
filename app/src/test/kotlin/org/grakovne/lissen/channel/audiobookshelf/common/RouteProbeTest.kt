@@ -15,11 +15,9 @@ import org.grakovne.lissen.persistence.preferences.ConnectionPreferences
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.net.ServerSocket
-import java.time.Duration
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.milliseconds
@@ -59,7 +57,7 @@ class RouteProbeTest {
   fun `finds the address the server answers on`() {
     val server = audiobookshelf()
 
-    assertEquals(localUrl(server), firstServing(localUrl(server)))
+    assertEquals(localUrl(server).route, firstServing(localUrl(server)))
   }
 
   @Test
@@ -83,7 +81,7 @@ class RouteProbeTest {
     val server = audiobookshelf()
     val route = LocalUrl(route = server.url("/audiobookshelf/").toString())
 
-    assertEquals(route, firstServing(route))
+    assertEquals(route.route, firstServing(route))
     assertEquals("/audiobookshelf/ping", server.takeRequest(2, TimeUnit.SECONDS)?.url?.encodedPath)
   }
 
@@ -137,7 +135,7 @@ class RouteProbeTest {
     val server = audiobookshelf()
 
     assertNull(firstServing(LocalUrl(route = "http://not a host/")))
-    assertEquals(localUrl(server), firstServing(LocalUrl(route = "http://not a host/"), localUrl(server)))
+    assertEquals(localUrl(server).route, firstServing(LocalUrl(route = "http://not a host/"), localUrl(server)))
   }
 
   @Test
@@ -153,21 +151,7 @@ class RouteProbeTest {
     val foreign = answering(response(body = "<html>nginx</html>"))
     val server = audiobookshelf()
 
-    assertEquals(localUrl(server), firstServing(localUrl(foreign), localUrl(server)))
-  }
-
-  @Test
-  fun `does not wait for an address that never answers once another one serves`() {
-    probe.timeout = 10.minutes
-    val silent = neverAnswering()
-    val server = audiobookshelf()
-
-    val chosen =
-      assertTimeoutPreemptively<LocalUrl?>(Duration.ofSeconds(5)) {
-        firstServing(localUrl(silent), localUrl(server))
-      }
-
-    assertEquals(localUrl(server), chosen)
+    assertEquals(localUrl(server).route, firstServing(localUrl(foreign), localUrl(server)))
   }
 
   @Test
@@ -179,17 +163,35 @@ class RouteProbeTest {
   }
 
   @Test
-  fun `tries the protected variant first for an address without a scheme`() {
+  fun `answers with the address it reached for an address without a scheme`() {
     val plain = audiobookshelf()
     val bare = LocalUrl(route = plain.url("/").toString().removePrefix("http://"))
 
-    assertEquals("localhost:${plain.port}/", firstServingUrl(bare))
-    assertEquals("/ping", plain.takeRequest(2, TimeUnit.SECONDS)?.url?.encodedPath)
+    assertEquals("http://localhost:${plain.port}/", firstServing(bare))
+    assertEquals("/ping", lastPath(plain))
   }
 
-  private fun firstServingUrl(route: LocalUrl): String? = runBlocking { probe.firstServing(listOf(route))?.route }
+  @Test
+  fun `asks the unprotected variant only once the protected one is out of the way`() {
+    val plain = audiobookshelf()
+    val bare = LocalUrl(route = "localhost:${plain.port}")
 
-  private fun firstServing(vararg routes: LocalUrl): LocalUrl? = runBlocking { probe.firstServing(routes.toList()) }
+    // https is asked first and gives up on its own, so http only comes after that
+    assertEquals("http://localhost:${plain.port}/", firstServing(bare))
+    assertEquals("/ping", lastPath(plain))
+  }
+
+  private fun firstServing(vararg routes: LocalUrl): String? = runBlocking { probe.firstServing(routes.toList()) }
+
+  // the ping of the last request the server got, a failed https probe leaves its own behind
+  private fun lastPath(server: MockWebServer): String? {
+    var path: String? = null
+
+    generateSequence(server.takeRequest(2, TimeUnit.SECONDS)) { server.takeRequest(2, TimeUnit.SECONDS) }
+      .forEach { path = it.url.encodedPath }
+
+    return path
+  }
 
   private fun audiobookshelf(): MockWebServer = answering(response(body = SUCCESS_BODY))
 

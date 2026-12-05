@@ -36,10 +36,10 @@ class LocalUrlTest {
   }
 
   @Test
-  fun `candidates list the bare host both ways, protected first`() {
-    val candidates = LocalUrl(route = "10.0.0.1:8080").hostCandidates()
+  fun `an endpoint lists a bare host both ways, protected first`() {
+    val endpoint = LocalUrl(route = "10.0.0.1:8080").hostEndpoint()
 
-    assertEquals(listOf("https://10.0.0.1:8080/", "http://10.0.0.1:8080/"), candidates)
+    assertEquals(listOf("https://10.0.0.1:8080/", "http://10.0.0.1:8080/"), endpoint?.candidates)
   }
 
   @Test

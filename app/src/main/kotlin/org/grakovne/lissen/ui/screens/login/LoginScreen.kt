@@ -42,6 +42,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -62,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
 import org.grakovne.lissen.R
 import org.grakovne.lissen.channel.common.AuthMethod
 import org.grakovne.lissen.channel.common.makeText
@@ -93,24 +95,32 @@ fun LoginScreen(
 
   val context = LocalContext.current
 
-  val pendingAction = remember { mutableStateOf<(() -> Unit)?>(null) }
+  val askingForPermission = remember { mutableStateOf(false) }
+
+  val currentHost by rememberUpdatedState(host)
 
   val permissionRequestLauncher =
     rememberLauncherForActivityResult(
       ActivityResultContracts.RequestPermission(),
-    ) {
-      pendingAction.value?.invoke()
-      pendingAction.value = null
+    ) { granted ->
+      askingForPermission.value = false
+
+      if (granted) viewModel.updateAuthData()
     }
 
+  // probing a schemeless address needs the local network permission, asked for once per screen
   fun withNetworkPermission(action: () -> Unit) {
-    when (hasLocalNetworkPermission(context)) {
-      true -> {
+    when {
+      hasLocalNetworkPermission(context) -> {
         action()
       }
 
-      false -> {
-        pendingAction.value = action
+      askingForPermission.value -> {
+        Unit
+      }
+
+      else -> {
+        askingForPermission.value = true
         permissionRequestLauncher.launch(localNetworkPermission())
       }
     }
@@ -142,8 +152,9 @@ fun LoginScreen(
   }
 
   LaunchedEffect(Unit) {
-    snapshotFlow { host }
+    snapshotFlow { currentHost }
       .debounce(150)
+      .drop(1)
       .collect { withNetworkPermission { viewModel.updateAuthData() } }
   }
   Scaffold(

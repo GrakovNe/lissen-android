@@ -54,7 +54,7 @@ class AudiobookshelfAuthServiceIntegrationTest {
     val base = server.url("").toString()
     val routeProbe =
       mockk<RouteProbe>(relaxed = true).also { probe ->
-        coEvery { probe.firstServingUrls(any()) } coAnswers {
+        coEvery { probe.firstServingAddress(any()) } coAnswers {
           firstArg<List<String>>()
             .firstOrNull { candidate -> candidate.startsWith(base) }
         }

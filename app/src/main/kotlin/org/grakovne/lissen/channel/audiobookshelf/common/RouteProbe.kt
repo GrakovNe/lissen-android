@@ -2,9 +2,6 @@ package org.grakovne.lissen.channel.audiobookshelf.common
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
@@ -15,6 +12,7 @@ import okhttp3.Response
 import org.grakovne.lissen.channel.audiobookshelf.common.api.RequestHeadersProvider
 import org.grakovne.lissen.common.withSslBypass
 import org.grakovne.lissen.common.withTrustedCertificates
+import org.grakovne.lissen.domain.connection.HostEndpoint
 import org.grakovne.lissen.domain.connection.LocalUrl
 import org.grakovne.lissen.persistence.preferences.ConnectionPreferences
 import timber.log.Timber
@@ -39,20 +37,24 @@ class RouteProbe
     @Volatile
     private var probeClient: ProbeClient? = null
 
-    suspend fun firstServing(routes: List<LocalUrl>): LocalUrl? {
-      val candidates: List<Pair<LocalUrl, String>> =
-        routes.flatMap { route -> route.hostCandidates().map { url -> route to url } }
+    /** The address that answered, as it was asked. An address without a scheme is asked protected
+     * first and only unprotected once the protected one is out of the way: a server behind both
+     * schemes must not win with cleartext just because it answered first. */
+    suspend fun firstServing(routes: List<LocalUrl>): String? =
+      routes
+        .mapNotNull { route -> route.hostEndpoint() }
+        .firstNotNullOfOrNull { endpoint -> serving(endpoint) }
 
-      return firstServingUrls(candidates.map { candidate -> candidate.second })
-        ?.let { served -> candidates.first { candidate -> candidate.second == served }.first }
-    }
+    suspend fun firstServingAddress(urls: List<String>): String? =
+      urls
+        .mapNotNull { url -> HostEndpoint.of(url) }
+        .firstNotNullOfOrNull { endpoint -> serving(endpoint) }
 
-    suspend fun firstServingUrls(urls: List<String>): String? =
-      channelFlow {
-        urls.forEach { url ->
-          launch { if (serves(url)) send(url) }
-        }
-      }.firstOrNull()
+    private suspend fun serving(endpoint: HostEndpoint): String? =
+      when (endpoint) {
+        is HostEndpoint.Explicit -> endpoint.normalized.takeIf { serves(it) }
+        is HostEndpoint.Guessed -> endpoint.candidates.firstOrNull { serves(it) }
+      }
 
     private suspend fun serves(route: String): Boolean {
       val request = pingRequest(route) ?: return false
