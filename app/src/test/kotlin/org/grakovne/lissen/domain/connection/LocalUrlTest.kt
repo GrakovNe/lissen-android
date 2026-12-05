@@ -2,7 +2,9 @@ package org.grakovne.lissen.domain.connection
 
 import org.grakovne.lissen.common.moshi
 import org.grakovne.lissen.domain.connection.LocalUrl.Companion.clean
+import org.grakovne.lissen.domain.connection.LocalUrl.Companion.isReachable
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
 
 class LocalUrlTest {
@@ -30,10 +32,11 @@ class LocalUrlTest {
   }
 
   @Test
-  fun `clean adds a scheme to a bare host route`() {
+  fun `clean does not make up a scheme for a bare host route`() {
     val result = LocalUrl(route = "10.0.0.1:8080").clean()
 
-    assertEquals("http://10.0.0.1:8080/", result.route)
+    assertEquals("10.0.0.1:8080", result.route)
+    assertFalse(result.isReachable())
   }
 
   @Test

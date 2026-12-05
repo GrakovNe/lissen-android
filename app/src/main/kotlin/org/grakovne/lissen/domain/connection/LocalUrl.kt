@@ -26,7 +26,8 @@ data class LocalUrl(
           .filter { validCharacters.matches(it.toString()) }
           .trim()
 
-      if (trimmed.isEmpty()) return trimmed
+      // an address without a scheme stays as it is, so it is not reachable and is never stored
+      if (!trimmed.startsWith("http://", true) && !trimmed.startsWith("https://", true)) return trimmed
 
       return trimmed.fixUriScheme()
     }

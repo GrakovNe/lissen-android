@@ -20,8 +20,13 @@ import org.grakovne.lissen.domain.connection.LocalUrl
 import org.grakovne.lissen.persistence.preferences.ConnectionPreferences
 import timber.log.Timber
 import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.ConnectException
+import java.security.cert.CertificateException
 import javax.inject.Inject
 import javax.inject.Singleton
+import javax.net.ssl.SSLException
+import javax.net.ssl.SSLPeerUnverifiedException
 import kotlin.coroutines.resume
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -47,11 +52,21 @@ class RouteProbe
         }
       }.firstOrNull()
 
-    private suspend fun serves(route: LocalUrl): Boolean {
-      val request = pingRequest(route) ?: return false
+    private suspend fun serves(route: LocalUrl): Boolean = answer(route.route, timeout) == Answer.SERVES
+
+    /**
+     * Asks [url] whether it is an Audiobookshelf server and tells how it answered. Waits at most
+     * [timeout]; the client keeps the SSL bypass and the client certificate from the connection
+     * preferences, so a server is trusted the same way here as by the API client.
+     */
+    suspend fun answer(
+      url: String,
+      timeout: Duration,
+    ): Answer {
+      val request = pingRequest(url) ?: return Answer.SILENT
 
       return suspendCancellableCoroutine { continuation ->
-        val call = client().newCall(request)
+        val call = client(timeout).newCall(request)
 
         continuation.invokeOnCancellation { call.cancel() }
 
@@ -61,15 +76,16 @@ class RouteProbe
               call: Call,
               e: IOException,
             ) {
-              Timber.d("Local address ${route.route} is not answering: ${e.message}")
-              continuation.resume(false)
+              Timber.d("Address $url is not answering: ${e.message}")
+              continuation.resume(e.toAnswer())
             }
 
             override fun onResponse(
               call: Call,
               response: Response,
             ) {
-              continuation.resume(response.use { confirms(route, it) })
+              val serves = response.use { confirms(url, it) }
+              continuation.resume(if (serves) Answer.SERVES else Answer.REFUSED)
             }
           },
         )
@@ -77,7 +93,7 @@ class RouteProbe
     }
 
     private fun confirms(
-      route: LocalUrl,
+      url: String,
       response: Response,
     ): Boolean {
       val confirmed =
@@ -88,17 +104,16 @@ class RouteProbe
         }
 
       if (!confirmed) {
-        Timber.d("Local address ${route.route} answered but is not the server: http=${response.code}")
+        Timber.d("Address $url answered but is not the server: http=${response.code}")
       }
 
       return confirmed
     }
 
-    private fun pingRequest(route: LocalUrl): Request? =
+    private fun pingRequest(route: String): Request? =
       runCatching {
         val url =
           route
-            .route
             .toHttpUrlOrNull()
             ?.newBuilder()
             ?.addPathSegment(PING_SEGMENT)
@@ -111,10 +126,10 @@ class RouteProbe
           .apply { requestHeadersProvider.fetchRequestHeaders().forEach { header(it.name, it.value) } }
           .get()
           .build()
-      }.onFailure { Timber.d("Local address ${route.route} cannot be asked: ${it.message}") }
+      }.onFailure { Timber.d("Address $route cannot be asked: ${it.message}") }
         .getOrNull()
 
-    private fun client(): OkHttpClient {
+    private fun client(timeout: Duration): OkHttpClient {
       val config = ProbeConfig(connection.getSslBypass(), connection.getClientCertAlias(), timeout)
 
       probeClient
@@ -136,6 +151,35 @@ class RouteProbe
         .followRedirects(false)
         .followSslRedirects(false)
         .build()
+    }
+
+    private fun IOException.toAnswer(): Answer =
+      when {
+        this is InterruptedIOException -> Answer.SILENT
+        this is ConnectException -> Answer.REFUSED
+        this is SSLException && causes().none { it is CertificateException || it is SSLPeerUnverifiedException } -> Answer.REFUSED
+        this is SSLException -> Answer.UNTRUSTED
+        else -> Answer.SILENT
+      }
+
+    private fun Throwable.causes(): Sequence<Throwable> = generateSequence(this) { it.cause }
+
+    /** How an address answered a ping. */
+    enum class Answer {
+      /** It is an Audiobookshelf server. */
+      SERVES,
+
+      /**
+       * Something answered at once and turned the request down: the connection was refused, the
+       * port does not speak TLS, or a server that is not Audiobookshelf replied.
+       */
+      REFUSED,
+
+      /** TLS was spoken, but the server's certificate was not trusted. */
+      UNTRUSTED,
+
+      /** Nothing answered in time, or the host could not be found. */
+      SILENT,
     }
 
     private data class ProbeConfig(

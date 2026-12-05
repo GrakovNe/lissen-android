@@ -24,6 +24,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 class RouteProbeTest {
   private val context = mockk<Context>(relaxed = true)
@@ -177,6 +178,49 @@ class RouteProbeTest {
 
     assertNull(firstServing(localUrl(silent)))
   }
+
+  @Test
+  fun `answers SERVES for a server`() {
+    val server = audiobookshelf()
+
+    assertEquals(RouteProbe.Answer.SERVES, answer(server.url("/").toString()))
+  }
+
+  @Test
+  fun `answers REFUSED when nobody is listening`() {
+    assertEquals(RouteProbe.Answer.REFUSED, answer("http://127.0.0.1:${unusedPort()}/"))
+  }
+
+  @Test
+  fun `answers REFUSED for a foreign server`() {
+    val router = answering(response(body = "<html><title>Router Setup</title></html>"))
+
+    assertEquals(RouteProbe.Answer.REFUSED, answer(router.url("/").toString()))
+  }
+
+  @Test
+  fun `answers REFUSED when https is asked on a port that speaks plain http`() {
+    PlainHttpServer(SUCCESS_BODY).use { server ->
+      assertEquals(RouteProbe.Answer.REFUSED, answer("https://127.0.0.1:${server.port}/"))
+    }
+  }
+
+  @Test
+  fun `answers SILENT for an address that never answers`() {
+    val silent = neverAnswering()
+
+    assertEquals(RouteProbe.Answer.SILENT, answer(silent.url("/").toString(), timeout = 200.milliseconds))
+  }
+
+  @Test
+  fun `answers SILENT for an address that is not a url`() {
+    assertEquals(RouteProbe.Answer.SILENT, answer("http://not a host/"))
+  }
+
+  private fun answer(
+    url: String,
+    timeout: kotlin.time.Duration = 2.seconds,
+  ): RouteProbe.Answer = runBlocking { probe.answer(url, timeout) }
 
   private fun firstServing(vararg routes: LocalUrl): LocalUrl? = runBlocking { probe.firstServing(routes.toList()) }
 
