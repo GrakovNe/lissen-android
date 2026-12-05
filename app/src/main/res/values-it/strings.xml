@@ -303,4 +303,7 @@
     <string name="playing_finished_more_series">Successivo in “%1$s”</string>
     <string name="playing_finished_more_library">Altro nella tua libreria</string>
     <string name="tree_node_new">Nuovo</string>
+    <string name="downloads_menu_download_option_entire_series">Serie intere</string>
+    <string name="local_route_add">Aggiungi indirizzo</string>
+    <string name="a11y_delete_local_route">Rimuovi indirizzo locale</string>
 </resources>
