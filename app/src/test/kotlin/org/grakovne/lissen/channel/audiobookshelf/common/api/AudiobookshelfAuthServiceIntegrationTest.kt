@@ -30,6 +30,8 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** Real Retrofit stack against [MockWebServer]. The OAuth browser round trip is out of scope. */
 class AudiobookshelfAuthServiceIntegrationTest {
@@ -196,14 +198,23 @@ class AudiobookshelfAuthServiceIntegrationTest {
       server.enqueue(json(loggedUser))
       stubOauthContext(server.url("").toString())
 
+      val answered = CountDownLatch(1)
       var authorized: Authorized? = null
-      service.exchangeToken("the-code", onSuccess = { authorized = it }, onFailure = { })
+      service.exchangeToken(
+        "the-code",
+        onSuccess = {
+          authorized = it
+          answered.countDown()
+        },
+        onFailure = { answered.countDown() },
+      )
 
       val request = server.takeRequest()
       assertEquals("/auth/openid/callback", request.url.encodedPath)
       assertEquals("the-code", request.url.queryParameter("code"))
-      assertEquals("https://sitename.org/", authorized?.host)
+      assertTrue(answered.await(5, TimeUnit.SECONDS))
       assertEquals("demo", authorized?.account?.username)
+      assertEquals(server.url("").toString(), authorized?.host)
     }
 
   @Test
@@ -236,27 +247,28 @@ class AudiobookshelfAuthServiceIntegrationTest {
     mockkStatic(Uri::class)
 
     every { Uri.parse(any()) } answers {
-      val parts = mutableListOf(firstArg<String>().trimEnd('/'))
+      val path = mutableListOf(firstArg<String>().trimEnd('/'))
+      val query = mutableListOf<String>()
 
       val uri = mockk<Uri>()
       val builder = mockk<Uri.Builder>()
       every { uri.buildUpon() } returns builder
       every { builder.appendPath(any()) } answers {
-        parts.add("/" + firstArg<String>())
+        path.add("/" + firstArg<String>())
         builder
       }
       every { builder.appendEncodedPath(any()) } answers {
-        parts.add("/" + firstArg<String>())
+        path.add("/" + firstArg<String>())
         builder
       }
       every { builder.appendQueryParameter(any(), any()) } answers {
-        val separator = if (parts.last().contains('?')) '&' else '?'
-        parts.add("$separator${firstArg<String>()}=${secondArg<String>()}")
+        query.add("${firstArg<String>()}=${secondArg<String>()}")
         builder
       }
       every { builder.build() } answers {
+        val suffix = if (query.isEmpty()) "" else "?${query.joinToString("&")}"
         val built = mockk<Uri>()
-        every { built.toString() } returns parts.joinToString("")
+        every { built.toString() } returns path.joinToString("") + suffix
         built
       }
 
