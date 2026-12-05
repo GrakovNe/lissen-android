@@ -294,4 +294,6 @@
     <string name="playing_finished_see_all_library">返回媒体库</string>
     <string name="tree_node_new">新</string>
     <string name="downloads_menu_download_option_entire_series">整个系列</string>
+    <string name="local_route_add">添加地址</string>
+    <string name="a11y_delete_local_route">删除本地地址</string>
 </resources>
