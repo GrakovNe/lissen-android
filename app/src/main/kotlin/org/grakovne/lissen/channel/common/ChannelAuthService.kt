@@ -9,6 +9,12 @@ data class Authorized(
   val account: UserAccount,
 )
 
+/** The auth methods of a server together with the address it serves on, scheme included. */
+data class AuthorizedAuthData(
+  val data: AuthData,
+  val host: String,
+)
+
 abstract class ChannelAuthService(
   private val session: SessionPreferences,
 ) {
@@ -32,7 +38,8 @@ abstract class ChannelAuthService(
     onFailure: (String) -> Unit,
   )
 
-  abstract suspend fun fetchAuthMethods(host: String): OperationResult<AuthData>
+  /** The methods of the server and the address it serves on, so the user sees what was reached. */
+  abstract suspend fun fetchAuthMethods(host: String): OperationResult<AuthorizedAuthData>
 
   fun persistCredentials(
     host: String,

@@ -32,6 +32,7 @@
     <string name="library_screen_preferences_menu_item">Preferences</string>
     <string name="login_screen_title">Connect to server</string>
     <string name="hint_server_url_input">Server URL</string>
+    <string name="login_screen_reached_address">Connected via %1$s</string>
     <string name="login_screen_login_input">Login</string>
     <string name="login_screen_show_password_hint">Show password</string>
     <string name="login_screen_password_input">Password</string>

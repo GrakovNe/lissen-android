@@ -27,6 +27,7 @@ import org.grakovne.lissen.channel.common.ApiClient
 import org.grakovne.lissen.channel.common.AuthData
 import org.grakovne.lissen.channel.common.AuthData.Companion.empty
 import org.grakovne.lissen.channel.common.Authorized
+import org.grakovne.lissen.channel.common.AuthorizedAuthData
 import org.grakovne.lissen.channel.common.ChannelAuthService
 import org.grakovne.lissen.channel.common.HostResolver
 import org.grakovne.lissen.channel.common.OAuthContextCache
@@ -103,10 +104,12 @@ class AudiobookshelfAuthService
         )
     }
 
-    override suspend fun fetchAuthMethods(host: String): OperationResult<AuthData> {
+    override suspend fun fetchAuthMethods(host: String): OperationResult<AuthorizedAuthData> {
       Timber.d("Fetching auth methods for $host")
       return withContext(Dispatchers.IO) {
-        val resolved = hostResolver.resolve(host) ?: return@withContext OperationResult.Success(empty)
+        val resolved =
+          hostResolver.resolve(host)
+            ?: return@withContext OperationResult.Success(AuthorizedAuthData(empty, host))
 
         try {
           val url =
@@ -133,7 +136,7 @@ class AudiobookshelfAuthService
 
           if (!response.isSuccessful) {
             response.close()
-            return@withContext OperationResult.Success(empty)
+            return@withContext OperationResult.Success(AuthorizedAuthData(empty, resolved))
           }
 
           val body = response.body.string()
@@ -142,13 +145,13 @@ class AudiobookshelfAuthService
             moshi
               .adapter(AuthMethodResponse::class.java)
               .fromJson(body)
-              ?: return@withContext OperationResult.Success(empty)
+              ?: return@withContext OperationResult.Success(AuthorizedAuthData(empty, resolved))
 
           val converted = authMethodResponseConverter.apply(authMethod)
-          OperationResult.Success(converted)
+          OperationResult.Success(AuthorizedAuthData(converted, resolved))
         } catch (e: Exception) {
           Timber.w("Unable to fetch auth methods, falling back to empty due to: ${e.message}")
-          OperationResult.Success(empty)
+          OperationResult.Success(AuthorizedAuthData(empty, resolved))
         }
       }
     }

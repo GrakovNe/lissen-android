@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.grakovne.lissen.channel.common.AuthData
 import org.grakovne.lissen.channel.common.AuthMethod
+import org.grakovne.lissen.channel.common.AuthorizedAuthData
 import org.grakovne.lissen.channel.common.ChannelAuthService
 import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
@@ -258,7 +259,8 @@ class LoginViewModelTest {
     fun `updateAuthData populates auth methods on success`() {
       val methods = listOf(AuthMethod.CREDENTIALS, AuthMethod.O_AUTH)
       val authData = AuthData(methods = methods, oauthLoginText = "Login with OAuth")
-      coEvery { authService.fetchAuthMethods(any()) } returns OperationResult.Success(authData)
+      coEvery { authService.fetchAuthMethods(any()) } returns
+        OperationResult.Success(AuthorizedAuthData(authData, "http://example.com"))
 
       viewModel.updateAuthData()
 
@@ -272,11 +274,22 @@ class LoginViewModelTest {
           methods = listOf(AuthMethod.O_AUTH),
           oauthLoginText = "Custom OAuth",
         )
-      coEvery { authService.fetchAuthMethods(any()) } returns OperationResult.Success(authData)
+      coEvery { authService.fetchAuthMethods(any()) } returns
+        OperationResult.Success(AuthorizedAuthData(authData, "http://example.com"))
 
       viewModel.updateAuthData()
 
       assertEquals("Custom OAuth", viewModel.customOAuthLoginButtonText.value)
+    }
+
+    @Test
+    fun `updateAuthData shows the address the server answered on`() {
+      coEvery { authService.fetchAuthMethods(any()) } returns
+        OperationResult.Success(AuthorizedAuthData(AuthData.empty, "https://srv.example"))
+
+      viewModel.updateAuthData()
+
+      assertEquals("https://srv.example", viewModel.resolvedHost.value)
     }
 
     @Test
@@ -297,6 +310,16 @@ class LoginViewModelTest {
       viewModel.updateAuthData()
 
       assertEquals(null, viewModel.customOAuthLoginButtonText.value)
+    }
+
+    @Test
+    fun `updateAuthData clears the resolved address on failure`() {
+      coEvery { authService.fetchAuthMethods(any()) } returns
+        OperationResult.Error(OperationError.NetworkError)
+
+      viewModel.updateAuthData()
+
+      assertEquals(null, viewModel.resolvedHost.value)
     }
   }
 }

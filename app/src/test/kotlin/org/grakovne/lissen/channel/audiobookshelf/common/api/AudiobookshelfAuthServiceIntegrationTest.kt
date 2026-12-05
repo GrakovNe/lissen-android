@@ -16,10 +16,12 @@ import org.grakovne.lissen.channel.audiobookshelf.common.converter.LoginResponse
 import org.grakovne.lissen.channel.common.AuthData
 import org.grakovne.lissen.channel.common.AuthMethod
 import org.grakovne.lissen.channel.common.Authorized
+import org.grakovne.lissen.channel.common.AuthorizedAuthData
 import org.grakovne.lissen.channel.common.HostResolver
 import org.grakovne.lissen.channel.common.OAuthContextCache
 import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
+import org.grakovne.lissen.channel.common.Pkce
 import org.grakovne.lissen.domain.UserAccount
 import org.grakovne.lissen.persistence.preferences.ConnectionPreferences
 import org.grakovne.lissen.persistence.preferences.SessionPreferences
@@ -149,9 +151,12 @@ class AudiobookshelfAuthServiceIntegrationTest {
       assertEquals("/status", server.takeRequest().url.encodedPath)
       assertEquals(
         OperationResult.Success(
-          AuthData(
-            methods = listOf(AuthMethod.CREDENTIALS, AuthMethod.O_AUTH),
-            oauthLoginText = "Continue with SSO",
+          AuthorizedAuthData(
+            AuthData(
+              methods = listOf(AuthMethod.CREDENTIALS, AuthMethod.O_AUTH),
+              oauthLoginText = "Continue with SSO",
+            ),
+            server.url("").toString(),
           ),
         ),
         result,
@@ -166,8 +171,58 @@ class AudiobookshelfAuthServiceIntegrationTest {
 
       val result = service.fetchAuthMethods(server.url("").toString())
 
-      assertEquals(OperationResult.Success(AuthData.empty), result)
+      assertEquals(
+        OperationResult.Success(AuthorizedAuthData(AuthData.empty, server.url("").toString())),
+        result,
+      )
     }
+
+  @Test
+  fun `fetchAuthMethods reports the address it reached for a bare one`() =
+    runBlocking {
+      stubUriParsing()
+      server.enqueue(json("""{"authMethods":["local"],"authFormData":{}}"""))
+
+      val bare = server.url("").toString().removePrefix("http://")
+      val result = service.fetchAuthMethods(bare)
+
+      assertEquals(server.url("").toString(), (result as OperationResult.Success).data.host)
+    }
+
+  @Test
+  fun `exchangeToken talks to the server the flow started on and reports it back`() =
+    runBlocking {
+      stubUriParsing()
+      server.enqueue(json(loggedUser))
+      stubOauthContext(server.url("").toString())
+
+      var authorized: Authorized? = null
+      service.exchangeToken("the-code", onSuccess = { authorized = it }, onFailure = { })
+
+      val request = server.takeRequest()
+      assertEquals("/auth/openid/callback", request.url.encodedPath)
+      assertEquals("the-code", request.url.queryParameter("code"))
+      assertEquals("https://sitename.org/", authorized?.host)
+      assertEquals("demo", authorized?.account?.username)
+    }
+
+  @Test
+  fun `exchangeToken asks for nothing when no server was started on`() =
+    runBlocking {
+      stubUriParsing()
+
+      var failure: String? = null
+      service.exchangeToken("the-code", onSuccess = { }, onFailure = { failure = it })
+
+      assertEquals("invalid_host", failure)
+      assertEquals(0, server.requestCount)
+    }
+
+  private fun stubOauthContext(host: String) {
+    every { contextCache.readHost() } returns host
+    every { contextCache.readPkce() } returns Pkce("verifier", "challenge", "state")
+    every { contextCache.readCookies() } returns "session=abc"
+  }
 
   private fun json(body: String) =
     MockResponse
@@ -192,6 +247,11 @@ class AudiobookshelfAuthServiceIntegrationTest {
       }
       every { builder.appendEncodedPath(any()) } answers {
         parts.add("/" + firstArg<String>())
+        builder
+      }
+      every { builder.appendQueryParameter(any(), any()) } answers {
+        val separator = if (parts.last().contains('?')) '&' else '?'
+        parts.add("$separator${firstArg<String>()}=${secondArg<String>()}")
         builder
       }
       every { builder.build() } answers {

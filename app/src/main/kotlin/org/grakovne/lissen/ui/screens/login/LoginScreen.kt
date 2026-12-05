@@ -89,6 +89,7 @@ fun LoginScreen(
 
   val authMethods by viewModel.authMethods.collectAsState()
   val customOAuthLoginButton by viewModel.customOAuthLoginButtonText.collectAsState()
+  val resolvedHost by viewModel.resolvedHost.collectAsState()
 
   var showPassword by remember { mutableStateOf(false) }
 
@@ -217,6 +218,22 @@ fun LoginScreen(
                   .padding(vertical = 4.dp)
                   .testTag("hostInput"),
             )
+
+            // the address is shown as it was reached: a guess is confirmed before the user logs in
+            resolvedHost
+              ?.takeIf { it.isNotBlank() && it != host }
+              ?.let {
+                Text(
+                  text = stringResource(R.string.login_screen_reached_address, it),
+                  style = typography.bodySmall,
+                  color = colorScheme.onSurfaceVariant,
+                  modifier =
+                    Modifier
+                      .fillMaxWidth()
+                      .padding(vertical = 4.dp)
+                      .testTag("resolvedHost"),
+                )
+              }
 
             OutlinedTextField(
               value = username,

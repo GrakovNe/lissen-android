@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.grakovne.lissen.channel.common.AuthMethod
+import org.grakovne.lissen.channel.common.AuthorizedAuthData
 import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationError.MissingCredentialsHost
 import org.grakovne.lissen.channel.common.OperationError.MissingCredentialsPassword
@@ -42,6 +43,10 @@ class LoginViewModel
     private val _customOAuthLoginButtonText = MutableStateFlow<String?>(null)
     val customOAuthLoginButtonText: StateFlow<String?> = _customOAuthLoginButtonText.asStateFlow()
 
+    // the address the server answered on, scheme included, so the user sees what was reached
+    private val _resolvedHost = MutableStateFlow<String?>(null)
+    val resolvedHost: StateFlow<String?> = _resolvedHost.asStateFlow()
+
     fun updateAuthData() {
       Timber.d("User action: updateAuthData for host=${host.value}")
       viewModelScope
@@ -52,13 +57,15 @@ class LoginViewModel
             .provideAuthService()
             .fetchAuthMethods(host = value)
             .fold(
-              onSuccess = {
-                _authMethods.value = it.methods
-                _customOAuthLoginButtonText.value = it.oauthLoginText
+              onSuccess = { reached: AuthorizedAuthData ->
+                _authMethods.value = reached.data.methods
+                _customOAuthLoginButtonText.value = reached.data.oauthLoginText
+                _resolvedHost.value = reached.host
               },
               onFailure = {
                 _authMethods.value = emptyList()
                 _customOAuthLoginButtonText.value = null
+                _resolvedHost.value = null
               },
             )
         }

@@ -10,6 +10,24 @@ class OAuthContextCacheTest {
   fun `starts with an empty pkce and no cookies`() {
     assertEquals(Pkce("", "", ""), cache.readPkce())
     assertEquals("", cache.readCookies())
+    assertEquals("", cache.readHost())
+  }
+
+  @Test
+  fun `stores and reads back the host the flow started on`() {
+    cache.storeHost("https://sitename.org/")
+
+    assertEquals("https://sitename.org/", cache.readHost())
+  }
+
+  @Test
+  fun `clearHost resets to an empty host and returns it`() {
+    cache.storeHost("https://sitename.org/")
+
+    val cleared = cache.clearHost()
+
+    assertEquals("", cleared)
+    assertEquals("", cache.readHost())
   }
 
   @Test
