@@ -1,6 +1,7 @@
 package org.grakovne.lissen.channel.common
 
 import org.grakovne.lissen.channel.audiobookshelf.common.RouteProbe
+import org.grakovne.lissen.channel.audiobookshelf.common.RouteProbe.Companion.REMOTE_TIMEOUT
 import org.grakovne.lissen.domain.connection.HostEndpoint
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -35,11 +36,12 @@ class HostResolver
 
       settled[key]?.let { return it }
 
+      // nothing is remembered when nothing answered, so a timeout does not settle a scheme for good
       return probe(endpoint)?.also { settled[key] = it }
     }
 
-    // nothing is remembered when nothing answered, so a timeout does not settle a scheme for good
-    private suspend fun probe(endpoint: HostEndpoint.Guessed): String? = routeProbe.firstServingAddress(endpoint.candidates)
+    private suspend fun probe(endpoint: HostEndpoint.Guessed): String? =
+      routeProbe.firstServingAddress(endpoint.candidates, timeout = REMOTE_TIMEOUT)
 
     // the host part, so both a bare and a scheme-typed spelling of the same server share one answer
     private fun HostEndpoint.Guessed.id(): String =

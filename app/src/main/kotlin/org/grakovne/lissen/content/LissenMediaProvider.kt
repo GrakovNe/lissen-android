@@ -426,7 +426,10 @@ class LissenMediaProvider
       password: String,
     ): OperationResult<UserAccount> {
       Timber.d("Authorizing for $host")
-      return provideAuthService().authorize(host, username, password) { onPostLogin(host, it) }
+
+      // the address as it settled, not as it was typed: a bare one has no scheme to connect with
+      return provideAuthService()
+        .authorize(host, username, password) { authorized -> onPostLogin(authorized.host, authorized.account) }
     }
 
     suspend fun startOAuth(

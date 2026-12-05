@@ -3,6 +3,12 @@ package org.grakovne.lissen.channel.common
 import org.grakovne.lissen.domain.UserAccount
 import org.grakovne.lissen.persistence.preferences.SessionPreferences
 
+/** What a login settled on: the account and the address it belongs to, scheme included. */
+data class Authorized(
+  val host: String,
+  val account: UserAccount,
+)
+
 abstract class ChannelAuthService(
   private val session: SessionPreferences,
 ) {
@@ -10,7 +16,7 @@ abstract class ChannelAuthService(
     host: String,
     username: String,
     password: String,
-    onSuccess: suspend (UserAccount) -> Unit,
+    onSuccess: suspend (Authorized) -> Unit,
   ): OperationResult<UserAccount>
 
   abstract suspend fun startOAuth(
@@ -19,10 +25,10 @@ abstract class ChannelAuthService(
     onFailure: (OperationError) -> Unit,
   )
 
+  /** Exchanges the code for an account, talking to the server the flow started on. */
   abstract suspend fun exchangeToken(
-    host: String,
     code: String,
-    onSuccess: suspend (UserAccount) -> Unit,
+    onSuccess: suspend (Authorized) -> Unit,
     onFailure: (String) -> Unit,
   )
 

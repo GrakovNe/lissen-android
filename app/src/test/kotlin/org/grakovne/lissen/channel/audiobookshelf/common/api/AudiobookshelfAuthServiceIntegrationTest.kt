@@ -15,6 +15,7 @@ import org.grakovne.lissen.channel.audiobookshelf.common.converter.AuthMethodRes
 import org.grakovne.lissen.channel.audiobookshelf.common.converter.LoginResponseConverter
 import org.grakovne.lissen.channel.common.AuthData
 import org.grakovne.lissen.channel.common.AuthMethod
+import org.grakovne.lissen.channel.common.Authorized
 import org.grakovne.lissen.channel.common.HostResolver
 import org.grakovne.lissen.channel.common.OAuthContextCache
 import org.grakovne.lissen.channel.common.OperationError
@@ -54,7 +55,7 @@ class AudiobookshelfAuthServiceIntegrationTest {
     val base = server.url("").toString()
     val routeProbe =
       mockk<RouteProbe>(relaxed = true).also { probe ->
-        coEvery { probe.firstServingAddress(any()) } coAnswers {
+        coEvery { probe.firstServingAddress(any(), any()) } coAnswers {
           firstArg<List<String>>()
             .firstOrNull { candidate -> candidate.startsWith(base) }
         }
@@ -92,7 +93,7 @@ class AudiobookshelfAuthServiceIntegrationTest {
     runBlocking {
       server.enqueue(json(loggedUser))
 
-      var callback: UserAccount? = null
+      var callback: Authorized? = null
       val result = service.authorize(server.url("").toString(), "demo", "secret") { callback = it }
 
       val request = server.takeRequest()
@@ -101,7 +102,21 @@ class AudiobookshelfAuthServiceIntegrationTest {
 
       val expected = UserAccount(token = "tok", accessToken = "atok", refreshToken = "rtok", username = "demo", preferredLibraryId = "lib1")
       assertEquals(OperationResult.Success(expected), result)
-      assertEquals(expected, callback)
+      assertEquals(expected, callback?.account)
+      assertEquals(server.url("").toString(), callback?.host)
+    }
+
+  @Test
+  fun `authorize reports the address it reached, not the one that was typed`() =
+    runBlocking {
+      server.enqueue(json(loggedUser))
+
+      var callback: Authorized? = null
+      val bare = server.url("").toString().removePrefix("http://")
+
+      service.authorize(bare, "demo", "secret") { callback = it }
+
+      assertEquals(server.url("").toString(), callback?.host)
     }
 
   @Test

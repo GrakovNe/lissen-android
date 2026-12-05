@@ -156,7 +156,7 @@ class RouteProbeTest {
 
   @Test
   fun `gives up on an address that never answers`() {
-    probe.timeout = 200.milliseconds
+    probe.localTimeout = 200.milliseconds
     val silent = neverAnswering()
 
     assertNull(firstServing(localUrl(silent)))
@@ -172,6 +172,19 @@ class RouteProbeTest {
   }
 
   @Test
+  fun `asks every address at once instead of one after another`() {
+    probe.localTimeout = 10.minutes
+    val slow = neverAnswering()
+    val fast = audiobookshelf()
+
+    // both addresses are asked at the same time, so the silent one does not add its timeout
+    val chosen =
+      firstServingAddress(localUrl(slow).route, localUrl(fast).route)
+
+    assertEquals(localUrl(fast).route, chosen)
+  }
+
+  @Test
   fun `asks the unprotected variant only once the protected one is out of the way`() {
     val plain = audiobookshelf()
     val bare = LocalUrl(route = "localhost:${plain.port}")
@@ -182,6 +195,9 @@ class RouteProbeTest {
   }
 
   private fun firstServing(vararg routes: LocalUrl): String? = runBlocking { probe.firstServing(routes.toList()) }
+
+  private fun firstServingAddress(vararg urls: String): String? =
+    runBlocking { probe.firstServingAddress(urls.toList(), timeout = probe.localTimeout) }
 
   // the ping of the last request the server got, a failed https probe leaves its own behind
   private fun lastPath(server: MockWebServer): String? {

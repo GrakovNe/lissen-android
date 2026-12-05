@@ -26,6 +26,7 @@ import org.grakovne.lissen.channel.audiobookshelf.common.oauth.AuthScheme
 import org.grakovne.lissen.channel.common.ApiClient
 import org.grakovne.lissen.channel.common.AuthData
 import org.grakovne.lissen.channel.common.AuthData.Companion.empty
+import org.grakovne.lissen.channel.common.Authorized
 import org.grakovne.lissen.channel.common.ChannelAuthService
 import org.grakovne.lissen.channel.common.HostResolver
 import org.grakovne.lissen.channel.common.OAuthContextCache
@@ -61,7 +62,7 @@ class AudiobookshelfAuthService
       host: String,
       username: String,
       password: String,
-      onSuccess: suspend (UserAccount) -> Unit,
+      onSuccess: suspend (Authorized) -> Unit,
     ): OperationResult<UserAccount> {
       Timber.d("Authorizing with credentials for $host")
 
@@ -95,7 +96,7 @@ class AudiobookshelfAuthService
           onSuccess = {
             loginResponseConverter
               .apply(it)
-              .also { onSuccess(it) }
+              .also { onSuccess(Authorized(host = resolved, account = it)) }
               .let { OperationResult.Success(it) }
           },
           onFailure = { OperationResult.Error(it.code) },
@@ -165,6 +166,9 @@ class AudiobookshelfAuthService
             onFailure(OperationError.InvalidCredentialsHost)
             return
           }
+
+      // the callback runs in another activity, and the session must not carry a scheme that is not proven yet
+      contextCache.storeHost(resolved)
 
       val pkce = randomPkce()
       contextCache.storePkce(pkce)
@@ -253,16 +257,24 @@ class AudiobookshelfAuthService
     }
 
     override suspend fun exchangeToken(
-      host: String,
       code: String,
-      onSuccess: suspend (UserAccount) -> Unit,
+      onSuccess: suspend (Authorized) -> Unit,
       onFailure: (String) -> Unit,
     ) {
+      val host = contextCache.readHost()
+
+      if (host.isEmpty()) {
+        Timber.e("OAuth token exchange has no server to talk to")
+        onFailure("invalid_host")
+        return
+      }
+
       val pkce = contextCache.readPkce()
       val cookie = contextCache.readCookies()
 
       contextCache.clearPkce()
       contextCache.clearCookies()
+      contextCache.clearHost()
 
       val callbackUrl =
         host
@@ -311,6 +323,7 @@ class AudiobookshelfAuthService
                     .adapter(LoggedUserResponse::class.java)
                     .fromJson(raw)
                     ?.let { loginResponseConverter.apply(it) }
+                    ?.let { Authorized(host = host, account = it) }
                     ?: run {
                       Timber.e("OAuth token exchange returned an empty or unparseable user payload for $host (status=${response.code})")
                       onFailure("empty_user")

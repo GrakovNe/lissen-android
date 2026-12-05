@@ -8,13 +8,11 @@ import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
-import org.grakovne.lissen.channel.audiobookshelf.AudiobookshelfHostProvider
 import org.grakovne.lissen.channel.audiobookshelf.common.api.AudiobookshelfAuthService
+import org.grakovne.lissen.channel.common.Authorized
 import org.grakovne.lissen.channel.common.OAuthContextCache
 import org.grakovne.lissen.channel.common.makeText
 import org.grakovne.lissen.content.LissenMediaProvider
-import org.grakovne.lissen.domain.UserAccount
-import org.grakovne.lissen.persistence.preferences.SessionPreferences
 import org.grakovne.lissen.ui.activity.AppActivity
 import timber.log.Timber
 import javax.inject.Inject
@@ -29,12 +27,6 @@ class AudiobookshelfOAuthCallbackActivity : ComponentActivity() {
 
   @Inject
   lateinit var mediaProvider: LissenMediaProvider
-
-  @Inject
-  lateinit var preferences: SessionPreferences
-
-  @Inject
-  lateinit var hostProvider: AudiobookshelfHostProvider
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -59,12 +51,8 @@ class AudiobookshelfOAuthCallbackActivity : ComponentActivity() {
       }
 
       lifecycleScope.launch {
+        // the server the flow started on, kept with the rest of the flow rather than in the session
         authService.exchangeToken(
-          host =
-            hostProvider.provideHost()?.url ?: kotlin.run {
-              onLoginFailed("invalid_host")
-              return@launch
-            },
           code = code,
           onSuccess = { onLogged(it) },
           onFailure = { onLoginFailed(it) },
@@ -73,10 +61,10 @@ class AudiobookshelfOAuthCallbackActivity : ComponentActivity() {
     }
   }
 
-  private suspend fun onLogged(userAccount: UserAccount) {
+  private suspend fun onLogged(authorized: Authorized) {
     mediaProvider.onPostLogin(
-      host = preferences.getHost() ?: return,
-      account = userAccount,
+      host = authorized.host,
+      account = authorized.account,
     )
 
     val intent =

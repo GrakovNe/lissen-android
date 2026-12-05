@@ -2,6 +2,9 @@ package org.grakovne.lissen.channel.audiobookshelf.common
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
@@ -22,6 +25,7 @@ import javax.inject.Singleton
 import kotlin.coroutines.resume
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
 
 @Singleton
@@ -32,35 +36,55 @@ class RouteProbe
     private val connection: ConnectionPreferences,
     private val requestHeadersProvider: RequestHeadersProvider,
   ) {
-    internal var timeout: Duration = DEFAULT_TIMEOUT
+    // a local server either answers quickly or is not there at all
+    internal var localTimeout: Duration = DEFAULT_TIMEOUT
 
     @Volatile
     private var probeClient: ProbeClient? = null
 
-    /** The address that answered, as it was asked. An address without a scheme is asked protected
-     * first and only unprotected once the protected one is out of the way: a server behind both
-     * schemes must not win with cleartext just because it answered first. */
-    suspend fun firstServing(routes: List<LocalUrl>): String? =
-      routes
-        .mapNotNull { route -> route.hostEndpoint() }
-        .firstNotNullOfOrNull { endpoint -> serving(endpoint) }
+    /**
+     * The address that answered, as it was asked.
+     *
+     * Addresses are asked at once and the first one to answer wins, so a list of routes does not add
+     * up one timeout per route. The schemes of a single address are asked one after another instead:
+     * a server behind both of them must not be reached over a cleartext connection just because it
+     * answered first.
+     */
+    suspend fun firstServing(routes: List<LocalUrl>): String? = serving(routes.mapNotNull { it.hostEndpoint() })
 
-    suspend fun firstServingAddress(urls: List<String>): String? =
-      urls
-        .mapNotNull { url -> HostEndpoint.of(url) }
-        .firstNotNullOfOrNull { endpoint -> serving(endpoint) }
+    suspend fun firstServingAddress(
+      urls: List<String>,
+      timeout: Duration,
+    ): String? = serving(urls.mapNotNull { HostEndpoint.of(it) }, timeout)
 
-    private suspend fun serving(endpoint: HostEndpoint): String? =
-      when (endpoint) {
-        is HostEndpoint.Explicit -> endpoint.normalized.takeIf { serves(it) }
-        is HostEndpoint.Guessed -> endpoint.candidates.firstOrNull { serves(it) }
+    private suspend fun serving(
+      endpoints: List<HostEndpoint>,
+      timeout: Duration = localTimeout,
+    ): String? =
+      coroutineScope {
+        val asked = endpoints.map { endpoint -> async { servingScheme(endpoint, timeout) } }
+
+        // nobody is kept waiting once one of them has answered
+        asked.firstOrNull { it.isCompleted }?.getCompleted() ?: asked.firstOrNull { it.await() != null }?.await()
       }
 
-    private suspend fun serves(route: String): Boolean {
+    private suspend fun servingScheme(
+      endpoint: HostEndpoint,
+      timeout: Duration,
+    ): String? =
+      when (endpoint) {
+        is HostEndpoint.Explicit -> endpoint.normalized.takeIf { serves(it, timeout) }
+        is HostEndpoint.Guessed -> endpoint.candidates.firstOrNull { serves(it, timeout) }
+      }
+
+    private suspend fun serves(
+      route: String,
+      timeout: Duration,
+    ): Boolean {
       val request = pingRequest(route) ?: return false
 
       return suspendCancellableCoroutine { continuation ->
-        val call = client().newCall(request)
+        val call = client(timeout).newCall(request)
 
         continuation.invokeOnCancellation { call.cancel() }
 
@@ -122,7 +146,7 @@ class RouteProbe
       }.onFailure { Timber.d("Address $route cannot be asked: ${it.message}") }
         .getOrNull()
 
-    private fun client(): OkHttpClient {
+    private fun client(timeout: Duration): OkHttpClient {
       val config = ProbeConfig(connection.getSslBypass(), connection.getClientCertAlias(), timeout)
 
       probeClient
@@ -161,6 +185,9 @@ class RouteProbe
       private const val PING_SEGMENT = "ping"
       private const val BODY_LIMIT_BYTES = 1024L
       private val DEFAULT_TIMEOUT = 1500.milliseconds
+
+      // an address over a network waits longer than a local one, a handshake alone can take a while
+      val REMOTE_TIMEOUT = 10.seconds
       private val SUCCESS_PATTERN = Regex(""""success"\s*:\s*true""")
     }
   }

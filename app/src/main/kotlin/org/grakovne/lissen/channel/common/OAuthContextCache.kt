@@ -9,6 +9,18 @@ class OAuthContextCache
   constructor() {
     private var pkce: Pkce = clearPkce()
     private var cookies: String = clearCookies()
+    private var host: String = ""
+
+    fun storeHost(host: String) {
+      this.host = host
+    }
+
+    fun readHost() = host
+
+    fun clearHost(): String {
+      host = ""
+      return host
+    }
 
     fun storePkce(pkce: Pkce) {
       this.pkce = pkce
