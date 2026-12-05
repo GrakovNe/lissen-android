@@ -27,6 +27,7 @@ import org.grakovne.lissen.channel.common.ApiClient
 import org.grakovne.lissen.channel.common.AuthData
 import org.grakovne.lissen.channel.common.AuthData.Companion.empty
 import org.grakovne.lissen.channel.common.ChannelAuthService
+import org.grakovne.lissen.channel.common.HostResolver
 import org.grakovne.lissen.channel.common.OAuthContextCache
 import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
@@ -52,8 +53,16 @@ class AudiobookshelfAuthService
     private val connection: ConnectionPreferences,
     private val contextCache: OAuthContextCache,
     private val authMethodResponseConverter: AuthMethodResponseConverter,
+    private val hostResolver: HostResolver,
   ) : ChannelAuthService(session) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override suspend fun resolveHost(host: String): String? = hostResolver.resolve(host)
+
+    private suspend fun resolveAndRemember(host: String): String? =
+      hostResolver
+        .resolve(host)
+        ?.also { session.saveHost(it) }
 
     override suspend fun authorize(
       host: String,
@@ -62,16 +71,15 @@ class AudiobookshelfAuthService
       onSuccess: suspend (UserAccount) -> Unit,
     ): OperationResult<UserAccount> {
       Timber.d("Authorizing with credentials for $host")
-      if (host.isBlank() || !urlPattern.matches(host)) {
-        return OperationResult.Error(OperationError.InvalidCredentialsHost)
-      }
+
+      val resolved = resolveAndRemember(host) ?: return OperationResult.Error(OperationError.InvalidCredentialsHost)
 
       lateinit var apiService: AudiobookshelfApiClient
 
       try {
         val apiClient =
           ApiClient(
-            host = host,
+            host = resolved,
             session = session,
             connection = connection,
             requestHeaders = requestHeadersProvider.fetchRequestHeaders(),
@@ -104,9 +112,11 @@ class AudiobookshelfAuthService
     override suspend fun fetchAuthMethods(host: String): OperationResult<AuthData> {
       Timber.d("Fetching auth methods for $host")
       return withContext(Dispatchers.IO) {
+        val resolved = hostResolver.resolve(host) ?: return@withContext OperationResult.Success(empty)
+
         try {
           val url =
-            host
+            resolved
               .toUri()
               .buildUpon()
               .appendEncodedPath("status")
@@ -156,13 +166,18 @@ class AudiobookshelfAuthService
     ) {
       Timber.d("Starting OAuth flow for $host")
 
-      session.saveHost(host)
+      val resolved =
+        resolveAndRemember(host)
+          ?: run {
+            onFailure(OperationError.InvalidCredentialsHost)
+            return
+          }
 
       val pkce = randomPkce()
       contextCache.storePkce(pkce)
 
       val url =
-        host
+        resolved
           .toUri()
           .buildUpon()
           .appendEncodedPath("auth/openid/")
@@ -318,9 +333,5 @@ class AudiobookshelfAuthService
             }
           },
         )
-    }
-
-    private companion object {
-      val urlPattern = Regex("^(http|https)://.*\$")
     }
   }

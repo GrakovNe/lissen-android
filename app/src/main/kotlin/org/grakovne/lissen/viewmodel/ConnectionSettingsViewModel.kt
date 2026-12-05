@@ -16,8 +16,6 @@ import org.grakovne.lissen.channel.common.DEFAULT_USER_AGENT
 import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.domain.connection.LocalUrl
-import org.grakovne.lissen.domain.connection.LocalUrl.Companion.clean
-import org.grakovne.lissen.domain.connection.LocalUrl.Companion.isReachable
 import org.grakovne.lissen.domain.connection.ServerRequestHeader
 import org.grakovne.lissen.domain.connection.ServerRequestHeader.Companion.clean
 import org.grakovne.lissen.persistence.preferences.ConnectionPreferences

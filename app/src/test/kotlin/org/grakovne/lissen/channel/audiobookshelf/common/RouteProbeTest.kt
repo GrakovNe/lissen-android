@@ -178,6 +178,17 @@ class RouteProbeTest {
     assertNull(firstServing(localUrl(silent)))
   }
 
+  @Test
+  fun `tries the protected variant first for an address without a scheme`() {
+    val plain = audiobookshelf()
+    val bare = LocalUrl(route = plain.url("/").toString().removePrefix("http://"))
+
+    assertEquals("localhost:${plain.port}/", firstServingUrl(bare))
+    assertEquals("/ping", plain.takeRequest(2, TimeUnit.SECONDS)?.url?.encodedPath)
+  }
+
+  private fun firstServingUrl(route: LocalUrl): String? = runBlocking { probe.firstServing(listOf(route))?.route }
+
   private fun firstServing(vararg routes: LocalUrl): LocalUrl? = runBlocking { probe.firstServing(routes.toList()) }
 
   private fun audiobookshelf(): MockWebServer = answering(response(body = SUCCESS_BODY))

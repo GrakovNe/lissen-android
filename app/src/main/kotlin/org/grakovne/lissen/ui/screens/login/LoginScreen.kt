@@ -144,7 +144,7 @@ fun LoginScreen(
   LaunchedEffect(Unit) {
     snapshotFlow { host }
       .debounce(150)
-      .collect { viewModel.updateAuthData() }
+      .collect { withNetworkPermission { viewModel.updateAuthData() } }
   }
   Scaffold(
     modifier =

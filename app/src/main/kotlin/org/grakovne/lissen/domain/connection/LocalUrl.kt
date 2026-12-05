@@ -2,8 +2,6 @@ package org.grakovne.lissen.domain.connection
 
 import androidx.annotation.Keep
 import com.squareup.moshi.JsonClass
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import org.grakovne.lissen.domain.fixUriScheme
 import java.util.UUID
 
 @Keep
@@ -14,21 +12,12 @@ data class LocalUrl(
 ) {
   companion object {
     fun empty() = LocalUrl("")
-
-    fun LocalUrl.clean(): LocalUrl = this.copy(route = this.route.cleanUrl())
-
-    fun LocalUrl.isReachable(): Boolean = this.route.toHttpUrlOrNull() != null
-
-    private fun String.cleanUrl(): String {
-      val validCharacters = Regex("[\\x20-\\x7E]")
-      val trimmed =
-        this
-          .filter { validCharacters.matches(it.toString()) }
-          .trim()
-
-      if (trimmed.isEmpty()) return trimmed
-
-      return trimmed.fixUriScheme()
-    }
   }
+
+  fun hostCandidates(): List<String> = HostEndpoint.of(route)?.candidates.orEmpty()
+
+  // a schemeless route is kept bare, so probing decides the scheme of it
+  fun clean(): LocalUrl = copy(route = HostEndpoint.of(route)?.normalized.orEmpty())
+
+  fun isReachable(): Boolean = hostCandidates().isNotEmpty()
 }

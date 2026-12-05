@@ -134,11 +134,11 @@ class ConnectionSettingsViewModelTest {
 
     @Test
     fun `updateLocalUrls drops an address that is not a url`() {
-      viewModel.updateLocalUrls(listOf(LocalUrl(route = "not a host"), LocalUrl(route = "192.168.1.1")))
+      viewModel.updateLocalUrls(listOf(LocalUrl(route = "   "), LocalUrl(route = "192.168.1.1")))
 
-      verify { connection.saveLocalUrls(match { saved -> saved.single().route == "http://192.168.1.1/" }) }
+      verify { connection.saveLocalUrls(match { saved -> saved.single().route == "192.168.1.1" }) }
       assertEquals(
-        "http://192.168.1.1/",
+        "192.168.1.1",
         viewModel.localUrls.value
           .single()
           .route,
@@ -153,11 +153,11 @@ class ConnectionSettingsViewModelTest {
     }
 
     @Test
-    fun `updateLocalUrls shows the saved addresses rather than what was typed`() {
+    fun `updateLocalUrls keeps an address schemeless so probing can decide the scheme`() {
       viewModel.updateLocalUrls(listOf(LocalUrl(route = "192.168.1.1")))
 
       assertEquals(
-        "http://192.168.1.1/",
+        "192.168.1.1",
         viewModel.localUrls.value
           .single()
           .route,

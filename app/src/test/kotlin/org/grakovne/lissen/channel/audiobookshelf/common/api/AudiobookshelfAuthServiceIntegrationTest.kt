@@ -2,6 +2,7 @@ package org.grakovne.lissen.channel.audiobookshelf.common.api
 
 import android.content.Context
 import android.net.Uri
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -9,10 +10,12 @@ import io.mockk.unmockkAll
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import org.grakovne.lissen.channel.audiobookshelf.common.RouteProbe
 import org.grakovne.lissen.channel.audiobookshelf.common.converter.AuthMethodResponseConverter
 import org.grakovne.lissen.channel.audiobookshelf.common.converter.LoginResponseConverter
 import org.grakovne.lissen.channel.common.AuthData
 import org.grakovne.lissen.channel.common.AuthMethod
+import org.grakovne.lissen.channel.common.HostResolver
 import org.grakovne.lissen.channel.common.OAuthContextCache
 import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
@@ -34,6 +37,7 @@ class AudiobookshelfAuthServiceIntegrationTest {
   private val connection = mockk<ConnectionPreferences>(relaxed = true)
   private val requestHeadersProvider = mockk<RequestHeadersProvider>()
   private val contextCache = mockk<OAuthContextCache>(relaxed = true)
+  private val hostResolver = mockk<HostResolver>(relaxed = true)
 
   private lateinit var service: AudiobookshelfAuthService
 
@@ -46,6 +50,18 @@ class AudiobookshelfAuthServiceIntegrationTest {
   @BeforeEach
   fun setUp() {
     server.start()
+
+    val base = server.url("").toString()
+    val routeProbe =
+      mockk<RouteProbe>(relaxed = true).also { probe ->
+        coEvery { probe.firstServingUrls(any()) } coAnswers {
+          firstArg<List<String>>()
+            .firstOrNull { candidate -> candidate.startsWith(base) }
+        }
+      }
+
+    val resolver = HostResolver(routeProbe)
+    coEvery { hostResolver.resolve(any()) } coAnswers { resolver.resolve(firstArg()) }
 
     every { requestHeadersProvider.fetchRequestHeaders() } returns emptyList()
     every { connection.getSslBypass() } returns false
@@ -61,6 +77,7 @@ class AudiobookshelfAuthServiceIntegrationTest {
         connection = connection,
         contextCache = contextCache,
         authMethodResponseConverter = AuthMethodResponseConverter(),
+        hostResolver = hostResolver,
       )
   }
 

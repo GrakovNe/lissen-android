@@ -2,7 +2,6 @@ package org.grakovne.lissen.channel.audiobookshelf.common
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
@@ -40,14 +39,22 @@ class RouteProbe
     @Volatile
     private var probeClient: ProbeClient? = null
 
-    suspend fun firstServing(routes: List<LocalUrl>): LocalUrl? =
+    suspend fun firstServing(routes: List<LocalUrl>): LocalUrl? {
+      val candidates: List<Pair<LocalUrl, String>> =
+        routes.flatMap { route -> route.hostCandidates().map { url -> route to url } }
+
+      return firstServingUrls(candidates.map { candidate -> candidate.second })
+        ?.let { served -> candidates.first { candidate -> candidate.second == served }.first }
+    }
+
+    suspend fun firstServingUrls(urls: List<String>): String? =
       channelFlow {
-        routes.forEach { route ->
-          launch { if (serves(route)) send(route) }
+        urls.forEach { url ->
+          launch { if (serves(url)) send(url) }
         }
       }.firstOrNull()
 
-    private suspend fun serves(route: LocalUrl): Boolean {
+    private suspend fun serves(route: String): Boolean {
       val request = pingRequest(route) ?: return false
 
       return suspendCancellableCoroutine { continuation ->
@@ -61,7 +68,7 @@ class RouteProbe
               call: Call,
               e: IOException,
             ) {
-              Timber.d("Local address ${route.route} is not answering: ${e.message}")
+              Timber.d("Address $route is not answering: ${e.message}")
               continuation.resume(false)
             }
 
@@ -77,7 +84,7 @@ class RouteProbe
     }
 
     private fun confirms(
-      route: LocalUrl,
+      route: String,
       response: Response,
     ): Boolean {
       val confirmed =
@@ -88,17 +95,16 @@ class RouteProbe
         }
 
       if (!confirmed) {
-        Timber.d("Local address ${route.route} answered but is not the server: http=${response.code}")
+        Timber.d("Address $route answered but is not the server: http=${response.code}")
       }
 
       return confirmed
     }
 
-    private fun pingRequest(route: LocalUrl): Request? =
+    private fun pingRequest(route: String): Request? =
       runCatching {
         val url =
           route
-            .route
             .toHttpUrlOrNull()
             ?.newBuilder()
             ?.addPathSegment(PING_SEGMENT)
@@ -111,7 +117,7 @@ class RouteProbe
           .apply { requestHeadersProvider.fetchRequestHeaders().forEach { header(it.name, it.value) } }
           .get()
           .build()
-      }.onFailure { Timber.d("Local address ${route.route} cannot be asked: ${it.message}") }
+      }.onFailure { Timber.d("Address $route cannot be asked: ${it.message}") }
         .getOrNull()
 
     private fun client(): OkHttpClient {
