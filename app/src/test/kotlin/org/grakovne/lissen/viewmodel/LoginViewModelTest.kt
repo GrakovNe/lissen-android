@@ -4,11 +4,13 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import org.grakovne.lissen.channel.audiobookshelf.common.SchemeResolver
 import org.grakovne.lissen.channel.common.AuthData
 import org.grakovne.lissen.channel.common.AuthMethod
 import org.grakovne.lissen.channel.common.ChannelAuthService
@@ -30,6 +32,7 @@ class LoginViewModelTest {
   private val preferences = mockk<SessionPreferences>(relaxed = true)
   private val mediaChannel = mockk<LissenMediaProvider>(relaxed = true)
   private val authService = mockk<ChannelAuthService>(relaxed = true)
+  private val schemeResolver = mockk<SchemeResolver>()
   private lateinit var viewModel: LoginViewModel
 
   @BeforeEach
@@ -38,7 +41,8 @@ class LoginViewModelTest {
     every { preferences.getHost() } returns "http://example.com"
     every { preferences.getUsername() } returns "testuser"
     every { mediaChannel.provideAuthService() } returns authService
-    viewModel = LoginViewModel(preferences, mediaChannel)
+    coEvery { schemeResolver.resolve(any(), any()) } answers { firstArg() }
+    viewModel = LoginViewModel(preferences, mediaChannel, schemeResolver)
   }
 
   @AfterEach
@@ -297,6 +301,124 @@ class LoginViewModelTest {
       viewModel.updateAuthData()
 
       assertEquals(null, viewModel.customOAuthLoginButtonText.value)
+    }
+  }
+
+  @Nested
+  inner class AddressWithoutScheme {
+    private val account = UserAccount(null, null, null, "alice", null)
+
+    @BeforeEach
+    fun typeBareAddress() {
+      viewModel.setHost("sitename.org")
+      viewModel.setUsername("alice")
+      viewModel.setPassword("pw")
+    }
+
+    @Test
+    fun `login authorizes against the full URL the address resolved to`() {
+      coEvery { schemeResolver.resolve("sitename.org", any()) } returns "https://sitename.org"
+      coEvery { mediaChannel.authorize(any(), any(), any()) } returns OperationResult.Success(account)
+
+      viewModel.login()
+
+      coVerify { mediaChannel.authorize("https://sitename.org", "alice", "pw") }
+    }
+
+    @Test
+    fun `login shows the full URL in the host field`() {
+      coEvery { schemeResolver.resolve("sitename.org", any()) } returns "https://sitename.org"
+      coEvery { mediaChannel.authorize(any(), any(), any()) } returns OperationResult.Success(account)
+
+      viewModel.login()
+
+      assertEquals("https://sitename.org", viewModel.host.value)
+    }
+
+    @Test
+    fun `login fails with InvalidCredentialsHost and does not authorize when the scheme cannot be found out`() {
+      coEvery { schemeResolver.resolve("sitename.org", any()) } returns null
+
+      viewModel.login()
+
+      val state = viewModel.loginState.value
+      assertInstanceOf(LoginViewModel.LoginState.Error::class.java, state)
+      assertEquals(OperationError.InvalidCredentialsHost, (state as LoginViewModel.LoginState.Error).message)
+      assertEquals("sitename.org", viewModel.host.value)
+      coVerify(exactly = 0) { mediaChannel.authorize(any(), any(), any()) }
+    }
+
+    @Test
+    fun `startOAuth starts the flow on the full URL the address resolved to`() {
+      coEvery { schemeResolver.resolve("sitename.org", any()) } returns "http://sitename.org"
+
+      viewModel.startOAuth()
+
+      coVerify { mediaChannel.startOAuth("http://sitename.org", any(), any()) }
+    }
+
+    @Test
+    fun `startOAuth fails with InvalidCredentialsHost when the scheme cannot be found out`() {
+      coEvery { schemeResolver.resolve("sitename.org", any()) } returns null
+
+      viewModel.startOAuth()
+
+      val state = viewModel.loginState.value
+      assertEquals(OperationError.InvalidCredentialsHost, (state as LoginViewModel.LoginState.Error).message)
+      coVerify(exactly = 0) { mediaChannel.startOAuth(any(), any(), any()) }
+    }
+
+    @Test
+    fun `updateAuthData asks the full URL the address resolved to`() {
+      coEvery { schemeResolver.resolve("sitename.org", any()) } returns "https://sitename.org"
+
+      viewModel.updateAuthData()
+
+      coVerify { authService.fetchAuthMethods("https://sitename.org") }
+    }
+
+    @Test
+    fun `updateAuthData clears auth methods and asks nothing when the scheme cannot be found out`() {
+      coEvery { authService.fetchAuthMethods(any()) } returns
+        OperationResult.Success(AuthData(methods = listOf(AuthMethod.O_AUTH), oauthLoginText = null))
+      viewModel.setHost("http://other.org")
+      viewModel.updateAuthData()
+      coEvery { schemeResolver.resolve("sitename.org", any()) } returns null
+      viewModel.setHost("sitename.org")
+
+      viewModel.updateAuthData()
+
+      assertEquals(emptyList<AuthMethod>(), viewModel.authMethods.value)
+      coVerify(exactly = 0) { authService.fetchAuthMethods("sitename.org") }
+    }
+
+    @Test
+    fun `an address resolved while typing is not asked again on login`() {
+      coEvery { schemeResolver.resolve("sitename.org", any()) } returns "https://sitename.org"
+      coEvery { mediaChannel.authorize(any(), any(), any()) } returns OperationResult.Success(account)
+
+      viewModel.updateAuthData()
+      viewModel.login()
+
+      coVerify(exactly = 1) { schemeResolver.resolve("sitename.org", any()) }
+    }
+
+    @Test
+    fun `updateAuthData drops the answer for an address the user has already typed over`() {
+      val slow = CompletableDeferred<String?>()
+      coEvery { schemeResolver.resolve("sitename.or", any()) } coAnswers { slow.await() }
+      coEvery { schemeResolver.resolve("sitename.org", any()) } returns "https://sitename.org"
+      coEvery { authService.fetchAuthMethods("https://sitename.org") } returns
+        OperationResult.Success(AuthData(methods = listOf(AuthMethod.CREDENTIALS), oauthLoginText = null))
+
+      viewModel.setHost("sitename.or")
+      viewModel.updateAuthData()
+      viewModel.setHost("sitename.org")
+      viewModel.updateAuthData()
+      slow.complete("https://sitename.or")
+
+      assertEquals(listOf(AuthMethod.CREDENTIALS), viewModel.authMethods.value)
+      coVerify(exactly = 0) { authService.fetchAuthMethods("https://sitename.or") }
     }
   }
 }

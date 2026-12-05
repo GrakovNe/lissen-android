@@ -5,14 +5,20 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.grakovne.lissen.channel.audiobookshelf.AudiobookshelfHostProvider
 import org.grakovne.lissen.channel.audiobookshelf.Host
+import org.grakovne.lissen.channel.audiobookshelf.common.SchemeResolver
+import org.grakovne.lissen.channel.audiobookshelf.common.SchemeResolver.Companion.LOCAL_TIMEOUT
 import org.grakovne.lissen.channel.audiobookshelf.common.api.ConditionalCache
 import org.grakovne.lissen.channel.common.DEFAULT_USER_AGENT
+import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.domain.connection.LocalUrl
@@ -41,6 +47,7 @@ class ConnectionSettingsViewModel
     private val offlineSessionSyncService: OfflineSessionSyncService,
     private val conditionalCache: ConditionalCache,
     private val hostProvider: AudiobookshelfHostProvider,
+    private val schemeResolver: SchemeResolver,
   ) : ViewModel() {
     private val _host = MutableStateFlow<Host?>(session.getHost()?.let { Host.external(it) })
     val host: StateFlow<Host?> = _host.asStateFlow()
@@ -95,6 +102,25 @@ class ConnectionSettingsViewModel
     fun clearClientCertAlias() = connection.clearClientCertAlias()
 
     fun onLocalNetworkAccessGranted() = hostProvider.invalidateHost()
+
+    private val _localUrlErrors = MutableSharedFlow<OperationError>(extraBufferCapacity = 1)
+    val localUrlErrors: SharedFlow<OperationError> = _localUrlErrors.asSharedFlow()
+
+    /**
+     * Adds a local address. One typed without a scheme is stored with the scheme its server
+     * answered on; when that cannot be found out, nothing is stored and [localUrlErrors] tells so.
+     */
+    fun addLocalUrl(route: String) {
+      Timber.d("User action: addLocalUrl $route")
+      viewModelScope.launch {
+        val url = schemeResolver.resolve(route, LOCAL_TIMEOUT)
+
+        when (url) {
+          null -> _localUrlErrors.tryEmit(OperationError.InvalidCredentialsHost)
+          else -> updateLocalUrls(_localUrls.value + LocalUrl(url))
+        }
+      }
+    }
 
     fun updateLocalUrls(urls: List<LocalUrl>) {
       val meaningfulRoutes =

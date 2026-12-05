@@ -8,11 +8,15 @@ import io.mockk.verifyOrder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.grakovne.lissen.channel.audiobookshelf.AudiobookshelfHostProvider
 import org.grakovne.lissen.channel.audiobookshelf.Host
+import org.grakovne.lissen.channel.audiobookshelf.common.SchemeResolver
 import org.grakovne.lissen.channel.audiobookshelf.common.api.ConditionalCache
 import org.grakovne.lissen.channel.common.ConnectionInfo
 import org.grakovne.lissen.channel.common.DEFAULT_USER_AGENT
@@ -43,6 +47,7 @@ class ConnectionSettingsViewModelTest {
   private val mediaChannel = mockk<LissenMediaProvider>(relaxed = true)
   private val conditionalCache = mockk<ConditionalCache>(relaxed = true)
   private val hostProvider = mockk<AudiobookshelfHostProvider>(relaxed = true)
+  private val schemeResolver = mockk<SchemeResolver>()
   private lateinit var viewModel: ConnectionSettingsViewModel
 
   private fun buildViewModel() =
@@ -55,6 +60,7 @@ class ConnectionSettingsViewModelTest {
       offlineSessionSyncService,
       conditionalCache,
       hostProvider,
+      schemeResolver,
     )
 
   @BeforeEach
@@ -134,16 +140,55 @@ class ConnectionSettingsViewModelTest {
 
     @Test
     fun `updateLocalUrls drops an address that is not a url`() {
-      viewModel.updateLocalUrls(listOf(LocalUrl(route = "not a host"), LocalUrl(route = "192.168.1.1")))
+      viewModel.updateLocalUrls(listOf(LocalUrl(route = "not a host"), LocalUrl(route = "http://192.168.1.1")))
 
       verify { connection.saveLocalUrls(match { saved -> saved.single().route == "http://192.168.1.1/" }) }
+    }
+
+    @Test
+    fun `updateLocalUrls never stores an address without a scheme`() {
+      viewModel.updateLocalUrls(listOf(LocalUrl(route = "192.168.1.1")))
+
+      verify { connection.saveLocalUrls(emptyList()) }
+      assertTrue(viewModel.localUrls.value.isEmpty())
+    }
+
+    @Test
+    fun `addLocalUrl stores an address typed without a scheme with the scheme its server answered on`() {
+      coEvery { schemeResolver.resolve("192.168.1.1:13378", any()) } returns "https://192.168.1.1:13378"
+
+      viewModel.addLocalUrl("192.168.1.1:13378")
+
+      verify { connection.saveLocalUrls(match { saved -> saved.single().route == "https://192.168.1.1:13378/" }) }
+    }
+
+    @Test
+    fun `addLocalUrl keeps the addresses already stored`() {
+      every { connection.getLocalUrls() } returns listOf(LocalUrl(route = "http://10.0.0.1/"))
+      viewModel = buildViewModel()
+      coEvery { schemeResolver.resolve("nas.home.arpa", any()) } returns "http://nas.home.arpa"
+
+      viewModel.addLocalUrl("nas.home.arpa")
+
       assertEquals(
-        "http://192.168.1.1/",
-        viewModel.localUrls.value
-          .single()
-          .route,
+        listOf("http://10.0.0.1/", "http://nas.home.arpa/"),
+        viewModel.localUrls.value.map { it.route },
       )
     }
+
+    @Test
+    fun `addLocalUrl stores nothing and reports it when the scheme cannot be found out`() =
+      runTest {
+        coEvery { schemeResolver.resolve("192.168.1.1", any()) } returns null
+        val errors = mutableListOf<OperationError>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.localUrlErrors.toList(errors) }
+
+        viewModel.addLocalUrl("192.168.1.1")
+
+        verify(exactly = 0) { connection.saveLocalUrls(any()) }
+        assertTrue(viewModel.localUrls.value.isEmpty())
+        assertEquals(listOf<OperationError>(OperationError.InvalidCredentialsHost), errors)
+      }
 
     @Test
     fun `granting local network access makes the host be chosen again`() {
@@ -154,7 +199,7 @@ class ConnectionSettingsViewModelTest {
 
     @Test
     fun `updateLocalUrls shows the saved addresses rather than what was typed`() {
-      viewModel.updateLocalUrls(listOf(LocalUrl(route = "192.168.1.1")))
+      viewModel.updateLocalUrls(listOf(LocalUrl(route = " http://192.168.1.1 ")))
 
       assertEquals(
         "http://192.168.1.1/",

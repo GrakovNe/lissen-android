@@ -1,5 +1,7 @@
 package org.grakovne.lissen.ui.screens.settings.advanced
 
+import android.widget.Toast
+import android.widget.Toast.LENGTH_SHORT
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,6 +28,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -41,7 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import org.grakovne.lissen.R
 import org.grakovne.lissen.channel.common.DEFAULT_USER_AGENT
-import org.grakovne.lissen.domain.connection.LocalUrl
+import org.grakovne.lissen.channel.common.makeText
 import org.grakovne.lissen.ui.components.LissenModalBottomSheet
 import org.grakovne.lissen.ui.navigation.AppNavigationService
 import org.grakovne.lissen.ui.screens.settings.composable.DisconnectServerComposable
@@ -65,6 +69,12 @@ fun ConnectionSettingsScreen(
 
   val localUrls by viewModel.localUrls.collectAsState()
   var internalRoutesExpanded by remember { mutableStateOf(false) }
+
+  val context = LocalContext.current
+
+  LaunchedEffect(Unit) {
+    viewModel.localUrlErrors.collect { Toast.makeText(context, it.makeText(context), LENGTH_SHORT).show() }
+  }
 
   Scaffold(
     topBar = {
@@ -135,7 +145,7 @@ fun ConnectionSettingsScreen(
     if (internalRoutesExpanded) {
       InternalRoutesBottomSheet(
         routes = localUrls,
-        onAddRoute = { route -> viewModel.updateLocalUrls(localUrls + LocalUrl(route)) },
+        onAddRoute = { route -> viewModel.addLocalUrl(route) },
         onDeleteRoute = { route -> viewModel.updateLocalUrls(localUrls.filterNot { it.id == route.id }) },
         onLocalNetworkAccessGranted = viewModel::onLocalNetworkAccessGranted,
         onDismiss = { internalRoutesExpanded = false },
