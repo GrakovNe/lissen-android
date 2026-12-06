@@ -310,4 +310,6 @@
     <string name="playing_finished_see_all_library">Povratak u knjižnicu</string>
     <string name="tree_node_new">Novo</string>
     <string name="downloads_menu_download_option_entire_series">Cijela serija</string>
+    <string name="local_route_add">Dodaj adresu</string>
+    <string name="a11y_delete_local_route">Ukloni lokalnu adresu</string>
 </resources>
