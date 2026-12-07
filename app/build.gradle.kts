@@ -6,7 +6,7 @@ plugins {
   alias(libs.plugins.compose.compiler)
   
   alias(libs.plugins.hilt.android)
-  id("org.jmailen.kotlinter") version "5.7.0"
+  id("org.jmailen.kotlinter") version "5.7.1"
   id("com.google.devtools.ksp")
   id("kotlin-parcelize")
 }
@@ -60,7 +60,7 @@ tasks.withType<JavaCompile>().configureEach {
 configurations.all {
   // Keep the Kotlin toolchain libraries aligned when Compose Multiplatform dependencies request
   // older transitive versions. Re-check these pins when the Compose dependency graph is upgraded.
-  resolutionStrategy.force("org.jetbrains.kotlin:kotlin-metadata-jvm:2.4.21")
+  resolutionStrategy.force("org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0")
   resolutionStrategy.force("org.jetbrains.kotlinx:kotlinx-serialization-core:1.13.0")
 }
 
@@ -71,7 +71,7 @@ ksp {
 android {
   namespace = "org.grakovne.lissen"
   compileSdk = 37
-  // Compose 1.13.0 (composeBom 2026.11.01) requires compileSdk 37.1 or later.
+  // Compose 1.13.1 (composeBom 2026.12.00) requires compileSdk 37.1 or later.
   compileSdkMinor = 1
 
   // Bundle the exported Room schemas into the androidTest APK so MigrationTestHelper can load them.
