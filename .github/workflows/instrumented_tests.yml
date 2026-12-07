@@ -16,10 +16,10 @@ jobs:
     #runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Set Up JDK
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: 'zulu'
           java-version: '25'
@@ -27,7 +27,7 @@ jobs:
       # The runner is persistent and keeps its own Gradle home; saving it to the
       # GitHub cache only costs an upload (16 minutes on a push to main).
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v5
+        uses: gradle/actions/setup-gradle@v6
         with:
           cache-disabled: true
 
@@ -66,7 +66,7 @@ jobs:
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: instrumented-test-results
           path: build/instrumented-results/
