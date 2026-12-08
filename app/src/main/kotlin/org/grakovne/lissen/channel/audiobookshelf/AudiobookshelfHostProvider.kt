@@ -44,8 +44,15 @@ class AudiobookshelfHostProvider
       }
     }
 
-    fun invalidateHost() {
-      decision = null
+    // Forces a re-probe; invalidation alone could be lost to a probe already in flight.
+    suspend fun reprobeHost(): Host? {
+      val external = externalHost() ?: return null
+
+      return probing.withLock {
+        val key = probeKey()
+
+        probe(external).also { decision = Decision(key, it) }
+      }
     }
 
     fun invalidateInternalHost() {

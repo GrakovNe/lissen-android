@@ -5,6 +5,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import io.mockk.verifyOrder
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
@@ -192,11 +193,10 @@ class ConnectionSettingsViewModelTest {
 
     @Test
     fun `granting local network access makes the host be chosen again`() {
-      coEvery { hostProvider.resolveHost() } returns Host.internal("http://192.168.1.50:13378")
+      coEvery { hostProvider.reprobeHost() } returns Host.internal("http://192.168.1.50:13378")
 
       viewModel.onLocalNetworkAccessGranted()
 
-      verify { hostProvider.invalidateHost() }
       assertEquals(Host.internal("http://192.168.1.50:13378"), viewModel.host.value)
     }
 
@@ -208,6 +208,25 @@ class ConnectionSettingsViewModelTest {
 
       assertEquals(Host.internal("http://192.168.1.50:13378"), viewModel.host.value)
     }
+
+    @Test
+    fun `a slower earlier resolution does not overwrite a fresher host`() =
+      runTest {
+        val slowProbe = CompletableDeferred<Host?>()
+        var resolutions = 0
+        coEvery { hostProvider.resolveHost() } coAnswers {
+          resolutions++
+          if (resolutions == 1) slowProbe.await() else Host.internal("http://192.168.1.50:13378")
+        }
+
+        viewModel.updateLocalUrls(listOf(LocalUrl(route = "http://192.168.1.50:13378")))
+        viewModel.updateLocalUrls(listOf(LocalUrl(route = "http://192.168.1.51:13378")))
+
+        slowProbe.complete(Host.internal("http://192.168.1.99:13378"))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(Host.internal("http://192.168.1.50:13378"), viewModel.host.value)
+      }
 
     @Test
     fun `updateLocalUrls shows the saved addresses rather than what was typed`() {
