@@ -192,9 +192,21 @@ class ConnectionSettingsViewModelTest {
 
     @Test
     fun `granting local network access makes the host be chosen again`() {
+      coEvery { hostProvider.resolveHost() } returns Host.internal("http://192.168.1.50:13378")
+
       viewModel.onLocalNetworkAccessGranted()
 
       verify { hostProvider.invalidateHost() }
+      assertEquals(Host.internal("http://192.168.1.50:13378"), viewModel.host.value)
+    }
+
+    @Test
+    fun `updateLocalUrls refreshes the displayed host`() {
+      coEvery { hostProvider.resolveHost() } returns Host.internal("http://192.168.1.50:13378")
+
+      viewModel.updateLocalUrls(listOf(LocalUrl(route = "http://192.168.1.50:13378")))
+
+      assertEquals(Host.internal("http://192.168.1.50:13378"), viewModel.host.value)
     }
 
     @Test

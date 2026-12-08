@@ -101,7 +101,10 @@ class ConnectionSettingsViewModel
 
     fun clearClientCertAlias() = connection.clearClientCertAlias()
 
-    fun onLocalNetworkAccessGranted() = hostProvider.invalidateHost()
+    fun onLocalNetworkAccessGranted() {
+      hostProvider.invalidateHost()
+      refreshHost()
+    }
 
     private val _localUrlErrors = MutableSharedFlow<OperationError>(extraBufferCapacity = 1)
     val localUrlErrors: SharedFlow<OperationError> = _localUrlErrors.asSharedFlow()
@@ -131,6 +134,7 @@ class ConnectionSettingsViewModel
 
       _localUrls.value = meaningfulRoutes
       connection.saveLocalUrls(meaningfulRoutes)
+      refreshHost()
     }
 
     fun updateUserAgent(value: String) {
@@ -181,5 +185,12 @@ class ConnectionSettingsViewModel
         }
 
       host?.let { _host.value = it }
+    }
+
+    // resolveHost re-probes: the provider's decision cache is keyed by the routes just changed.
+    private fun refreshHost() {
+      viewModelScope.launch {
+        hostProvider.resolveHost()?.let { _host.value = it }
+      }
     }
   }
