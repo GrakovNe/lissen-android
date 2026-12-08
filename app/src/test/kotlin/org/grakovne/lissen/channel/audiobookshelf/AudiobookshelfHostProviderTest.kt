@@ -167,6 +167,7 @@ class AudiobookshelfHostProviderTest {
 
       assertEquals(Host.external(external), stale.await())
       assertEquals(Host.internal(route.route), reprobe.await())
+      assertEquals(Host.internal(route.route), provider.provideHost())
       assertProbed(times = 2)
     }
 
