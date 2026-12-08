@@ -137,15 +137,39 @@ class AudiobookshelfHostProviderTest {
   }
 
   @Test
-  fun `probes again after the host was invalidated`() {
+  fun `reprobeHost probes again even when the current decision matches`() {
     serving(null)
+    assertEquals(Host.external(external), resolveHost())
 
-    resolveHost()
-    provider.invalidateHost()
-    resolveHost()
+    serving(route)
 
+    assertEquals(Host.internal(route.route), reprobeHost())
     assertProbed(times = 2)
   }
+
+  @Test
+  fun `a probe in flight cannot overwrite a reprobe`() =
+    runTest {
+      val inFlight = CompletableDeferred<LocalUrl?>()
+      var probes = 0
+      coEvery { routeProbe.firstServing(any()) } coAnswers {
+        probes++
+        if (probes == 1) inFlight.await() else route
+      }
+
+      val stale = async { provider.resolveHost() }
+      testScheduler.advanceUntilIdle()
+      val reprobe = async { provider.reprobeHost() }
+      testScheduler.advanceUntilIdle()
+
+      inFlight.complete(null)
+      testScheduler.advanceUntilIdle()
+
+      assertEquals(Host.external(external), stale.await())
+      assertEquals(Host.internal(route.route), reprobe.await())
+      assertEquals(Host.internal(route.route), provider.provideHost())
+      assertProbed(times = 2)
+    }
 
   @Test
   fun `serves the resolved host synchronously`() {
@@ -199,6 +223,8 @@ class AudiobookshelfHostProviderTest {
   }
 
   private fun resolveHost(): Host? = runBlocking { provider.resolveHost() }
+
+  private fun reprobeHost(): Host? = runBlocking { provider.reprobeHost() }
 
   private fun serving(route: LocalUrl?) {
     coEvery { routeProbe.firstServing(any()) } returns route

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -101,7 +102,9 @@ class ConnectionSettingsViewModel
 
     fun clearClientCertAlias() = connection.clearClientCertAlias()
 
-    fun onLocalNetworkAccessGranted() = hostProvider.invalidateHost()
+    fun onLocalNetworkAccessGranted() {
+      refreshHost { hostProvider.reprobeHost() }
+    }
 
     private val _localUrlErrors = MutableSharedFlow<OperationError>(extraBufferCapacity = 1)
     val localUrlErrors: SharedFlow<OperationError> = _localUrlErrors.asSharedFlow()
@@ -131,6 +134,7 @@ class ConnectionSettingsViewModel
 
       _localUrls.value = meaningfulRoutes
       connection.saveLocalUrls(meaningfulRoutes)
+      refreshHost { hostProvider.resolveHost() }
     }
 
     fun updateUserAgent(value: String) {
@@ -181,5 +185,16 @@ class ConnectionSettingsViewModel
         }
 
       host?.let { _host.value = it }
+    }
+
+    private var refreshHostJob: Job? = null
+
+    // Completion order is not call order: a slower probe for older routes must not overwrite a fresher host.
+    private fun refreshHost(resolve: suspend () -> Host?) {
+      refreshHostJob?.cancel()
+      refreshHostJob =
+        viewModelScope.launch {
+          resolve()?.let { _host.value = it }
+        }
     }
   }
