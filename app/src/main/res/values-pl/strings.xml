@@ -318,4 +318,6 @@
     <string name="playing_finished_see_all_library">Wróć do biblioteki</string>
     <string name="tree_node_new">Nowe</string>
     <string name="downloads_menu_download_option_entire_series">Cała seria</string>
+    <string name="local_route_add">Dodaj adres</string>
+    <string name="a11y_delete_local_route">Usuń lokalny adres</string>
 </resources>
