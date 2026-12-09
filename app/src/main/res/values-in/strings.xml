@@ -292,4 +292,8 @@
     <string name="playing_finished_see_all_series">Buku lainnya dalam seri</string>
     <string name="playing_finished_see_all_author">Buku lainnya dari penulis</string>
     <string name="playing_finished_see_all_library">Kembali ke koleksi</string>
+    <string name="downloads_menu_download_option_entire_series">Seluruh seri</string>
+    <string name="local_route_add">Tambahkan alamat</string>
+    <string name="a11y_delete_local_route">Hapus alamat lokal</string>
+    <string name="tree_node_new">Baru</string>
 </resources>
