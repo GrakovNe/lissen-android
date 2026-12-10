@@ -79,25 +79,24 @@ class ContentCachingManager
           channel,
         ) { withContext(context) { emit(CacheState(CacheStatus.Caching, it)) } }
 
-      val coverCachingResult = cacheBookCover(mediaItem, channel)
-      val authorImagesCachingResult = cacheAuthorImages(mediaItem, channel)
-      val librariesCachingResult = cacheLibraries(channel)
+      // cover, author images and libraries are incidental: their failure must not wipe downloaded audio
+      cacheBookCover(mediaItem, channel)
+      cacheAuthorImages(mediaItem, channel)
+      cacheLibraries(channel)
 
-      when {
-        listOf(
-          mediaCachingResult,
-          coverCachingResult,
-          authorImagesCachingResult,
-          librariesCachingResult,
-        ).all { it.status == CacheStatus.Completed } -> {
-          cacheBookInfo(mediaItem, requestedChapters)
-          emit(CacheState(CacheStatus.Completed))
-        }
+      if (mediaCachingResult.status == CacheStatus.Completed) {
+        cacheBookInfo(mediaItem, requestedChapters)
+        emit(CacheState(CacheStatus.Completed))
+      } else {
+        // keep files a cached chapter still needs; never write a zero-chapter book row
+        val protectedFileIds =
+          findRequestedFiles(
+            mediaItem,
+            mediaItem.chapters.filter { it.id in existingChapterIds },
+          ).mapTo(mutableSetOf()) { it.id }
 
-        else -> {
-          cachingChapters.map { dropCache(mediaItem, it) }
-          emit(CacheState(CacheStatus.Error))
-        }
+        deleteChapterFiles(mediaItem, cachingChapters, protectedFileIds)
+        emit(CacheState(CacheStatus.Error))
       }
     }
 
@@ -106,6 +105,19 @@ class ContentCachingManager
       chapter: PlayingChapter,
     ) {
       Timber.d("Dropping cache for ${item.id}, chapter=${chapter.id}")
+
+      val cachedBook = bookRepository.fetchBook(item.id)
+
+      // a file shared with a remaining cached chapter must survive the drop
+      val remainingCachedChapters =
+        cachedBook
+          ?.chapters
+          ?.filter { it.available && it.id != chapter.id }
+          .orEmpty()
+
+      val protectedFileIds =
+        findRequestedFiles(cachedBook ?: item, remainingCachedChapters).mapTo(mutableSetOf()) { it.id }
+
       bookRepository
         .cacheBook(
           book = item,
@@ -113,7 +125,16 @@ class ContentCachingManager
           droppedChapters = listOf(chapter),
         )
 
-      findRequestedFiles(item, listOf(chapter))
+      deleteChapterFiles(item, listOf(chapter), protectedFileIds)
+    }
+
+    private suspend fun deleteChapterFiles(
+      item: DetailedItem,
+      chapters: List<PlayingChapter>,
+      skipFileIds: Set<String> = emptySet(),
+    ) {
+      findRequestedFiles(item, chapters)
+        .filterNot { it.id in skipFileIds }
         .forEach { file ->
           val binaryContent = properties.provideMediaCachePatch(item.id, file.id)
 
@@ -303,6 +324,7 @@ class ContentCachingManager
             CacheState(CacheStatus.Completed)
           },
           onFailure = {
+            Timber.w("Unable to refresh libraries during caching: ${it.code}")
             CacheState(CacheStatus.Error)
           },
         )
