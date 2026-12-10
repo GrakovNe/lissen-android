@@ -30,9 +30,11 @@ import org.grakovne.lissen.content.cache.persistent.converter.MediaProgressEntit
 import org.grakovne.lissen.domain.AllItemsDownloadOption
 import org.grakovne.lissen.domain.BookFile
 import org.grakovne.lissen.domain.CacheStatus
+import org.grakovne.lissen.domain.CurrentItemDownloadOption
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.domain.PlayingChapter
+import org.grakovne.lissen.domain.RemainingItemsDownloadOption
 import org.grakovne.lissen.domain.StoragePath
 import org.grakovne.lissen.persistence.preferences.DownloadPreferences
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
@@ -48,10 +50,11 @@ import java.util.Collections
 import java.util.UUID
 
 /**
- * Reproduces the two ContentCachingManager rollback defects against a real Room database and a
+ * Reproduces the ContentCachingManager rollback defects against a real Room database and a
  * simulated MediaChannel: a failing incidental fetchLibraries() must not delete audio that was
- * downloaded successfully, and a failed download must not leave a "cached" book with zero cached
- * chapters. Every assertion encodes the CORRECT behavior, so they are red on the pre-fix code.
+ * downloaded successfully, a failed download must not leave a "cached" book with zero cached
+ * chapters, and a failed download must not delete files an already-cached chapter still needs.
+ * Every assertion encodes the CORRECT behavior, so they are red on the pre-fix code.
  */
 @RunWith(AndroidJUnit4::class)
 class ContentCachingRollbackIntegrationTest {
@@ -224,6 +227,40 @@ class ContentCachingRollbackIntegrationTest {
       assertTrue(bookRepository.fetchCachedItems().isEmpty())
       assertFalse(properties.provideMediaCachePatch(book.id, "f0").exists())
       assertTrue(properties.provideBookCache(book.id).walkTopDown().none { it.name.endsWith(".tmp") })
+    }
+
+  @Test
+  fun failedRollbackKeepsAFileSharedWithACachedChapter() =
+    runBlocking {
+      val sharedFileBook =
+        book.copy(
+          files = listOf(BookFile("f0", "f0.mp3", 40.0, 100, "audio/mpeg")),
+          chapters =
+            listOf(
+              PlayingChapter(true, null, 20.0, 0.0, 20.0, "Chapter 1", "c0"),
+              PlayingChapter(true, null, 20.0, 20.0, 40.0, "Chapter 2", "c1"),
+            ),
+        )
+
+      manager
+        .cacheMediaItem(sharedFileBook, CurrentItemDownloadOption, channel, 0.0)
+        .toList()
+
+      assertEquals(listOf("c0"), bookRepository.provideCachedChapterIds(book.id).first())
+
+      val failingChannel = simulatedChannel(failingFileIds = setOf("f0"))
+
+      val states =
+        manager
+          .cacheMediaItem(sharedFileBook, RemainingItemsDownloadOption, failingChannel, 25.0)
+          .toList()
+
+      assertEquals(CacheState(CacheStatus.Error), states.last())
+      assertTrue(
+        "a failed download must not delete a file the cached chapter c0 still needs",
+        properties.provideMediaCachePatch(book.id, "f0").exists(),
+      )
+      assertEquals(listOf("c0"), bookRepository.provideCachedChapterIds(book.id).first())
     }
 
   private fun simulatedChannel(failingFileIds: Set<String> = emptySet()): MediaChannel {

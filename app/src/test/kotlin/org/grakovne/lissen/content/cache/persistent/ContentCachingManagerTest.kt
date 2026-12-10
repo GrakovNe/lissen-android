@@ -135,6 +135,43 @@ class ContentCachingManagerTest {
 
         coVerify { bookRepository.cacheBook(any(), any(), any()) }
       }
+
+    @Test
+    fun `keeps a file that a remaining cached chapter still needs`(
+      @TempDir dir: File,
+    ) = runBlocking {
+      val f0 = File(dir, "f0.mp3").apply { writeText("data") }
+      every { properties.provideMediaCachePatch("book", "f0") } returns f0
+
+      val cached = chapter("c0", 0.0, 20.0)
+      val dropped = chapter("c1", 20.0, 40.0)
+      val sharedFileBook = item(listOf(cached, dropped), listOf(file("f0", 40.0)))
+      coEvery { bookRepository.fetchBook("book") } returns sharedFileBook
+
+      manager.dropCache(sharedFileBook, dropped)
+
+      assertTrue(
+        f0.exists(),
+        "dropping one chapter must not delete a file a cached chapter still needs",
+      )
+    }
+
+    @Test
+    fun `deletes the file when no remaining chapter is cached`(
+      @TempDir dir: File,
+    ) = runBlocking {
+      val f0 = File(dir, "f0.mp3").apply { writeText("data") }
+      every { properties.provideMediaCachePatch("book", "f0") } returns f0
+
+      val uncached = chapter("c0", 0.0, 20.0, available = false)
+      val dropped = chapter("c1", 20.0, 40.0)
+      val sharedFileBook = item(listOf(uncached, dropped), listOf(file("f0", 40.0)))
+      coEvery { bookRepository.fetchBook("book") } returns sharedFileBook
+
+      manager.dropCache(sharedFileBook, dropped)
+
+      assertFalse(f0.exists())
+    }
   }
 
   @Nested

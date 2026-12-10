@@ -88,8 +88,14 @@ class ContentCachingManager
         cacheBookInfo(mediaItem, requestedChapters)
         emit(CacheState(CacheStatus.Completed))
       } else {
-        // files only: a book row with zero cached chapters would show as downloaded with nothing to play
-        deleteChapterFiles(mediaItem, cachingChapters)
+        // keep files a cached chapter still needs; never write a zero-chapter book row
+        val protectedFileIds =
+          findRequestedFiles(
+            mediaItem,
+            mediaItem.chapters.filter { it.id in existingChapterIds },
+          ).mapTo(mutableSetOf()) { it.id }
+
+        deleteChapterFiles(mediaItem, cachingChapters, protectedFileIds)
         emit(CacheState(CacheStatus.Error))
       }
     }
@@ -99,6 +105,19 @@ class ContentCachingManager
       chapter: PlayingChapter,
     ) {
       Timber.d("Dropping cache for ${item.id}, chapter=${chapter.id}")
+
+      val cachedBook = bookRepository.fetchBook(item.id)
+
+      // a file shared with a remaining cached chapter must survive the drop
+      val remainingCachedChapters =
+        cachedBook
+          ?.chapters
+          ?.filter { it.available && it.id != chapter.id }
+          .orEmpty()
+
+      val protectedFileIds =
+        findRequestedFiles(cachedBook ?: item, remainingCachedChapters).mapTo(mutableSetOf()) { it.id }
+
       bookRepository
         .cacheBook(
           book = item,
@@ -106,14 +125,16 @@ class ContentCachingManager
           droppedChapters = listOf(chapter),
         )
 
-      deleteChapterFiles(item, listOf(chapter))
+      deleteChapterFiles(item, listOf(chapter), protectedFileIds)
     }
 
     private suspend fun deleteChapterFiles(
       item: DetailedItem,
       chapters: List<PlayingChapter>,
+      skipFileIds: Set<String> = emptySet(),
     ) {
       findRequestedFiles(item, chapters)
+        .filterNot { it.id in skipFileIds }
         .forEach { file ->
           val binaryContent = properties.provideMediaCachePatch(item.id, file.id)
 
