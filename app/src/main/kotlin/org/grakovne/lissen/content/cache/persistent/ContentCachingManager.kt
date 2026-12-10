@@ -303,6 +303,7 @@ class ContentCachingManager
             CacheState(CacheStatus.Completed)
           },
           onFailure = {
+            Timber.w("Unable to refresh libraries during caching: ${it.code}")
             CacheState(CacheStatus.Error)
           },
         )
