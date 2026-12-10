@@ -29,6 +29,7 @@ import org.grakovne.lissen.content.cache.persistent.converter.CachedLibraryEntit
 import org.grakovne.lissen.content.cache.persistent.converter.MediaProgressEntityConverter
 import org.grakovne.lissen.domain.AllItemsDownloadOption
 import org.grakovne.lissen.domain.BookFile
+import org.grakovne.lissen.domain.CacheStatus
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.domain.PlayingChapter
@@ -50,7 +51,7 @@ import java.util.UUID
  * Reproduces the two ContentCachingManager rollback defects against a real Room database and a
  * simulated MediaChannel: a failing incidental fetchLibraries() must not delete audio that was
  * downloaded successfully, and a failed download must not leave a "cached" book with zero cached
- * chapters. Both assertions encode the CORRECT behavior, so they are red on the current code.
+ * chapters. Every assertion encodes the CORRECT behavior, so they are red on the pre-fix code.
  */
 @RunWith(AndroidJUnit4::class)
 class ContentCachingRollbackIntegrationTest {
@@ -157,11 +158,17 @@ class ContentCachingRollbackIntegrationTest {
   @Test
   fun downloadedAudioSurvivesFailingLibrariesRefresh() =
     runBlocking {
-      manager
-        .cacheMediaItem(book, AllItemsDownloadOption, channel, 0.0)
-        .toList()
+      val states =
+        manager
+          .cacheMediaItem(book, AllItemsDownloadOption, channel, 0.0)
+          .toList()
 
       assertEquals(listOf("f0", "f1"), servedFileIds)
+      assertEquals(
+        "an incidental failure must not turn a successful download into an error",
+        CacheState(CacheStatus.Completed),
+        states.last(),
+      )
 
       assertTrue(
         "a failed fetchLibraries() is incidental and must not delete audio that was downloaded successfully",
@@ -173,9 +180,12 @@ class ContentCachingRollbackIntegrationTest {
   @Test
   fun failedDownloadLeavesNoPhantomEntryOnDownloadedScreen() =
     runBlocking {
-      manager
-        .cacheMediaItem(book, AllItemsDownloadOption, channel, 0.0)
-        .toList()
+      val states =
+        manager
+          .cacheMediaItem(book, AllItemsDownloadOption, channel, 0.0)
+          .toList()
+
+      assertEquals(CacheState(CacheStatus.Completed), states.last())
 
       val bookMarkedCached = bookRepository.provideCacheState(book.id).first()
       val cachedChapterIds = bookRepository.provideCachedChapterIds(book.id).first()
@@ -195,7 +205,28 @@ class ContentCachingRollbackIntegrationTest {
       )
     }
 
-  private fun simulatedChannel(): MediaChannel {
+  @Test
+  fun failedMediaDownloadWritesNoBookRow() =
+    runBlocking {
+      val states =
+        manager
+          .cacheMediaItem(book, AllItemsDownloadOption, simulatedChannel(failingFileIds = setOf("f0")), 0.0)
+          .toList()
+
+      assertEquals(listOf("f0"), servedFileIds)
+      assertEquals(CacheState(CacheStatus.Error), states.last())
+
+      assertFalse(
+        "a failed download must not insert a book row: it would show as downloaded with nothing to play",
+        bookRepository.provideCacheState(book.id).first(),
+      )
+      assertTrue(bookRepository.provideCachedChapterIds(book.id).first().isEmpty())
+      assertTrue(bookRepository.fetchCachedItems().isEmpty())
+      assertFalse(properties.provideMediaCachePatch(book.id, "f0").exists())
+      assertTrue(properties.provideBookCache(book.id).walkTopDown().none { it.name.endsWith(".tmp") })
+    }
+
+  private fun simulatedChannel(failingFileIds: Set<String> = emptySet()): MediaChannel {
     val client =
       OkHttpClient
         .Builder()
@@ -206,24 +237,39 @@ class ContentCachingRollbackIntegrationTest {
 
           servedFileIds.add(fileId)
 
-          if (bytes == null) {
-            Response
-              .Builder()
-              .request(request)
-              .protocol(Protocol.HTTP_1_1)
-              .code(404)
-              .message("Not Found")
-              .body("".toResponseBody(null))
-              .build()
-          } else {
-            Response
-              .Builder()
-              .request(request)
-              .protocol(Protocol.HTTP_1_1)
-              .code(200)
-              .message("OK")
-              .body(bytes.toResponseBody("audio/mpeg".toMediaType()))
-              .build()
+          when {
+            bytes == null -> {
+              Response
+                .Builder()
+                .request(request)
+                .protocol(Protocol.HTTP_1_1)
+                .code(404)
+                .message("Not Found")
+                .body("".toResponseBody(null))
+                .build()
+            }
+
+            fileId in failingFileIds -> {
+              Response
+                .Builder()
+                .request(request)
+                .protocol(Protocol.HTTP_1_1)
+                .code(500)
+                .message("Server Error")
+                .body("".toResponseBody(null))
+                .build()
+            }
+
+            else -> {
+              Response
+                .Builder()
+                .request(request)
+                .protocol(Protocol.HTTP_1_1)
+                .code(200)
+                .message("OK")
+                .body(bytes.toResponseBody("audio/mpeg".toMediaType()))
+                .build()
+            }
           }
         }.build()
 
