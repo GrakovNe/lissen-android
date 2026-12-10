@@ -79,25 +79,18 @@ class ContentCachingManager
           channel,
         ) { withContext(context) { emit(CacheState(CacheStatus.Caching, it)) } }
 
-      val coverCachingResult = cacheBookCover(mediaItem, channel)
-      val authorImagesCachingResult = cacheAuthorImages(mediaItem, channel)
-      val librariesCachingResult = cacheLibraries(channel)
+      // cover, author images and libraries are incidental: their failure must not wipe downloaded audio
+      cacheBookCover(mediaItem, channel)
+      cacheAuthorImages(mediaItem, channel)
+      cacheLibraries(channel)
 
-      when {
-        listOf(
-          mediaCachingResult,
-          coverCachingResult,
-          authorImagesCachingResult,
-          librariesCachingResult,
-        ).all { it.status == CacheStatus.Completed } -> {
-          cacheBookInfo(mediaItem, requestedChapters)
-          emit(CacheState(CacheStatus.Completed))
-        }
-
-        else -> {
-          cachingChapters.map { dropCache(mediaItem, it) }
-          emit(CacheState(CacheStatus.Error))
-        }
+      if (mediaCachingResult.status == CacheStatus.Completed) {
+        cacheBookInfo(mediaItem, requestedChapters)
+        emit(CacheState(CacheStatus.Completed))
+      } else {
+        // files only: a book row with zero cached chapters would show as downloaded with nothing to play
+        deleteChapterFiles(mediaItem, cachingChapters)
+        emit(CacheState(CacheStatus.Error))
       }
     }
 
@@ -113,7 +106,14 @@ class ContentCachingManager
           droppedChapters = listOf(chapter),
         )
 
-      findRequestedFiles(item, listOf(chapter))
+      deleteChapterFiles(item, listOf(chapter))
+    }
+
+    private suspend fun deleteChapterFiles(
+      item: DetailedItem,
+      chapters: List<PlayingChapter>,
+    ) {
+      findRequestedFiles(item, chapters)
         .forEach { file ->
           val binaryContent = properties.provideMediaCachePatch(item.id, file.id)
 
