@@ -87,7 +87,7 @@ class WidgetFlowE2eTest {
 
       device.pressHome()
       val host = widgetHost(SMALL_COVER_WIDGET_LABEL)
-      // The whole tile toggles in the 1x1 variant; the icon is its only control
+      // The whole tile toggles in the 1x1 variant
       waitForIn(host, By.desc("Pause")).click()
       awaitMediaSessionState("PAUSED(2)")
 

@@ -30,6 +30,7 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.size
+import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import androidx.glance.semantics.testTag
 import androidx.glance.state.PreferencesGlanceStateDefinition
@@ -47,7 +48,7 @@ import java.io.File
 
 open class PlayerCoverWidget : GlanceAppWidget() {
   override val stateDefinition = PreferencesGlanceStateDefinition
-  override val sizeMode =
+  override val sizeMode: SizeMode =
     SizeMode.Responsive(
       setOf(
         DpSize(80.dp, 80.dp),
@@ -99,6 +100,11 @@ open class PlayerCoverWidget : GlanceAppWidget() {
     val playButtonSize = minSide * 0.5f
     val playIconSize = playButtonSize * 0.46f
 
+    val playPauseDescription =
+      context.getString(
+        if (isPlayingNow) org.grakovne.lissen.R.string.a11y_pause else org.grakovne.lissen.R.string.a11y_play,
+      )
+
     val togglePlayback =
       actionRunCallback<PlayerCoverTogglePlaybackAction>(
         actionParametersOf(bookIdActionKey to playingItemId),
@@ -111,7 +117,7 @@ open class PlayerCoverWidget : GlanceAppWidget() {
           .run {
             when {
               wholeTileToggles -> {
-                clickable(onClick = togglePlayback)
+                semantics { contentDescription = playPauseDescription }.clickable(onClick = togglePlayback)
               }
 
               else -> {
@@ -150,9 +156,10 @@ open class PlayerCoverWidget : GlanceAppWidget() {
               false -> ImageProvider(media3_icon_play)
             },
           contentDescription =
-            context.getString(
-              if (isPlayingNow) org.grakovne.lissen.R.string.a11y_pause else org.grakovne.lissen.R.string.a11y_play,
-            ),
+            when (wholeTileToggles) {
+              true -> null
+              false -> playPauseDescription
+            },
           modifier =
             GlanceModifier
               .size(playIconSize)
