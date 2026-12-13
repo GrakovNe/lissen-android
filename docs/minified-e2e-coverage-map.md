@@ -1,7 +1,7 @@
 # Minified E2E — coverage map (gaps beyond happy paths)
 
 Snapshot of what the `minifiedTest` suite covers today and what it does not, derived from
-the test sources on `main` (33 tests) cross-checked against app code (testTags, content
+the test sources on `main` (34 tests) cross-checked against app code (testTags, content
 descriptions, `strings.xml`). Companion of `minified-e2e-business-cases.md`; the phase IDs
 below refer to that document.
 
@@ -18,7 +18,7 @@ Legend: ✅ covered · ⬜ gap, feasible on the CI emulator · 🚫 blocked (rea
 | `SettingsFlowE2ETest` | 6 | top-level categories; Appearance/Playback/Downloads/Advanced open + controls present; Color scheme dialog reflects |
 | `RobustnessFlowE2ETest` | 1 | 7.3 rotation during playback |
 | `ShortcutFlowE2eTest` | 3 | registration after playback, drawer shortcut, intent launch |
-| `WidgetFlowE2eTest` | 3 | placeholder tap opens app, state widget controls, cover widget controls |
+| `WidgetFlowE2eTest` | 4 | placeholder tap opens app, state widget controls, cover widget controls, small cover widget controls |
 
 Everything covered so far is the **direct scenario**: the control is present, the primary
 action works, the UI comes back. Nothing covers invalid input, empty results, cancellation,

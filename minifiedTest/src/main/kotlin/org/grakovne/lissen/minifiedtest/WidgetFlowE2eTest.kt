@@ -72,6 +72,29 @@ class WidgetFlowE2eTest {
       awaitMediaSessionState("PLAYING(3)")
     }
 
+  @Test
+  fun d_smallCoverWidgetControlsPlayback() =
+    freshApp {
+      // Pin before playback starts: a freshly bound widget only renders the
+      // current playback state after the next state change
+      pinWidget(SMALL_COVER_WIDGET_LABEL)
+
+      startApp(TARGET_PACKAGE)
+      loginToLibrary()
+      openFirstBook()
+      clickElement(By.desc("Play"))
+      waitForElement(By.desc("Pause"))
+
+      device.pressHome()
+      val host = widgetHost(SMALL_COVER_WIDGET_LABEL)
+      // The whole tile toggles in the 1x1 variant; the icon is its only control
+      waitForIn(host, By.desc("Pause")).click()
+      awaitMediaSessionState("PAUSED(2)")
+
+      waitForIn(host, By.desc("Play")).click()
+      awaitMediaSessionState("PLAYING(3)")
+    }
+
   private fun waitForIn(
     scope: UiObject2,
     selector: BySelector,

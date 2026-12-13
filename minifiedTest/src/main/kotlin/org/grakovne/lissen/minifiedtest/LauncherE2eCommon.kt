@@ -11,6 +11,7 @@ const val LAUNCHER_PACKAGE = "com.google.android.apps.nexuslauncher"
 
 const val STATE_WIDGET_LABEL = "Now playing"
 const val COVER_WIDGET_LABEL = "Now playing (cover)"
+const val SMALL_COVER_WIDGET_LABEL = "Now playing (small)"
 
 private fun UiAutomatorTestScope.drawerOpen(): Boolean =
   device.findObject(By.clazz("android.widget.GridView")) != null ||
