@@ -138,6 +138,19 @@
                 android:resource="@xml/player_cover_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".widget.cover.PlayerCoverSmallWidgetReceiver"
+            android:label="@string/player_cover_small_widget_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/player_cover_small_widget_info" />
+        </receiver>
+
         <provider
             android:name=".content.ExternalCoverProvider"
             android:authorities="${applicationId}.cover"

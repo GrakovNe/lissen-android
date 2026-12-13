@@ -114,7 +114,7 @@ and resource shrinking can silently break both.
 
 | # | Test | Expected |
 |---|---|---|
-| 6.1 | Widget providers registered | `dumpsys appwidget` lists both Lissen receivers (under the `.minified` package) |
+| 6.1 | Widget providers registered | `dumpsys appwidget` lists all three Lissen receivers (under the `.minified` package) |
 | 6.2 | Bind widget via Android 14 `cmd appwidget bind` | host view renders, logcat clean (no launcher UI needed) |
 | 6.3 | Playback state reaches the bound widget | best-effort: `dumpsys appwidget` view data changes after play/pause; hard assertion is no-crash + Glance update ran |
 | 6.4 | App shortcuts listed | continue-playback is a **dynamic** shortcut: it appears in `pm get-app-shortcuts <launcher>` only after playback has started - login and play first |

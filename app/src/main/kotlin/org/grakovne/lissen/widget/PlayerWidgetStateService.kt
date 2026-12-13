@@ -21,6 +21,7 @@ import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.persistence.preferences.PlaybackPreferences
 import org.grakovne.lissen.playback.MediaRepository
 import org.grakovne.lissen.playback.service.calculateChapterIndex
+import org.grakovne.lissen.widget.cover.PlayerCoverSmallWidget
 import org.grakovne.lissen.widget.cover.PlayerCoverWidget
 import org.grakovne.lissen.widget.state.PlayerStateWidget
 import timber.log.Timber
@@ -124,17 +125,13 @@ class PlayerWidgetStateService
     }
 
     private suspend fun updatePlayingItem(state: PlayingItemState) {
-      updateWidgets(
-        widget = PlayerStateWidget(),
-        glanceIds = GlanceAppWidgetManager(context).getGlanceIds(PlayerStateWidget::class.java),
-        state = state,
-      )
-
-      updateWidgets(
-        widget = PlayerCoverWidget(),
-        glanceIds = GlanceAppWidgetManager(context).getGlanceIds(PlayerCoverWidget::class.java),
-        state = state,
-      )
+      listOf(PlayerStateWidget(), PlayerCoverWidget(), PlayerCoverSmallWidget()).forEach { widget ->
+        updateWidgets(
+          widget = widget,
+          glanceIds = GlanceAppWidgetManager(context).getGlanceIds(widget::class.java),
+          state = state,
+        )
+      }
     }
 
     private suspend fun updateWidgets(
