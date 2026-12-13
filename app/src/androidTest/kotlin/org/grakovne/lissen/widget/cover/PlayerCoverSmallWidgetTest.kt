@@ -77,4 +77,16 @@ class PlayerCoverSmallWidgetTest {
       onAllNodes(hasClickAction())
         .assertAll(hasContentDescription(context.getString(R.string.a11y_pause)))
     }
+
+  @Test
+  fun opensTheAppFromTheTileWhenNothingWasEverPlayed() =
+    runGlanceAppWidgetUnitTest {
+      setAppWidgetSize(DpSize(48.dp, 48.dp))
+      setState(preferencesOf())
+      provideComposable { PlayerCoverSmallWidget().Content(context) }
+
+      onAllNodes(hasClickAction())
+        .assertCountEquals(1)
+        .assertAll(hasContentDescription(context.getString(R.string.a11y_open_app)))
+    }
 }

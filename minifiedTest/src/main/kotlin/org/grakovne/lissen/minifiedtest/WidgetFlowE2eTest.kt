@@ -50,34 +50,16 @@ class WidgetFlowE2eTest {
     }
 
   @Test
-  fun c_coverWidgetControlsPlayback() =
-    freshApp {
-      // Pin before playback starts: a freshly bound widget only renders the
-      // current playback state after the next state change
-      pinWidget(COVER_WIDGET_LABEL)
-
-      startApp(TARGET_PACKAGE)
-      loginToLibrary()
-      openFirstBook()
-      clickElement(By.desc("Play"))
-      waitForElement(By.desc("Pause"))
-
-      device.pressHome()
-      val host = widgetHost(COVER_WIDGET_LABEL)
-      // The widget re-renders with the pause control once playback state propagates
-      waitForIn(host, By.desc("Pause")).click()
-      awaitMediaSessionState("PAUSED(2)")
-
-      waitForIn(host, By.desc("Play")).click()
-      awaitMediaSessionState("PLAYING(3)")
-    }
+  fun c_coverWidgetControlsPlayback() = assertCoverWidgetControlsPlayback(COVER_WIDGET_LABEL)
 
   @Test
-  fun d_smallCoverWidgetControlsPlayback() =
+  fun d_smallCoverWidgetControlsPlayback() = assertCoverWidgetControlsPlayback(SMALL_COVER_WIDGET_LABEL)
+
+  private fun assertCoverWidgetControlsPlayback(label: String) =
     freshApp {
       // Pin before playback starts: a freshly bound widget only renders the
       // current playback state after the next state change
-      pinWidget(SMALL_COVER_WIDGET_LABEL)
+      pinWidget(label)
 
       startApp(TARGET_PACKAGE)
       loginToLibrary()
@@ -86,8 +68,8 @@ class WidgetFlowE2eTest {
       waitForElement(By.desc("Pause"))
 
       device.pressHome()
-      val host = widgetHost(SMALL_COVER_WIDGET_LABEL)
-      // The whole tile toggles in the 1x1 variant
+      val host = widgetHost(label)
+      // The widget re-renders with the pause control once playback state propagates
       waitForIn(host, By.desc("Pause")).click()
       awaitMediaSessionState("PAUSED(2)")
 
