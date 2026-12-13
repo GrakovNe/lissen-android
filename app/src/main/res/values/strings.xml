@@ -11,7 +11,6 @@
     <string name="a11y_available_offline">Available offline</string>
     <string name="a11y_collapse_queue">Collapse queue</string>
     <string name="a11y_open">Open</string>
-    <string name="a11y_open_app">Open app</string>
     <string name="a11y_previous_track">Previous track</string>
     <string name="a11y_rewind_seconds">Rewind %1$d seconds</string>
     <string name="a11y_fast_forward_seconds">Fast forward %1$d seconds</string>

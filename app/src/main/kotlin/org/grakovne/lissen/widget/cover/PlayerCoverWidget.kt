@@ -105,10 +105,6 @@ open class PlayerCoverWidget : GlanceAppWidget() {
         if (isPlayingNow) org.grakovne.lissen.R.string.a11y_pause else org.grakovne.lissen.R.string.a11y_play,
       )
 
-    val launchIntent = providePlayerCoverLaunchIntent(context)
-    val hasPlayableItem = playingItemId.isNotBlank()
-    val openAppDescription = context.getString(org.grakovne.lissen.R.string.a11y_open_app)
-
     val togglePlayback =
       actionRunCallback<PlayerCoverTogglePlaybackAction>(
         actionParametersOf(bookIdActionKey to playingItemId),
@@ -120,18 +116,12 @@ open class PlayerCoverWidget : GlanceAppWidget() {
           .fillMaxSize()
           .run {
             when {
-              wholeTileToggles && hasPlayableItem -> {
+              wholeTileToggles -> {
                 semantics { contentDescription = playPauseDescription }.clickable(onClick = togglePlayback)
               }
 
-              wholeTileToggles -> {
-                launchIntent
-                  ?.let { semantics { contentDescription = openAppDescription }.clickable(onClick = actionStartActivity(it)) }
-                  ?: this
-              }
-
               else -> {
-                launchIntent
+                providePlayerCoverLaunchIntent(context)
                   ?.let { clickable(onClick = actionStartActivity(it)) }
                   ?: this
               }
