@@ -306,4 +306,5 @@
     <string name="downloads_menu_download_option_entire_series">Serie intere</string>
     <string name="local_route_add">Aggiungi indirizzo</string>
     <string name="a11y_delete_local_route">Rimuovi indirizzo locale</string>
+    <string name="player_cover_small_widget_label">In riproduzione (piccolo)</string>
 </resources>
