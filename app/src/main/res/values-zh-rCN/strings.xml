@@ -56,7 +56,7 @@
     <string name="app_crach_toast">应用意外退出，我们深表歉意\n日志已发送，用于问题分析</string>
     <string name="color_scheme_light">浅色</string>
     <string name="color_scheme_dark">深色</string>
-    <string name="settings_screen_color_scheme_title">颜色主题</string>
+    <string name="settings_screen_color_scheme_title">配色方案</string>
     <string name="library_search_hint">按标题、作者或系列搜索</string>
     <string name="player_screen_title">正在播放</string>
     <string name="settings_screen_custom_headers_title">自定义请求头</string>
@@ -140,7 +140,7 @@
     <string name="settings_screen_connection_external">外部网络</string>
     <string name="settings_screen_bypass_ssl_hint">连接到任何证书的服务器</string>
     <string name="settings_screen_bypass_ssl_title">禁用 SSL 验证</string>
-    <string name="settings_screen_material_you_description">根据当前壁纸自动调整应用的颜色主题</string>
+    <string name="settings_screen_material_you_description">根据当前壁纸自动调整应用的色彩</string>
     <string name="settings_screen_material_you_title">Material You 动态配色</string>
     <string name="timer_option_disabled">禁用</string>
     <string name="settings_screen_software_codecs_enabled_title">强制使用软件解码</string>
@@ -161,7 +161,7 @@
     <string name="playback_preferences_title">播放</string>
     <string name="playback_preferences_description">音量、跳转控制及音频</string>
     <string name="appearance_preferences_title">外观</string>
-    <string name="appearance_preferences_description">颜色主题、排序及主题</string>
+    <string name="appearance_preferences_description">配色方案、排序及主题</string>
     <string name="disconnect_from_server_title">断开服务器连接</string>
     <string name="settings_screen_client_cert_title">客户端证书</string>
     <string name="settings_screen_client_cert_hint">使用客户端证书进行 mTLS 认证</string>
@@ -296,4 +296,5 @@
     <string name="downloads_menu_download_option_entire_series">整个系列</string>
     <string name="local_route_add">添加地址</string>
     <string name="a11y_delete_local_route">删除本地地址</string>
+    <string name="player_cover_small_widget_label">正在播放（紧凑）</string>
 </resources>
