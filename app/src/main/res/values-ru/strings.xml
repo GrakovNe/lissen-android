@@ -123,6 +123,7 @@
     <string name="widget_placeholder_text">Нажмите чтобы открыть</string>
     <string name="player_state_widget_label">Сейчас играет</string>
     <string name="player_cover_widget_label">Сейчас играет (обложка)</string>
+    <string name="player_cover_small_widget_label">Сейчас играет (малый)</string>
     <string name="the_offline_podcasts_is_empty">Загруженных подкастов нет</string>
     <string name="player_screen_downloads_navigation">Загрузки</string>
     <string name="episode_ordering_published_at_option">По дате выхода</string>
@@ -273,6 +274,7 @@
     <string name="hide_completed_items">Скрывать прослушанные</string>
     <string name="application_settings">Настройки приложения</string>
     <string name="tree_node_recent">Недавнее</string>
+    <string name="tree_node_new">Новое</string>
     <string name="tree_node_library">Библиотека</string>
     <string name="tree_node_downloads">Загруженное</string>
     <string name="tree_node_root">Начало</string>
