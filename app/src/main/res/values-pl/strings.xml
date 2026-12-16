@@ -320,4 +320,5 @@
     <string name="downloads_menu_download_option_entire_series">Cała seria</string>
     <string name="local_route_add">Dodaj adres</string>
     <string name="a11y_delete_local_route">Usuń lokalny adres</string>
+    <string name="player_cover_small_widget_label">Teraz odtwarzane (mały)</string>
 </resources>
