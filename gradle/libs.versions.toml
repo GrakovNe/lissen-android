@@ -2,7 +2,7 @@
 acraCore = "5.14.2"
 agp = "9.5.3"
 browser = "1.10.0"
-coilCompose = "3.6.3"
+coilCompose = "3.7.0"
 composeShimmerAndroid = "1.5.0"
 espressoCore = "3.7.0"
 glance = "1.2.0"
@@ -36,7 +36,7 @@ androidxTestRunner = "1.7.0"
 androidxTestRules = "1.7.0"
 androidxCollection = "1.7.0"
 uiautomator = "2.4.1"
-zip4j = "2.11.6"
+zip4j = "2.12.0"
 
 [libraries]
 acra-core = { module = "ch.acra:acra-core", version.ref = "acraCore" }
