@@ -307,4 +307,7 @@
     <string name="import_config_title">Import configuration</string>
     <string name="import_config_description">Restore app preferences from a file</string>
     <string name="import_config_failed_toast">Unable to import configuration, file may be invalid</string>
+    <string name="library_quick_settings_view_title">Library view</string>
+    <string name="library_view_mode_list">List</string>
+    <string name="library_view_mode_grid">Grid</string>
 </resources>

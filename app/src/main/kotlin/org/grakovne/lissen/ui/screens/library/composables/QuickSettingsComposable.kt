@@ -17,11 +17,13 @@ import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CollectionsBookmark
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.MicNone
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.SortByAlpha
 import androidx.compose.material.icons.outlined.TheaterComedy
 import androidx.compose.material.icons.outlined.Update
+import androidx.compose.material.icons.outlined.ViewList
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Workspaces
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,6 +47,7 @@ import org.grakovne.lissen.R
 import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.common.LibraryOrderingConfiguration
 import org.grakovne.lissen.common.LibraryOrderingOption
+import org.grakovne.lissen.common.LibraryViewMode
 import org.grakovne.lissen.common.isAvailableIn
 import org.grakovne.lissen.common.supportsHideCompleted
 import org.grakovne.lissen.domain.LibraryType
@@ -68,6 +71,7 @@ fun QuickSettingsComposable(
   onHideCompletedToggled: () -> Unit,
   onGroupingSelected: (LibraryGrouping) -> Unit,
   onSortingChanged: () -> Unit,
+  onViewModeSelected: (LibraryViewMode) -> Unit,
   navController: AppNavigationService,
   librarySettingsViewModel: LibrarySettingsViewModel = hiltViewModel(),
   libraryViewModel: LibraryViewModel = hiltViewModel(),
@@ -76,12 +80,14 @@ fun QuickSettingsComposable(
   val hideCompleted by librarySettingsViewModel.hideCompleted.collectAsState(false)
   val grouping by librarySettingsViewModel.libraryGrouping.collectAsState(LibraryGrouping.NONE)
   val ordering by librarySettingsViewModel.preferredLibraryOrdering.collectAsState()
+  val libraryViewMode by librarySettingsViewModel.libraryViewMode.collectAsState(LibraryViewMode.LIST)
   val context = LocalContext.current
   val libraryType = libraryViewModel.fetchPreferredLibraryType()
   val isLibrary = libraryType == LibraryType.LIBRARY
 
   var groupingExpanded by remember { mutableStateOf(false) }
   var sortExpanded by remember { mutableStateOf(false) }
+  var viewExpanded by remember { mutableStateOf(false) }
 
   LissenModalBottomSheet(
     containerColor = colorScheme.surface,
@@ -171,6 +177,47 @@ fun QuickSettingsComposable(
                 librarySettingsViewModel.preferLibraryOrdering(LibraryOrderingConfiguration(option = option, direction = direction))
                 onSortingChanged()
               },
+            )
+          }
+        }
+      }
+
+      SettingsPickerRow(
+        label = stringResource(R.string.library_quick_settings_view_title),
+        icon = Icons.Outlined.ViewList,
+        value =
+          stringResource(
+            if (libraryViewMode == LibraryViewMode.GRID) {
+              R.string.library_view_mode_grid
+            } else {
+              R.string.library_view_mode_list
+            },
+          ),
+        expanded = viewExpanded,
+        onClick = { viewExpanded = !viewExpanded },
+      )
+
+      AnimatedVisibility(visible = viewExpanded) {
+        Column {
+          LibraryViewMode.entries.forEach { mode ->
+            SettingsOptionRow(
+              title =
+                stringResource(
+                  if (mode == LibraryViewMode.LIST) {
+                    R.string.library_view_mode_list
+                  } else {
+                    R.string.library_view_mode_grid
+                  },
+                ),
+              icon =
+                if (mode == LibraryViewMode.LIST) {
+                  Icons.Outlined.ViewList
+                } else {
+                  Icons.Outlined.GridView
+                },
+              selected = libraryViewMode == mode,
+              trailing = Icons.Outlined.Check,
+              onClick = { onViewModeSelected(mode) },
             )
           }
         }

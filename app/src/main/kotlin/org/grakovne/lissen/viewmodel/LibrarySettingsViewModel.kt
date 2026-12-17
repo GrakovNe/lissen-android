@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.common.LibraryOrderingConfiguration
+import org.grakovne.lissen.common.LibraryViewMode
 import org.grakovne.lissen.common.effectiveIn
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.domain.Library
@@ -42,6 +43,8 @@ class LibrarySettingsViewModel
       library.preferredLibraryTypeFlow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), library.getPreferredLibraryType())
 
     val hideCompleted = library.hideCompletedFlow
+
+    val libraryViewMode: Flow<LibraryViewMode> = library.libraryViewModeFlow
 
     val libraryGrouping: Flow<LibraryGrouping> =
       combine(library.libraryGroupingFlow, library.preferredLibraryTypeFlow) { grouping, type -> grouping.effectiveIn(type) }
@@ -92,5 +95,10 @@ class LibrarySettingsViewModel
       val libraryId = library.activeLibraryId() ?: return
       Timber.d("User action: preferLibraryGrouping $grouping for $libraryId")
       library.saveLibraryGrouping(libraryId, grouping)
+    }
+
+    fun preferLibraryViewMode(mode: LibraryViewMode) {
+      Timber.d("User action: preferLibraryViewMode $mode")
+      library.saveLibraryViewMode(mode)
     }
   }

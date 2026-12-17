@@ -216,6 +216,7 @@ fun GroupCoverStack(
   groupId: String,
   coverItemIds: List<String>,
   imageLoader: ImageLoader,
+  modifier: Modifier = Modifier.size(LibraryItemCoverSize),
 ) {
   val context = LocalContext.current
 
@@ -232,10 +233,7 @@ fun GroupCoverStack(
     imageLoader = imageLoader,
     contentDescription = null,
     contentScale = ContentScale.Fit,
-    modifier =
-      Modifier
-        .size(LibraryItemCoverSize)
-        .clip(RoundedCornerShape(4.dp)),
+    modifier = modifier.clip(RoundedCornerShape(4.dp)),
     error = painterResource(R.drawable.cover_fallback),
   )
 }

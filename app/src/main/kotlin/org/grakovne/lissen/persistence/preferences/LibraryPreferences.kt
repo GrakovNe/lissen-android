@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.combine
 import org.grakovne.lissen.common.EpisodeOrderingConfiguration
 import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.common.LibraryOrderingConfiguration
+import org.grakovne.lissen.common.LibraryViewMode
 import org.grakovne.lissen.common.moshi
 import org.grakovne.lissen.domain.Library
 import org.grakovne.lissen.domain.LibraryType
@@ -30,6 +31,8 @@ class LibraryPreferences
     val forceCacheFlow: Flow<Boolean> = store.asFlow(CACHE_FORCE_ENABLED, ::isForceCache)
     val episodeOrderingFlow: Flow<Map<String, EpisodeOrderingConfiguration>> =
       store.asFlow(KEY_EPISODE_ORDERING, ::getEpisodeOrderings)
+    val libraryViewModeFlow: Flow<LibraryViewMode> =
+      store.asFlow(KEY_LIBRARY_VIEW_MODE, ::getLibraryViewMode)
 
     fun getPreferredLibrary(): Library? {
       val id = activeLibraryId() ?: return null
@@ -82,6 +85,14 @@ class LibraryPreferences
     fun getHideCompleted(): Boolean = store.getBoolean(KEY_HIDE_COMPLETED, false)
 
     fun saveHideCompleted(value: Boolean) = store.putBoolean(KEY_HIDE_COMPLETED, value)
+
+    fun getLibraryViewMode(): LibraryViewMode =
+      store
+        .getString(KEY_LIBRARY_VIEW_MODE)
+        ?.let { runCatching { LibraryViewMode.valueOf(it) }.getOrNull() }
+        ?: LibraryViewMode.LIST
+
+    fun saveLibraryViewMode(mode: LibraryViewMode) = store.putString(KEY_LIBRARY_VIEW_MODE, mode.name)
 
     fun getLibraryGrouping(libraryId: String?): LibraryGrouping = getLibraryGroupings().groupingOf(libraryId)
 
@@ -136,6 +147,7 @@ class LibraryPreferences
       private const val KEY_HIDE_COMPLETED = "hide_completed"
       private const val KEY_LEGACY_LIBRARY_GROUPING = "library_grouping"
       private const val KEY_LIBRARY_GROUPINGS = "library_groupings"
+      private const val KEY_LIBRARY_VIEW_MODE = "library_view_mode"
       private const val KEY_EPISODE_ORDERING = "episode_ordering"
 
       private val episodeOrderingEntryAdapter = moshi.adapter(EpisodeOrderingConfiguration::class.java)
