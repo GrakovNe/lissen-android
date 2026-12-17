@@ -36,6 +36,7 @@ internal data class DemoBook(
   val colorB: Color,
   val design: Int,
   val progress: Float,
+  val completed: Boolean = false,
 )
 
 internal object DemoBooks {

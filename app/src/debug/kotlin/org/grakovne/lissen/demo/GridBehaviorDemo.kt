@@ -19,129 +19,380 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.grakovne.lissen.R
+import kotlin.math.ceil
 
-internal data class DemoGroup(
+internal sealed interface ScenarioRow {
+  data class Tile(
+    val id: String,
+    val name: String,
+    val count: Int,
+    val covers: List<DemoBook>,
+  ) : ScenarioRow
+
+  data class Book(
+    val id: String,
+    val book: DemoBook,
+  ) : ScenarioRow
+
+  data class Shimmer(
+    val id: String,
+  ) : ScenarioRow
+}
+
+private data class ScenarioSeries(
   val name: String,
   val books: List<DemoBook>,
-  val staleCount: Int? = null,
 )
 
-@Composable
-internal fun GroupedGridDemo(
-  columns: Int,
-  initialGroup: String?,
-) {
-  var currentGroup by
-    rememberSaveable {
-      mutableStateOf(initialGroup)
-    }
+private sealed interface BaseItem {
+  data class Series(
+    val series: ScenarioSeries,
+  ) : BaseItem
 
-  val groups = remember { buildGroups() }
-  val activeGroup = groups.firstOrNull { it.name == currentGroup }
-
-  if (activeGroup == null) {
-    GroupTilesGrid(
-      groups = groups,
-      columns = columns,
-      onOpen = { currentGroup = it.name },
-    )
-  } else {
-    GroupDrillView(
-      group = activeGroup,
-      columns = columns,
-      onBack = { currentGroup = null },
-    )
-  }
-}
-
-private fun buildGroups(): List<DemoGroup> {
-  val books = DemoBooks.list
-
-  return books
-    .map { it.author }
-    .distinct()
-    .map { name ->
-      val groupBooks = books.filter { it.author == name }
-
-      if (name == "Pete Marlow") {
-        DemoGroup(name = name, books = emptyList(), staleCount = 3)
-      } else {
-        DemoGroup(name = name, books = groupBooks)
-      }
-    }
+  data class Standalone(
+    val book: DemoBook,
+  ) : BaseItem
 }
 
 @Composable
-private fun GroupTilesGrid(
-  groups: List<DemoGroup>,
-  columns: Int,
-  onOpen: (DemoGroup) -> Unit,
-) {
+internal fun GroupedGridDemo(columns: Int) {
   val context = LocalContext.current
+  val scope = rememberCoroutineScope()
 
-  LazyVerticalGrid(
-    columns = GridCells.Fixed(columns),
-    modifier = Modifier.fillMaxSize(),
-    contentPadding = PaddingValues(12.dp),
-    horizontalArrangement = Arrangement.spacedBy(12.dp),
-    verticalArrangement = Arrangement.spacedBy(14.dp),
-  ) {
-    items(groups) { group ->
-      val count = group.staleCount ?: group.books.size
+  var expanded by rememberSaveable { mutableStateOf(setOf<String>()) }
+  var loadingGroups by remember { mutableStateOf(setOf<String>()) }
+  var hideCompleted by rememberSaveable { mutableStateOf(false) }
+  var loadedPages by rememberSaveable { mutableIntStateOf(1) }
+  var loadingMore by remember { mutableStateOf(false) }
 
-      Column(modifier = Modifier.clickable { onOpen(group) }) {
-        GroupCoverTile(group)
+  val series = remember { buildScenarioSeries() }
+  val baseItems = remember(series) { buildBaseItems(series) }
+  val pageSize = columns * 3
+  val totalPages = ceil(baseItems.size / pageSize.toDouble()).toInt()
 
-        Spacer(Modifier.height(6.dp))
+  val rows =
+    remember(expanded, loadingGroups, hideCompleted, loadedPages, loadingMore) {
+      buildRows(
+        loaded = baseItems.take(loadedPages * pageSize),
+        expanded = expanded,
+        loadingGroups = loadingGroups,
+        hideCompleted = hideCompleted,
+        loadingMore = loadingMore,
+      )
+    }
 
-        Text(
-          text = group.name,
-          style = MaterialTheme.typography.bodySmall,
-          fontWeight = FontWeight.Medium,
-          color = MaterialTheme.colorScheme.onBackground,
-          maxLines = 2,
-          overflow = TextOverflow.Ellipsis,
+  val listState = rememberLazyGridState()
+  val rowsSize by rememberUpdatedState(rows.size)
+
+  LaunchedEffect(listState) {
+    while (true) {
+      withFrameNanos { }
+
+      val first = listState.firstVisibleItemIndex
+      val lastVisible =
+        listState
+          .layoutInfo
+          .visibleItemsInfo
+          .lastOrNull()
+          ?.index
+          ?: -1
+      val size = rowsSize
+
+      if (
+        first > 0 &&
+        lastVisible >= size - PREFETCH_ROWS &&
+        loadedPages < totalPages &&
+        loadingMore.not()
+      ) {
+        loadingMore = true
+        delay(PAGE_LOAD_MS)
+        loadedPages += 1
+        loadingMore = false
+      }
+    }
+  }
+
+  Column(modifier = Modifier.fillMaxSize()) {
+    Row(
+      modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      ScenarioChip(
+        selected = hideCompleted,
+        label = "скрыть завершённые",
+        onClick = {
+          hideCompleted = !hideCompleted
+        },
+      )
+
+      ScenarioChip(
+        selected = false,
+        label = "в конец списка",
+        onClick = {
+          scope.launch {
+            listState.scrollToItem(rows.size.coerceAtLeast(1) - 2)
+          }
+        },
+      )
+
+      Text(
+        text = "страница $loadedPages/$totalPages",
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+      )
+
+      if (loadingMore) {
+        CircularProgressIndicator(
+          modifier = Modifier.size(16.dp),
+          strokeWidth = 2.dp,
+          color = MaterialTheme.colorScheme.primary,
         )
+      }
+    }
 
-        Text(
-          text = context.resources.getQuantityString(R.plurals.series_books_count, count, count),
-          style = MaterialTheme.typography.labelSmall,
-          color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
+    LazyVerticalGrid(
+      state = listState,
+      columns = GridCells.Fixed(columns),
+      modifier = Modifier.fillMaxSize(),
+      contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      rows.forEachIndexed { _, row ->
+        when (row) {
+          is ScenarioRow.Tile -> {
+            item(key = row.id) {
+              ScenarioTileRow(
+                row = row,
+                countLabel =
+                  context.resources.getQuantityString(
+                    R.plurals.series_books_count,
+                    row.count,
+                    row.count,
+                  ),
+                onToggle = {
+                  if (row.id in expanded) {
+                    expanded = expanded - row.id
+                  } else {
+                    expanded = expanded + row.id
+
+                    if (row.id !in loadingGroups) {
+                      loadingGroups = loadingGroups + row.id
+                      scope.launch {
+                        delay(GROUP_LOAD_MS)
+                        loadingGroups = loadingGroups - row.id
+                      }
+                    }
+                  }
+                },
+              )
+            }
+          }
+
+          is ScenarioRow.Book -> {
+            item(key = row.id) { ScenarioBookCell(book = row.book) }
+          }
+
+          is ScenarioRow.Shimmer -> {
+            item(key = row.id) { ShimmerCell() }
+          }
+        }
       }
     }
   }
 }
 
-@Composable
-private fun GroupCoverTile(group: DemoGroup) {
-  val covers = group.books.take(3)
+private fun buildScenarioSeries(): List<ScenarioSeries> {
+  val all = DemoBooks.list
+  val finished = setOf("The Quiet Lighthouse", "Moon Bakery")
 
+  val willow =
+    all
+      .filter { it.series == "Willow Park Tales" }
+      .take(8)
+      .map { if (it.title in finished) it.copy(completed = true) else it }
+
+  val north = all.filter { it.series == "North Cape Stories" }.take(8)
+
+  val night =
+    all
+      .filter { it.series == null }
+      .take(4)
+      .map { it.copy(completed = true, series = "Night Market Tales") }
+
+  return listOf(
+    ScenarioSeries("Willow Park Tales", willow),
+    ScenarioSeries("North Cape Stories", north),
+    ScenarioSeries("Night Market Tales", night),
+  )
+}
+
+private fun buildBaseItems(series: List<ScenarioSeries>): List<BaseItem> {
+  val standalone =
+    DemoBooks.list
+      .filter { it.series == null }
+      .drop(4)
+      .take(12)
+
+  val items =
+    mutableListOf<BaseItem>(
+      BaseItem.Series(series[0]),
+      BaseItem.Standalone(standalone[0]),
+      BaseItem.Series(series[1]),
+      BaseItem.Standalone(standalone[1]),
+      BaseItem.Standalone(standalone[2]),
+      BaseItem.Series(series[2]),
+    )
+
+  standalone.drop(3).forEach { items += BaseItem.Standalone(it) }
+
+  return items
+}
+
+private fun buildRows(
+  loaded: List<BaseItem>,
+  expanded: Set<String>,
+  loadingGroups: Set<String>,
+  hideCompleted: Boolean,
+  loadingMore: Boolean,
+): List<ScenarioRow> {
+  val rows = mutableListOf<ScenarioRow>()
+
+  loaded.forEach { item ->
+    when (item) {
+      is BaseItem.Series -> {
+        val id = "series:${item.series.name}"
+        val visible = item.series.books.filterNot { it.completed && hideCompleted }
+
+        if (visible.isEmpty()) {
+          return@forEach
+        }
+
+        rows += ScenarioRow.Tile(id = id, name = item.series.name, count = visible.size, covers = item.series.books.take(3))
+
+        if (id in expanded) {
+          if (id in loadingGroups) {
+            repeat(4) { index ->
+              rows += ScenarioRow.Shimmer("load_${item.series.name}_$index")
+            }
+          } else {
+            visible.forEach { book ->
+              rows += ScenarioRow.Book("book_${book.title}", book)
+            }
+          }
+        }
+      }
+
+      is BaseItem.Standalone -> {
+        if (!(hideCompleted && item.book.completed)) {
+          rows += ScenarioRow.Book("book_${item.book.title}", item.book)
+        }
+      }
+    }
+  }
+
+  if (loadingMore) {
+    repeat(6) { index ->
+      rows += ScenarioRow.Shimmer("page_more_$index")
+    }
+  }
+
+  return rows
+}
+
+@Composable
+private fun ScenarioChip(
+  selected: Boolean,
+  label: String,
+  onClick: () -> Unit,
+) {
+  Surface(
+    color =
+      if (selected) {
+        MaterialTheme.colorScheme.primary
+      } else {
+        MaterialTheme.colorScheme.surfaceContainer
+      },
+    contentColor =
+      if (selected) {
+        MaterialTheme.colorScheme.onPrimary
+      } else {
+        MaterialTheme.colorScheme.onSurface
+      },
+    shape = RoundedCornerShape(50),
+    modifier = Modifier.clickable(onClick = onClick),
+  ) {
+    Text(
+      text = label,
+      style = MaterialTheme.typography.labelMedium,
+      modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+    )
+  }
+}
+
+@Composable
+private fun ScenarioTileRow(
+  row: ScenarioRow.Tile,
+  countLabel: String,
+  onToggle: () -> Unit,
+) {
+  Column(modifier = Modifier.clickable(onClick = onToggle)) {
+    GroupCoverTile(row.covers)
+
+    Spacer(Modifier.height(6.dp))
+
+    Text(
+      text = row.name,
+      style = MaterialTheme.typography.bodySmall,
+      fontWeight = FontWeight.Medium,
+      color = MaterialTheme.colorScheme.onBackground,
+      maxLines = 2,
+      overflow = TextOverflow.Ellipsis,
+    )
+
+    Text(
+      text = countLabel,
+      style = MaterialTheme.typography.labelSmall,
+      color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+  }
+}
+
+@Composable
+private fun GroupCoverTile(covers: List<DemoBook>) {
   Box(
     modifier =
       Modifier
@@ -179,88 +430,7 @@ private fun GroupCoverTile(group: DemoGroup) {
 }
 
 @Composable
-private fun GroupDrillView(
-  group: DemoGroup,
-  columns: Int,
-  onBack: () -> Unit,
-) {
-  val context = LocalContext.current
-  val count = group.staleCount ?: group.books.size
-
-  Column(modifier = Modifier.fillMaxSize()) {
-    Surface(
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .padding(horizontal = 16.dp, vertical = 10.dp),
-      shape = RoundedCornerShape(50),
-      color = MaterialTheme.colorScheme.surfaceContainer,
-      onClick = onBack,
-    ) {
-      Row(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Icon(
-          imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-          contentDescription = null,
-          tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-        )
-
-        Spacer(Modifier.width(12.dp))
-
-        Text(
-          text = group.name,
-          style = MaterialTheme.typography.bodyLarge,
-          color = MaterialTheme.colorScheme.onBackground,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-          modifier = Modifier.weight(1f, fill = false),
-        )
-
-        Spacer(Modifier.width(8.dp))
-
-        Text(
-          text = context.resources.getQuantityString(R.plurals.series_books_count, count, count),
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-        )
-      }
-    }
-
-    if (group.books.isEmpty()) {
-      Box(
-        modifier =
-          Modifier
-            .fillMaxSize()
-            .padding(horizontal = 32.dp),
-        contentAlignment = Alignment.Center,
-      ) {
-        Text(
-          text = "Все книги группы прослушаны и скрыты фильтром «скрыть завершённые»",
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-          textAlign = TextAlign.Center,
-        )
-      }
-    } else {
-      LazyVerticalGrid(
-        columns = GridCells.Fixed(columns),
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-      ) {
-        items(group.books) { book ->
-          GroupedBookCell(book = book)
-        }
-      }
-    }
-  }
-}
-
-@Composable
-internal fun GroupedBookCell(book: DemoBook) {
+private fun ScenarioBookCell(book: DemoBook) {
   Column {
     DemoCover(book = book, modifier = Modifier.fillMaxWidth(), showTitle = false)
 
@@ -275,16 +445,28 @@ internal fun GroupedBookCell(book: DemoBook) {
       overflow = TextOverflow.Ellipsis,
     )
 
-    book.series?.let {
-      Text(
-        text = it,
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-      )
-    }
+    Text(
+      text = book.author,
+      style = MaterialTheme.typography.labelSmall,
+      color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
   }
+}
+
+@Composable
+private fun ShimmerCell() {
+  Box(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .aspectRatio(1f)
+        .clip(RoundedCornerShape(8.dp))
+        .background(
+          MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.5f),
+        ),
+  )
 }
 
 @Composable
@@ -377,3 +559,7 @@ private fun SearchResultCell(book: DemoBook) {
     }
   }
 }
+
+private const val PREFETCH_ROWS = 10
+private const val PAGE_LOAD_MS = 6000L
+private const val GROUP_LOAD_MS = 500L

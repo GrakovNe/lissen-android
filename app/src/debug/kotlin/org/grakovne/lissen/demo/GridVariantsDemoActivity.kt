@@ -35,7 +35,6 @@ class GridVariantsDemoActivity : ComponentActivity() {
 
     val variant = GridVariant.fromTag(intent.getStringExtra("variant"))
     val initialColumns = intent.getIntExtra("columns", -1)
-    val initialGroup = intent.getStringExtra("group")
 
     setContent {
       LissenTheme(colorSchemePreference = ColorScheme.DARK, materialYouEnabled = false) {
@@ -43,11 +42,7 @@ class GridVariantsDemoActivity : ComponentActivity() {
           modifier = Modifier.fillMaxSize(),
           color = MaterialTheme.colorScheme.background,
         ) {
-          GridVariantsDemo(
-            variant = variant,
-            initialColumns = initialColumns,
-            initialGroup = initialGroup,
-          )
+          GridVariantsDemo(variant = variant, initialColumns = initialColumns)
         }
       }
     }
@@ -105,10 +100,10 @@ internal enum class GridVariant(
   ),
   GROUPED(
     tag = "v7",
-    title = "V7 · Группировка в гриде",
+    title = "V7 · Группировка: раскрытие и пагинация",
     description =
-      "Группы — плитки в той же сетке; тап открывает книги группы в том же гриде, " +
-        "назад — чипом. Pete Marlow пуст: подсказка внутри.",
+      "Серии — плитки в сетке; тап раскрывает книги строкой квадратиков под плиткой. " +
+        "Чипы: «скрыть завершённые», счётчик страниц, prefetch-шиммер.",
     adjustableColumns = true,
     defaultColumns = 3,
   ),
@@ -130,7 +125,6 @@ internal enum class GridVariant(
 private fun GridVariantsDemo(
   variant: GridVariant,
   initialColumns: Int,
-  initialGroup: String?,
 ) {
   var columns by
     rememberSaveable {
@@ -185,7 +179,7 @@ private fun GridVariantsDemo(
         GridVariant.DENSE -> DenseGridVariant()
         GridVariant.KIDS -> KidsGridVariant()
         GridVariant.OVERLAY -> OverlayGridVariant()
-        GridVariant.GROUPED -> GroupedGridDemo(columns = columns, initialGroup = initialGroup)
+        GridVariant.GROUPED -> GroupedGridDemo(columns = columns)
         GridVariant.SEARCH -> SearchGridDemo()
       }
     }

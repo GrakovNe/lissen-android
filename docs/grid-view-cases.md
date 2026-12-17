@@ -1,10 +1,9 @@
 # Grid view: behaviour cases (#573)
 
 Exploration branch. UI-only demo lives in the debug source set
-(`GridVariantsDemoActivity`, variants v1..v8, launch extras `variant`, `columns`,
-and `group` to pre-open a group drill-down); no production code is touched. This
-doc records the behaviour decisions the grid must respect, grounded in the current
-list implementation.
+(`GridVariantsDemoActivity`, variants v1..v8, launch extras `variant` and `columns`);
+no production code is touched. This doc records the behaviour decisions the grid
+must respect, grounded in the current list implementation.
 
 ## 1. Grouping (author, series, genre, narrator, playlist)
 
@@ -15,28 +14,28 @@ semaphore-limited to 3 concurrent). The list mode stays as it is — it is well
 understood and its expansion works.
 
 Grid decision: **groups are tiles in the same uniform grid** (stack of up to three
-covers + name + count), never full-width section rows. Tapping a group tile opens
-the group: the grid switches to the group's books (drill-down), with a back chip
-in the top bar; the system back button pops to the tiles. The screen is a grid of
-squares at every level — the defining constraint of this feature.
+covers + name + count). Tapping a tile **expands it inline**: the group's books are
+laid out as rows of squares right after the tile, in the same grid, and the tiles
+below flow down; tapping again collapses (the rows disappear). Several groups may be
+expanded at once, parity with the list's `expanded: Set`. While the group's books
+are being fetched, a row of shimmer cells stands in for them; fetch semantics stay
+as today (whole-list fetch on expand/prefetch, `LibraryViewModel.fetchGroupBooks`,
+semaphore-limited).
 
 Rejected alternatives:
 
-- Full-width header rows with books spliced inline below them: with grouping on and
-  nothing expanded, the default view degenerates into a list of rows — exactly what
-  the list mode already does. Mid-list insertion also displaces scroll position and
-  mixes group tiles and book cells in one flow.
+- Full-width header rows with books inline below them: with grouping on and nothing
+  expanded, the default view degenerates into a list of rows — which is exactly what
+  the list mode already does well.
+- Drill-down (tap replaces the grid with the group's books, back chip on top):
+  prototyped and dropped; it hides the parent context and adds a navigation state the
+  list does not have, while inline expansion keeps the tile and its books on one
+  screen, like the list users already know.
 - Nested inner grid inside a header: nested lazy grids fight over measurement and
   scrolling, and a non-lazy inner grid would compose every cover of a group at once
   (authors can have hundreds of books).
 
-Group books keep today's fetch semantics (whole-list fetch, `fetchGroupBooks`); in
-the grid they are fetched on tap into the drill view with a loading state, and the
-drill view is composed lazily by the grid. The drill model is single-level by
-design (like a folder), unlike the list's multi-expansion `Set`; several groups can
-be "open" only in the sense that their fetched books stay cached.
-
-Series behave identically to authors; inside a series drill the books keep
+Series behave identically to authors; inside a series expansion the books keep
 `sortedBySeriesPosition` ordering.
 
 ## 2. Hide completed ("listened books can be revealed")
@@ -55,10 +54,11 @@ Current facts:
   finished leaves the group list entirely (GROUP BY over the filtered set).
 
 Grid inherits both modes unchanged — the grid does not alter data semantics.
-One addition: opening a group whose visible books are empty (stale group list after
-a background sync marks all its books finished) shows a centred hint in the drill
-view instead of an empty grid; the tile keeps its stale count until the group list
-refreshes. Today's list renders an empty `Column` in that state.
+A group whose books are all finished and hidden loses its tile entirely (the local
+cache's group queries filter the same way); toggling the filter while groups are
+expanded resets the expansions, parity with today's `resetGroupExpansion`. If a
+background sync empties an already-open group, its expansion renders an inline hint
+row instead of silence; today's list renders an empty `Column` there.
 
 If hide-completed is ever enabled for server grouping, it would need the filter on
 group item fetches plus client-side dropping of zero-visible groups; group headers
@@ -78,18 +78,22 @@ Grid-specific problems and decisions:
    Decision: round the requested page size up to a multiple of the column count —
    `fetchLibrary` accepts `pageSize`, so send `ceil(loadSize / C) * C`. Every page
    except the last then ends on a row boundary.
-2. **Prefetch timing.** Keep `prefetchDistance` in items but at least one screen of
-   tiles: `max(PAGE_SIZE, C * ~5)`. At 6 columns a screen is ~30 tiles; with the
-   current 20 the prefetch chain would lag the viewport and bottom rows would show
-   holes while scrolling fast.
-3. **Anchor.** With the drill-down design there is no splicing: the drill view is
-   its own grid over a whole-list fetch, so the paging stream keeps a single index
-   space and `getRefreshKey`/`closestPageToPosition` keep working untouched. If a
-   future design splices non-paging items back into the main grid, remember that
-   `PagingState.anchorPosition` lives in the raw stream space and the two index
-   spaces must never be mixed.
-4. **Group books are not paginated** (whole-list fetches), so the drill grid
-   composes its cells lazily without any paging logic of its own.
+2. **Prefetch timing.** Trigger on the **last visible** item index, not the first:
+   at the bottom of a list `firstVisibleItemIndex` stays around `size - itemsPerViewport`
+   and never approaches the end, so a first-visible-based condition silently never
+   fires. Gate on `firstVisibleIndex > 0` so the initial page cannot self-trigger, and
+   fetch the next page when `lastVisibleIndex >= renderedCount - PREFETCH_ROWS`
+   (≈ one screen of tiles ahead). Keep the server page size rounded to a multiple of
+   the column count (point 1) so appended pages land on row boundaries.
+3. **Anchor.** Group books spliced into the grid exist only in the rendered list, so
+   the two index spaces (raw paging stream vs rendered rows) must never be mixed:
+   `getRefreshKey`/`closestPageToPosition` operate on raw indices, UI scroll helpers
+   and position restore on rendered ones, restoring by item key rather than index.
+   Insertions happen below the first visible item when a user expands a visible tile,
+   so the viewport top does not jump; the cases that do shift it (restore after
+   rotation, filter toggles) go through the key-based restore.
+4. **Group books are not paginated** (whole-list fetches), so the grid composes the
+   spliced cells lazily without any paging logic of their own.
 
 ## 4. Search
 
@@ -115,3 +119,13 @@ Grid decision:
   `GridCells.Adaptive` (min cover ~120.dp) for landscape and tablets.
 - Recent-books block and section headers stay `maxLineSpan` items.
 - Cells expose title (and author when shown) through merged semantics, like list rows.
+
+## Demo
+
+Debug activity `GridVariantsDemoActivity` (variants v1..v8; launch extras `variant`,
+`columns`). v7 is the behaviour scenario: group tiles with inline expansion, a
+"скрыть завершённые" toggle chip and a "в конец списка" chip that reproduces
+"the user scrolled to the end" deterministically for screenshots. The scenario
+sequence (4 columns): collapsed tiles → one series expanded → two expanded →
+at the end with the next page loading → page 2 appended with expansions intact →
+hide-completed applied (all-finished group's tile gone, counts pruned).
