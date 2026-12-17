@@ -98,6 +98,22 @@ internal enum class GridVariant(
     adjustableColumns = false,
     defaultColumns = 3,
   ),
+  GROUPED(
+    tag = "v7",
+    title = "V7 · Группировка в гриде",
+    description =
+      "Шапка группы на всю ширину; раскрытые книги вливаются в сетку после шапки. " +
+        "Pete Marlow раскрыт и пуст — подсказка вместо тишины.",
+    adjustableColumns = true,
+    defaultColumns = 3,
+  ),
+  SEARCH(
+    tag = "v8",
+    title = "V8 · Поиск в гриде",
+    description = "Ячейка несёт автора и серию: поиск по автору опознаваем.",
+    adjustableColumns = false,
+    defaultColumns = 3,
+  ),
   ;
 
   companion object {
@@ -163,6 +179,8 @@ private fun GridVariantsDemo(
         GridVariant.DENSE -> DenseGridVariant()
         GridVariant.KIDS -> KidsGridVariant()
         GridVariant.OVERLAY -> OverlayGridVariant()
+        GridVariant.GROUPED -> GroupedGridDemo(columns = columns)
+        GridVariant.SEARCH -> SearchGridDemo()
       }
     }
   }

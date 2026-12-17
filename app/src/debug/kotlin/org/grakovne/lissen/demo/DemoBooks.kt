@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 internal data class DemoBook(
   val title: String,
   val author: String,
+  val series: String?,
   val colorA: Color,
   val colorB: Color,
   val design: Int,
@@ -96,6 +97,12 @@ internal object DemoBooks {
       DemoBook(
         title = title,
         author = author,
+        series =
+          when (index % 3) {
+            0 -> "Willow Park Tales"
+            1 -> "North Cape Stories"
+            else -> null
+          },
         colorA = Color.hsv(hue.toFloat(), 0.62f, 0.72f),
         colorB = Color.hsv(((hue + 45) % 360).toFloat(), 0.78f, 0.38f),
         design = index % 4,
