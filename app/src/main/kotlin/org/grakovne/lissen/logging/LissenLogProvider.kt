@@ -44,7 +44,7 @@ class LissenLogProvider
       val parameters =
         ZipParameters().apply {
           compressionMethod = CompressionMethod.DEFLATE
-          compressionLevel = CompressionLevel.ULTRA
+          compressionLevel = CompressionLevel.MAXIMUM
         }
 
       ZipFile(archiveFile).use { zip ->

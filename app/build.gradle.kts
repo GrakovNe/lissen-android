@@ -6,7 +6,7 @@ plugins {
   alias(libs.plugins.compose.compiler)
   
   alias(libs.plugins.hilt.android)
-  id("org.jmailen.kotlinter") version "5.7.1"
+  id("org.jmailen.kotlinter") version "6.0.0"
   id("com.google.devtools.ksp")
   id("kotlin-parcelize")
 }
