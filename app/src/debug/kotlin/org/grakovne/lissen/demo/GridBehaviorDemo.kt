@@ -8,20 +8,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,196 +36,231 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.grakovne.lissen.R
 
-internal sealed interface GridRow {
-  data class Group(
-    val key: String,
-    val title: String,
-    val bookCount: Int,
-    val cover: DemoBook?,
-  ) : GridRow
+internal data class DemoGroup(
+  val name: String,
+  val books: List<DemoBook>,
+  val staleCount: Int? = null,
+)
 
-  data class Book(
-    val book: DemoBook,
-  ) : GridRow
+@Composable
+internal fun GroupedGridDemo(
+  columns: Int,
+  initialGroup: String?,
+) {
+  var currentGroup by
+    rememberSaveable {
+      mutableStateOf(initialGroup)
+    }
 
-  data class StaleEmptyGroup(
-    val key: String,
-  ) : GridRow
+  val groups = remember { buildGroups() }
+  val activeGroup = groups.firstOrNull { it.name == currentGroup }
+
+  if (activeGroup == null) {
+    GroupTilesGrid(
+      groups = groups,
+      columns = columns,
+      onOpen = { currentGroup = it.name },
+    )
+  } else {
+    GroupDrillView(
+      group = activeGroup,
+      columns = columns,
+      onBack = { currentGroup = null },
+    )
+  }
+}
+
+private fun buildGroups(): List<DemoGroup> {
+  val books = DemoBooks.list
+
+  return books
+    .map { it.author }
+    .distinct()
+    .map { name ->
+      val groupBooks = books.filter { it.author == name }
+
+      if (name == "Pete Marlow") {
+        DemoGroup(name = name, books = emptyList(), staleCount = 3)
+      } else {
+        DemoGroup(name = name, books = groupBooks)
+      }
+    }
 }
 
 @Composable
-internal fun GroupedGridDemo(columns: Int) {
+private fun GroupTilesGrid(
+  groups: List<DemoGroup>,
+  columns: Int,
+  onOpen: (DemoGroup) -> Unit,
+) {
   val context = LocalContext.current
-
-  var expanded by
-    rememberSaveable {
-      mutableStateOf(setOf("author:Martha Ellison", "author:Pete Marlow"))
-    }
-
-  val rows =
-    remember(expanded) {
-      buildGroupedRows(expanded)
-    }
 
   LazyVerticalGrid(
     columns = GridCells.Fixed(columns),
     modifier = Modifier.fillMaxSize(),
-    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+    contentPadding = PaddingValues(12.dp),
     horizontalArrangement = Arrangement.spacedBy(12.dp),
-    verticalArrangement = Arrangement.spacedBy(10.dp),
+    verticalArrangement = Arrangement.spacedBy(14.dp),
   ) {
-    rows.forEachIndexed { index, row ->
-      when (row) {
-        is GridRow.Group -> {
-          item(key = row.key, span = { GridItemSpan(maxLineSpan) }) {
-            GroupHeaderRow(
-              row = row,
-              expanded = row.key in expanded,
-              countLabel =
-                context.resources.getQuantityString(
-                  R.plurals.series_books_count,
-                  row.bookCount,
-                  row.bookCount,
-                ),
-              onToggle = {
-                expanded =
-                  if (row.key in expanded) {
-                    expanded - row.key
-                  } else {
-                    expanded + row.key
-                  }
-              },
-            )
-          }
-        }
+    items(groups) { group ->
+      val count = group.staleCount ?: group.books.size
 
-        is GridRow.Book -> {
-          item(key = "row_$index") { GroupedBookCell(row.book) }
-        }
+      Column(modifier = Modifier.clickable { onOpen(group) }) {
+        GroupCoverTile(group)
 
-        is GridRow.StaleEmptyGroup -> {
-          item(key = "hint_${row.key}", span = { GridItemSpan(maxLineSpan) }) {
-            Text(
-              text = "Все книги группы прослушаны и скрыты фильтром «скрыть завершённые»",
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-              modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
-            )
-          }
-        }
+        Spacer(Modifier.height(6.dp))
+
+        Text(
+          text = group.name,
+          style = MaterialTheme.typography.bodySmall,
+          fontWeight = FontWeight.Medium,
+          color = MaterialTheme.colorScheme.onBackground,
+          maxLines = 2,
+          overflow = TextOverflow.Ellipsis,
+        )
+
+        Text(
+          text = context.resources.getQuantityString(R.plurals.series_books_count, count, count),
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
       }
     }
   }
-}
-
-private fun buildGroupedRows(expanded: Set<String>): List<GridRow> {
-  val books = DemoBooks.list
-  val rows = mutableListOf<GridRow>()
-
-  rows +=
-    GridRow.Group(
-      key = "series:Willow Park Tales",
-      title = "Willow Park Tales",
-      bookCount = 5,
-      cover = books[0],
-    )
-  if ("series:Willow Park Tales" in expanded) {
-    books.take(5).forEach { rows += GridRow.Book(it) }
-  }
-
-  val authorOrder = books.map { it.author }.distinct().take(7)
-  authorOrder.forEach { author ->
-    val key = "author:$author"
-    val stale = author == "Pete Marlow"
-    val groupBooks = if (stale) emptyList() else books.filter { it.author == author }
-
-    rows +=
-      GridRow.Group(
-        key = key,
-        title = author,
-        bookCount = if (stale) 3 else groupBooks.size,
-        cover = books.firstOrNull { it.author == author },
-      )
-
-    if (key in expanded) {
-      when {
-        groupBooks.isEmpty() -> rows += GridRow.StaleEmptyGroup(key)
-        else -> groupBooks.forEach { rows += GridRow.Book(it) }
-      }
-    }
-  }
-
-  return rows
 }
 
 @Composable
-private fun GroupHeaderRow(
-  row: GridRow.Group,
-  expanded: Boolean,
-  countLabel: String,
-  onToggle: () -> Unit,
-) {
-  Row(
+private fun GroupCoverTile(group: DemoGroup) {
+  val covers = group.books.take(3)
+
+  Box(
     modifier =
       Modifier
         .fillMaxWidth()
-        .clickable(onClick = onToggle)
-        .padding(vertical = 8.dp),
-    verticalAlignment = Alignment.CenterVertically,
+        .aspectRatio(1f)
+        .clip(RoundedCornerShape(8.dp))
+        .background(MaterialTheme.colorScheme.surfaceContainer),
   ) {
-    if (row.cover != null) {
-      DemoCover(
-        book = row.cover,
-        modifier = Modifier.size(44.dp),
-        cornerRadius = 4.dp,
-        showTitle = false,
-      )
-    } else {
-      Box(
-        modifier =
-          Modifier
-            .size(44.dp)
-            .clip(RoundedCornerShape(4.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer),
-      )
-    }
+    listOf(0, 2, 1)
+      .filter { it < covers.size }
+      .forEach { index ->
+        val middle = index == 1
+        val xOffset =
+          when (index) {
+            0 -> (-14).dp
+            2 -> 14.dp
+            else -> 0.dp
+          }
 
-    Spacer(Modifier.width(14.dp))
-
-    Column(modifier = Modifier.weight(1f)) {
-      Text(
-        text = row.title,
-        style = MaterialTheme.typography.bodyMedium,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onBackground,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-      )
-
-      Text(
-        text = countLabel,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-      )
-    }
-
-    Icon(
-      imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-      contentDescription = null,
-      tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-    )
+        DemoCover(
+          book = covers[index],
+          modifier =
+            Modifier
+              .align(Alignment.Center)
+              .fillMaxWidth(0.6f)
+              .offset(
+                x = xOffset,
+                y = if (middle) 0.dp else 8.dp,
+              ),
+          cornerRadius = 4.dp,
+          showTitle = false,
+        )
+      }
   }
 }
 
 @Composable
-private fun GroupedBookCell(book: DemoBook) {
+private fun GroupDrillView(
+  group: DemoGroup,
+  columns: Int,
+  onBack: () -> Unit,
+) {
+  val context = LocalContext.current
+  val count = group.staleCount ?: group.books.size
+
+  Column(modifier = Modifier.fillMaxSize()) {
+    Surface(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 16.dp, vertical = 10.dp),
+      shape = RoundedCornerShape(50),
+      color = MaterialTheme.colorScheme.surfaceContainer,
+      onClick = onBack,
+    ) {
+      Row(
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Icon(
+          imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+          contentDescription = null,
+          tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+        )
+
+        Spacer(Modifier.width(12.dp))
+
+        Text(
+          text = group.name,
+          style = MaterialTheme.typography.bodyLarge,
+          color = MaterialTheme.colorScheme.onBackground,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.weight(1f, fill = false),
+        )
+
+        Spacer(Modifier.width(8.dp))
+
+        Text(
+          text = context.resources.getQuantityString(R.plurals.series_books_count, count, count),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+        )
+      }
+    }
+
+    if (group.books.isEmpty()) {
+      Box(
+        modifier =
+          Modifier
+            .fillMaxSize()
+            .padding(horizontal = 32.dp),
+        contentAlignment = Alignment.Center,
+      ) {
+        Text(
+          text = "Все книги группы прослушаны и скрыты фильтром «скрыть завершённые»",
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+          textAlign = TextAlign.Center,
+        )
+      }
+    } else {
+      LazyVerticalGrid(
+        columns = GridCells.Fixed(columns),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        items(group.books) { book ->
+          GroupedBookCell(book = book)
+        }
+      }
+    }
+  }
+}
+
+@Composable
+internal fun GroupedBookCell(book: DemoBook) {
   Column {
     DemoCover(book = book, modifier = Modifier.fillMaxWidth(), showTitle = false)
 
