@@ -122,8 +122,11 @@ class LibraryViewModel
       _searchToken.value = token
     }
 
-    fun toggleGroup(entry: LibraryEntry) {
-      val groupId = entry.groupId() ?: return
+    fun toggleGroup(
+      entry: LibraryEntry.Group,
+      exclusive: Boolean = false,
+    ) {
+      val groupId = entry.id
       Timber.d("User action: toggleGroup $groupId")
 
       when (groupId in _groups.value.expanded) {
@@ -132,14 +135,14 @@ class LibraryViewModel
         }
 
         false -> {
-          _groups.update { it.copy(expanded = it.expanded + groupId) }
+          _groups.update { it.copy(expanded = if (exclusive) setOf(groupId) else it.expanded + groupId) }
           viewModelScope.launch { fetchGroupBooks(entry) }
         }
       }
     }
 
-    fun prefetchGroup(entry: LibraryEntry) {
-      val groupId = entry.groupId() ?: return
+    fun prefetchGroup(entry: LibraryEntry.Group) {
+      val groupId = entry.id
       if (alreadyResolved(groupId)) {
         return
       }
@@ -151,24 +154,18 @@ class LibraryViewModel
       }
     }
 
+    fun collapseGroups() {
+      _groups.update { it.copy(expanded = emptySet()) }
+    }
+
     fun resetGroupExpansion() {
       _groups.value = LibraryGroupsState()
     }
 
-    private fun LibraryEntry.groupId(): String? =
-      when (this) {
-        is LibraryEntry.SeriesEntry -> id
-        is LibraryEntry.AuthorEntry -> id
-        is LibraryEntry.GenreEntry -> id
-        is LibraryEntry.NarratorEntry -> id
-        is LibraryEntry.PlaylistEntry -> id
-        is LibraryEntry.BookEntry -> null
-      }
-
     private fun alreadyResolved(groupId: String): Boolean = groupId in _groups.value.books || groupId in _groups.value.loading
 
-    private suspend fun fetchGroupBooks(entry: LibraryEntry) {
-      val groupId = entry.groupId() ?: return
+    private suspend fun fetchGroupBooks(entry: LibraryEntry.Group) {
+      val groupId = entry.id
       if (entry is LibraryEntry.PlaylistEntry || alreadyResolved(groupId)) {
         return
       }
@@ -183,7 +180,6 @@ class LibraryViewModel
           is LibraryEntry.GenreEntry -> mediaChannel.fetchGenreBooks(libraryId = libraryId, genre = entry.name)
           is LibraryEntry.NarratorEntry -> mediaChannel.fetchNarratorBooks(libraryId = libraryId, narrator = entry.name)
           is LibraryEntry.PlaylistEntry -> null
-          is LibraryEntry.BookEntry -> null
         }
 
       result?.fold(

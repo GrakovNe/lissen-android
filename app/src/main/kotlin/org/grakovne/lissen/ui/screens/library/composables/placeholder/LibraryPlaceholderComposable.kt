@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.valentinilk.shimmer.shimmer
+import org.grakovne.lissen.ui.screens.library.composables.LibraryItemCoverSize
 
 @Composable
 fun LibraryPlaceholderComposable(itemCount: Int = 15) {
@@ -38,15 +39,7 @@ fun LibraryItemPlaceholderComposable() {
         .padding(horizontal = 4.dp, vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Box(
-      modifier =
-        Modifier
-          .size(64.dp)
-          .aspectRatio(1f)
-          .clip(RoundedCornerShape(4.dp))
-          .shimmer()
-          .background(Color.Gray),
-    )
+    LibraryCoverPlaceholder(Modifier.size(LibraryItemCoverSize))
 
     Spacer(modifier = Modifier.width(16.dp))
 
@@ -76,4 +69,16 @@ fun LibraryItemPlaceholderComposable() {
 
     Spacer(modifier = Modifier.width(16.dp))
   }
+}
+
+@Composable
+internal fun LibraryCoverPlaceholder(modifier: Modifier) {
+  Spacer(
+    modifier =
+      modifier
+        .aspectRatio(1f)
+        .clip(RoundedCornerShape(4.dp))
+        .shimmer()
+        .background(Color.Gray),
+  )
 }

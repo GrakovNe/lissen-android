@@ -98,8 +98,26 @@ fun Modifier.withScrollbar(
   color: Color,
   totalItems: Int?,
   ignoreItems: List<String> = emptyList(),
+  columns: Int = 1,
 ): Modifier =
   composed {
+    if (columns > 1) {
+      val atEnd = LocalLayoutDirection.current == LayoutDirection.Ltr
+      return@composed drawWithContent {
+        drawContent()
+
+        // Compose measures grid lines and ignores pinned headers when calculating the offset.
+        val indicator = state.scrollIndicatorState ?: return@drawWithContent
+        val loaded = state.layoutInfo.totalItemsCount.coerceAtLeast(1)
+        val estimated = maxOf(loaded, (totalItems ?: 0) + ignoreItems.size)
+        val contentSize = indicator.contentSize.toFloat() * estimated / loaded
+        if (contentSize > indicator.viewportSize) {
+          val scale = size.height / contentSize
+          drawScrollbarThumb(atEnd, indicator.viewportSize * scale, indicator.scrollOffset * scale, color)
+        }
+      }
+    }
+
     val itemHeights = remember { mutableStateMapOf<Int, Int>() }
 
     LaunchedEffect(totalItems) {

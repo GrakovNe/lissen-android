@@ -17,11 +17,14 @@ import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CollectionsBookmark
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.MicNone
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.SortByAlpha
 import androidx.compose.material.icons.outlined.TheaterComedy
+import androidx.compose.material.icons.outlined.Title
 import androidx.compose.material.icons.outlined.Update
+import androidx.compose.material.icons.outlined.ViewColumn
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Workspaces
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -47,6 +50,7 @@ import org.grakovne.lissen.common.LibraryOrderingConfiguration
 import org.grakovne.lissen.common.LibraryOrderingOption
 import org.grakovne.lissen.common.isAvailableIn
 import org.grakovne.lissen.common.supportsHideCompleted
+import org.grakovne.lissen.domain.LibraryGridSettings
 import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.ui.components.ApplicationSettingsItemComposable
 import org.grakovne.lissen.ui.components.LissenModalBottomSheet
@@ -66,6 +70,7 @@ fun QuickSettingsComposable(
   onDismissRequest: () -> Unit,
   onForceLocalToggled: () -> Unit,
   onHideCompletedToggled: () -> Unit,
+  onGridSettingsChanged: (LibraryGridSettings) -> Unit,
   onGroupingSelected: (LibraryGrouping) -> Unit,
   onSortingChanged: () -> Unit,
   navController: AppNavigationService,
@@ -74,6 +79,7 @@ fun QuickSettingsComposable(
 ) {
   val forceCache by cachingModelView.forceCache.collectAsState(false)
   val hideCompleted by librarySettingsViewModel.hideCompleted.collectAsState(false)
+  val gridSettings by librarySettingsViewModel.libraryGridSettings.collectAsState()
   val grouping by librarySettingsViewModel.libraryGrouping.collectAsState(LibraryGrouping.NONE)
   val ordering by librarySettingsViewModel.preferredLibraryOrdering.collectAsState()
   val context = LocalContext.current
@@ -110,6 +116,11 @@ fun QuickSettingsComposable(
         checked = hideCompleted && hideCompletedSupported,
         enabled = hideCompletedSupported,
         onClick = onHideCompletedToggled,
+      )
+
+      LibraryGridSettingsComposable(
+        settings = gridSettings,
+        onChanged = onGridSettingsChanged,
       )
 
       Spacer(modifier = Modifier.height(8.dp))
@@ -188,6 +199,57 @@ fun QuickSettingsComposable(
           onDismissRequest()
           navController.showSettings()
         },
+      )
+    }
+  }
+}
+
+@Composable
+internal fun LibraryGridSettingsComposable(
+  settings: LibraryGridSettings,
+  onChanged: (LibraryGridSettings) -> Unit,
+) {
+  SettingsToggleRow(
+    title = stringResource(R.string.library_grid_view),
+    icon = Icons.Outlined.GridView,
+    checked = settings.enabled,
+    onClick = { onChanged(settings.copy(enabled = !settings.enabled)) },
+  )
+
+  AnimatedVisibility(visible = settings.enabled) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Column {
+      SettingsPickerRow(
+        label = stringResource(R.string.library_grid_columns),
+        icon = Icons.Outlined.ViewColumn,
+        value = settings.columns.toString(),
+        expanded = expanded,
+        onClick = { expanded = !expanded },
+      )
+
+      AnimatedVisibility(visible = expanded) {
+        Column {
+          LibraryGridSettings.COLUMN_RANGE.forEach { columns ->
+            SettingsOptionRow(
+              title = columns.toString(),
+              icon = Icons.Outlined.ViewColumn,
+              selected = columns == settings.columns,
+              trailing = Icons.Outlined.Check,
+              onClick = {
+                onChanged(settings.copy(columns = columns))
+                expanded = false
+              },
+            )
+          }
+        }
+      }
+
+      SettingsToggleRow(
+        title = stringResource(R.string.library_grid_show_titles),
+        icon = Icons.Outlined.Title,
+        checked = settings.showTitles,
+        onClick = { onChanged(settings.copy(showTitles = !settings.showTitles)) },
       )
     }
   }

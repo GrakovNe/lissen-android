@@ -16,6 +16,7 @@ import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.common.seriesSequence
 import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.LibraryEntry
+import org.grakovne.lissen.domain.LibraryGridSettings
 import org.grakovne.lissen.ui.navigation.AppNavigationService
 
 @Composable
@@ -28,6 +29,7 @@ fun SeriesComposable(
   navController: AppNavigationService,
   onToggle: () -> Unit,
   onPrefetch: () -> Unit,
+  gridSettings: LibraryGridSettings = LibraryGridSettings.Default,
 ) {
   LibraryGroupComposable(
     groupId = series.id,
@@ -39,10 +41,11 @@ fun SeriesComposable(
     loading = loading,
     items = books,
     onToggle = onToggle,
+    gridSettings = gridSettings,
     onPrefetch = onPrefetch,
-    cover = { GroupCoverStack(groupId = series.id, coverItemIds = series.coverItemIds, imageLoader = imageLoader) },
+    cover = { GroupCoverStack(series.id, series.coverItemIds, imageLoader, it) },
     itemRows = {
-      val sequences = it.mapIndexed { index, book -> book.seriesSequence(series.title) ?: "${index + 1}" }
+      val sequences = it.mapIndexed { index, book -> series.sequenceLabel(book, index) }
       val widthReserve = "0".repeat(sequences.maxOfOrNull { sequence -> sequence.length } ?: 1)
 
       it.forEachIndexed { index, book ->
@@ -57,6 +60,11 @@ fun SeriesComposable(
     },
   )
 }
+
+internal fun LibraryEntry.SeriesEntry.sequenceLabel(
+  book: Book,
+  index: Int,
+): String = book.seriesSequence(title) ?: (index + 1).toString()
 
 @Composable
 private fun SeriesSequenceLabel(

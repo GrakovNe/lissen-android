@@ -33,6 +33,7 @@ import coil3.request.ImageRequest
 import org.grakovne.lissen.R
 import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.domain.Book
+import org.grakovne.lissen.domain.LibraryGridSettings
 import org.grakovne.lissen.ui.components.AsyncShimmeringImage
 import org.grakovne.lissen.ui.components.BookCoverKey
 import org.grakovne.lissen.ui.navigation.AppNavigationService
@@ -45,11 +46,16 @@ fun BookComposable(
   imageLoader: ImageLoader,
   navController: AppNavigationService,
   grouping: LibraryGrouping = LibraryGrouping.NONE,
+  gridSettings: LibraryGridSettings = LibraryGridSettings.Default,
+  sequence: String? = null,
+  showAuthor: Boolean = true,
   leading: (@Composable () -> Unit)? = null,
 ) {
   LibraryItemRowComposable(
     coverItemId = book.id,
-    title = book.title,
+    title = sequence?.let { "$it. ${book.title}" } ?: book.title,
+    gridSettings = gridSettings,
+    gridSubtitle = book.author.takeIf { showAuthor },
     testTag = "bookItem_${book.id}",
     imageLoader = imageLoader,
     onClick = { navController.showPlayer(book.id, book.title, book.subtitle) },
@@ -66,19 +72,18 @@ fun LibraryItemRowComposable(
   imageLoader: ImageLoader,
   onClick: () -> Unit,
   leading: (@Composable () -> Unit)? = null,
+  gridSettings: LibraryGridSettings = LibraryGridSettings.Default,
+  gridSubtitle: String? = null,
   metadata: @Composable () -> Unit,
 ) {
-  val context = LocalContext.current
+  if (gridSettings.enabled) {
+    LibraryGridItemComposable(title, gridSubtitle, gridSettings.showTitles, testTag, onClick) {
+      LibraryBookCover(coverItemId, imageLoader, it)
+    }
+    return
+  }
 
   val openLabel = stringResource(R.string.a11y_open)
-
-  val imageRequest =
-    remember(coverItemId) {
-      ImageRequest
-        .Builder(context)
-        .data(BookCoverKey(coverItemId))
-        .build()
-    }
 
   Row(
     modifier =
@@ -92,18 +97,7 @@ fun LibraryItemRowComposable(
   ) {
     leading?.invoke()
 
-    AsyncShimmeringImage(
-      imageRequest = imageRequest,
-      imageLoader = imageLoader,
-      contentDescription = null,
-      contentScale = ContentScale.FillBounds,
-      modifier =
-        Modifier
-          .size(LibraryItemCoverSize)
-          .aspectRatio(1f)
-          .clip(RoundedCornerShape(4.dp)),
-      error = painterResource(R.drawable.cover_fallback),
-    )
+    LibraryBookCover(coverItemId, imageLoader, Modifier.size(LibraryItemCoverSize))
 
     Spacer(Modifier.width(16.dp))
 
@@ -129,6 +123,31 @@ fun LibraryItemRowComposable(
 
     Spacer(Modifier.width(16.dp))
   }
+}
+
+@Composable
+internal fun LibraryBookCover(
+  coverItemId: String,
+  imageLoader: ImageLoader,
+  modifier: Modifier,
+) {
+  val context = LocalContext.current
+  val imageRequest =
+    remember(coverItemId) {
+      ImageRequest
+        .Builder(context)
+        .data(BookCoverKey(coverItemId))
+        .build()
+    }
+
+  AsyncShimmeringImage(
+    imageRequest = imageRequest,
+    imageLoader = imageLoader,
+    contentDescription = null,
+    contentScale = ContentScale.FillBounds,
+    modifier = modifier.aspectRatio(1f).clip(RoundedCornerShape(4.dp)),
+    error = painterResource(R.drawable.cover_fallback),
+  )
 }
 
 @Composable

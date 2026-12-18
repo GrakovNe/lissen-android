@@ -5,6 +5,7 @@ import coil3.ImageLoader
 import org.grakovne.lissen.R
 import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.LibraryEntry
+import org.grakovne.lissen.domain.LibraryGridSettings
 import org.grakovne.lissen.ui.navigation.AppNavigationService
 
 @Composable
@@ -16,6 +17,7 @@ fun NarratorComposable(
   imageLoader: ImageLoader,
   navController: AppNavigationService,
   onToggle: () -> Unit,
+  gridSettings: LibraryGridSettings = LibraryGridSettings.Default,
 ) {
   LibraryGroupComposable(
     groupId = narrator.id,
@@ -26,7 +28,8 @@ fun NarratorComposable(
     loading = loading,
     items = books,
     onToggle = onToggle,
-    cover = { GroupDrawableCover(R.drawable.narrator_fallback) },
+    gridSettings = gridSettings,
+    cover = { GroupDrawableCover(R.drawable.narrator_fallback, it) },
     itemRows = { GroupBooks(it, imageLoader, navController) },
   )
 }

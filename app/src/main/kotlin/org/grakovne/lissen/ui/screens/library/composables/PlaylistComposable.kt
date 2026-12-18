@@ -12,6 +12,7 @@ import coil3.ImageLoader
 import org.grakovne.lissen.R
 import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.domain.LibraryEntry
+import org.grakovne.lissen.domain.LibraryGridSettings
 import org.grakovne.lissen.domain.PlaylistItem
 import org.grakovne.lissen.ui.navigation.AppNavigationService
 
@@ -22,6 +23,7 @@ fun PlaylistComposable(
   imageLoader: ImageLoader,
   navController: AppNavigationService,
   onToggle: () -> Unit,
+  gridSettings: LibraryGridSettings = LibraryGridSettings.Default,
 ) {
   LibraryGroupComposable(
     groupId = playlist.id,
@@ -32,8 +34,9 @@ fun PlaylistComposable(
     loading = false,
     items = playlist.items,
     onToggle = onToggle,
+    gridSettings = gridSettings,
     countPlurals = R.plurals.playlist_items_count,
-    cover = { GroupCoverStack(groupId = playlist.id, coverItemIds = playlist.coverItemIds, imageLoader = imageLoader) },
+    cover = { GroupCoverStack(playlist.id, playlist.coverItemIds, imageLoader, it) },
     itemRows = { rows ->
       rows.forEach { item ->
         when (item) {
@@ -61,16 +64,19 @@ fun PlaylistComposable(
 }
 
 @Composable
-private fun PlaylistEpisodeComposable(
+internal fun PlaylistEpisodeComposable(
   item: PlaylistItem.EpisodeItem,
   imageLoader: ImageLoader,
   navController: AppNavigationService,
+  gridSettings: LibraryGridSettings = LibraryGridSettings.Default,
 ) {
   val podcast = item.book
 
   LibraryItemRowComposable(
     coverItemId = podcast.id,
     title = item.title,
+    gridSettings = gridSettings,
+    gridSubtitle = podcast.title,
     testTag = "playlistEpisodeItem_${podcast.id}_${item.episodeId}",
     imageLoader = imageLoader,
     onClick = { navController.showPlayer(podcast.id, podcast.title, podcast.subtitle, chapterId = item.episodeId) },

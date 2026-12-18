@@ -74,7 +74,6 @@ import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.common.LibraryOrderingConfiguration
 import org.grakovne.lissen.common.NetworkService
 import org.grakovne.lissen.common.withHaptic
-import org.grakovne.lissen.domain.LibraryEntry
 import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.domain.RecentBook
 import org.grakovne.lissen.ui.components.withScrollbar
@@ -82,21 +81,19 @@ import org.grakovne.lissen.ui.extensions.withMinimumTime
 import org.grakovne.lissen.ui.navigation.AppNavigationService
 import org.grakovne.lissen.ui.screens.common.RequestLocalNetworkPermission
 import org.grakovne.lissen.ui.screens.common.RequestNotificationPermissions
-import org.grakovne.lissen.ui.screens.library.composables.AuthorComposable
-import org.grakovne.lissen.ui.screens.library.composables.BookComposable
 import org.grakovne.lissen.ui.screens.library.composables.DefaultActionComposable
-import org.grakovne.lissen.ui.screens.library.composables.GenreComposable
+import org.grakovne.lissen.ui.screens.library.composables.LibraryGridSpacing
 import org.grakovne.lissen.ui.screens.library.composables.LibrarySearchActionComposable
 import org.grakovne.lissen.ui.screens.library.composables.LibrarySwitchComposable
 import org.grakovne.lissen.ui.screens.library.composables.MiniPlayerComposable
-import org.grakovne.lissen.ui.screens.library.composables.NarratorComposable
-import org.grakovne.lissen.ui.screens.library.composables.PlaylistComposable
 import org.grakovne.lissen.ui.screens.library.composables.QuickSettingsComposable
 import org.grakovne.lissen.ui.screens.library.composables.RecentBooksComposable
-import org.grakovne.lissen.ui.screens.library.composables.SeriesComposable
 import org.grakovne.lissen.ui.screens.library.composables.fallback.LibraryFallbackComposable
+import org.grakovne.lissen.ui.screens.library.composables.libraryItems
+import org.grakovne.lissen.ui.screens.library.composables.placeholder.LibraryCoverPlaceholder
 import org.grakovne.lissen.ui.screens.library.composables.placeholder.LibraryPlaceholderComposable
 import org.grakovne.lissen.ui.screens.library.composables.placeholder.RecentBooksPlaceholderComposable
+import org.grakovne.lissen.ui.screens.library.composables.restoreGroupPosition
 import org.grakovne.lissen.viewmodel.CachingModelView
 import org.grakovne.lissen.viewmodel.LibrarySettingsViewModel
 import org.grakovne.lissen.viewmodel.LibraryViewModel
@@ -142,12 +139,27 @@ fun LibraryScreen(
   val groups by libraryViewModel.groups.collectAsState()
   val libraryGrouping by settingsViewModel.libraryGrouping.collectAsState(LibraryGrouping.NONE)
 
-  val libraryListState = rememberLazyGridState()
+  val gridSettings by settingsViewModel.libraryGridSettings.collectAsState()
+  val columns = if (gridSettings.enabled) gridSettings.columns else 1
+  val libraryState = rememberLazyGridState()
+  val searchState = rememberLazyGridState()
+  val libraryListState = if (searchRequested) searchState else libraryState
+
+  fun collapseGroups() {
+    if (gridSettings.enabled) {
+      libraryListState.restoreGroupPosition(library, groups)
+    } else if (groups.expanded.isNotEmpty()) {
+      // A list row may contain the entire series, so its offset cannot carry over to the grid.
+      libraryListState.requestScrollToItem(libraryListState.firstVisibleItemIndex)
+    }
+    libraryViewModel.collapseGroups()
+  }
 
   BackHandler {
     when {
       searchRequested && linkedSearchToken != null -> navController.goBack()
       searchRequested -> libraryViewModel.dismissSearch()
+      gridSettings.enabled && groups.expanded.isNotEmpty() -> collapseGroups()
       else -> activity?.moveTaskToBack(true)
     }
   }
@@ -284,7 +296,7 @@ fun LibraryScreen(
   val libraryTitle = remember(preferredLibrary) { provideLibraryTitle() }
   val recentVisible by remember { derivedStateOf { isRecentVisible() } }
 
-  val navBarTitle by remember(libraryTitle) {
+  val navBarTitle by remember(libraryTitle, libraryListState, library) {
     derivedStateOf {
       val recentBlockVisible =
         libraryListState.layoutInfo.visibleItemsInfo
@@ -400,7 +412,7 @@ fun LibraryScreen(
             .pullRefresh(pullRefreshState)
             .fillMaxSize(),
       ) {
-        val showScrollbar by remember {
+        val showScrollbar by remember(libraryListState) {
           derivedStateOf {
             val scrolledDown = libraryListState.firstVisibleItemIndex > 0 || libraryListState.firstVisibleItemScrollOffset > 0
             libraryListState.isScrollInProgress && scrolledDown
@@ -413,7 +425,7 @@ fun LibraryScreen(
         )
 
         LazyVerticalGrid(
-          columns = GridCells.Fixed(1),
+          columns = GridCells.Fixed(columns),
           state = libraryListState,
           modifier =
             Modifier
@@ -424,10 +436,11 @@ fun LibraryScreen(
                 state = libraryListState,
                 color = colorScheme.onBackground.copy(alpha = scrollbarAlpha),
                 totalItems = libraryCount,
+                columns = columns,
                 ignoreItems = listOf("recent_books", "library_title"),
               ),
           contentPadding = PaddingValues(horizontal = 16.dp),
-          horizontalArrangement = Arrangement.spacedBy(16.dp),
+          horizontalArrangement = Arrangement.spacedBy(LibraryGridSpacing),
         ) {
           item(key = "recent_books", span = { GridItemSpan(maxLineSpan) }) {
             val showRecent = recentVisible
@@ -513,6 +526,10 @@ fun LibraryScreen(
           }
 
           when {
+            isPlaceholderRequired && gridSettings.enabled -> {
+              items(columns * 5) { LibraryCoverPlaceholder(Modifier.fillMaxWidth().padding(vertical = 8.dp)) }
+            }
+
             isPlaceholderRequired -> {
               item(span = { GridItemSpan(maxLineSpan) }) { LibraryPlaceholderComposable() }
             }
@@ -530,78 +547,17 @@ fun LibraryScreen(
             }
 
             else -> {
-              items(count = library.itemCount, key = { "library_item_$it" }) {
-                when (val entry = library[it] ?: return@items) {
-                  is LibraryEntry.BookEntry -> {
-                    BookComposable(
-                      book = entry.book,
-                      imageLoader = imageLoader,
-                      navController = navController,
-                      grouping = libraryGrouping,
-                    )
-                  }
-
-                  is LibraryEntry.SeriesEntry -> {
-                    SeriesComposable(
-                      series = entry,
-                      expanded = entry.id in groups.expanded,
-                      loading = entry.id in groups.loading,
-                      books = groups.books[entry.id].orEmpty(),
-                      imageLoader = imageLoader,
-                      navController = navController,
-                      onToggle = { libraryViewModel.toggleGroup(entry) },
-                      onPrefetch = { libraryViewModel.prefetchGroup(entry) },
-                    )
-                  }
-
-                  is LibraryEntry.AuthorEntry -> {
-                    AuthorComposable(
-                      author = entry,
-                      expanded = entry.id in groups.expanded,
-                      loading = entry.id in groups.loading,
-                      books = groups.books[entry.id].orEmpty(),
-                      imageLoader = imageLoader,
-                      navController = navController,
-                      onToggle = { libraryViewModel.toggleGroup(entry) },
-                      onPrefetch = { libraryViewModel.prefetchGroup(entry) },
-                    )
-                  }
-
-                  is LibraryEntry.GenreEntry -> {
-                    GenreComposable(
-                      genre = entry,
-                      expanded = entry.id in groups.expanded,
-                      loading = entry.id in groups.loading,
-                      books = groups.books[entry.id].orEmpty(),
-                      imageLoader = imageLoader,
-                      navController = navController,
-                      onToggle = { libraryViewModel.toggleGroup(entry) },
-                    )
-                  }
-
-                  is LibraryEntry.NarratorEntry -> {
-                    NarratorComposable(
-                      narrator = entry,
-                      expanded = entry.id in groups.expanded,
-                      loading = entry.id in groups.loading,
-                      books = groups.books[entry.id].orEmpty(),
-                      imageLoader = imageLoader,
-                      navController = navController,
-                      onToggle = { libraryViewModel.toggleGroup(entry) },
-                    )
-                  }
-
-                  is LibraryEntry.PlaylistEntry -> {
-                    PlaylistComposable(
-                      playlist = entry,
-                      expanded = entry.id in groups.expanded,
-                      imageLoader = imageLoader,
-                      navController = navController,
-                      onToggle = { libraryViewModel.toggleGroup(entry) },
-                    )
-                  }
-                }
-              }
+              libraryItems(
+                library = library,
+                settings = gridSettings.copy(showTitles = searchRequested || gridSettings.showTitles),
+                grouping = if (searchRequested) LibraryGrouping.NONE else libraryGrouping,
+                groups = groups,
+                state = libraryListState,
+                imageLoader = imageLoader,
+                navController = navController,
+                onToggle = { libraryViewModel.toggleGroup(it, exclusive = gridSettings.enabled) },
+                onPrefetch = libraryViewModel::prefetchGroup,
+              )
             }
           }
         }
@@ -638,6 +594,9 @@ fun LibraryScreen(
 
   if (preferencesExpanded) {
     QuickSettingsComposable(
+      cachingModelView = cachingModelView,
+      librarySettingsViewModel = settingsViewModel,
+      libraryViewModel = libraryViewModel,
       navController = navController,
       onDismissRequest = { preferencesExpanded = false },
       onForceLocalToggled = {
@@ -657,6 +616,12 @@ fun LibraryScreen(
         libraryViewModel.resetGroupExpansion()
         refreshContent(showPullRefreshing = false)
         coroutineScope.launch { libraryListState.scrollToItem(0) }
+      },
+      onGridSettingsChanged = { settings ->
+        if (settings.enabled != gridSettings.enabled) {
+          collapseGroups()
+        }
+        settingsViewModel.preferLibraryGridSettings(settings)
       },
       onGroupingSelected = { grouping ->
         settingsViewModel.preferLibraryGrouping(grouping)

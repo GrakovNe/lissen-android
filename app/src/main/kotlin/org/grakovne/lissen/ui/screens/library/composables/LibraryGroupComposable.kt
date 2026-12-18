@@ -33,6 +33,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -44,6 +45,7 @@ import kotlinx.coroutines.delay
 import org.grakovne.lissen.R
 import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.domain.Book
+import org.grakovne.lissen.domain.LibraryGridSettings
 import org.grakovne.lissen.ui.components.AsyncShimmeringImage
 import org.grakovne.lissen.ui.components.GroupCoverKey
 import org.grakovne.lissen.ui.navigation.AppNavigationService
@@ -65,7 +67,8 @@ fun <T> LibraryGroupComposable(
   subtitle: String? = null,
   @PluralsRes countPlurals: Int = R.plurals.series_books_count,
   onPrefetch: (() -> Unit)? = null,
-  cover: @Composable () -> Unit,
+  gridSettings: LibraryGridSettings = LibraryGridSettings.Default,
+  cover: @Composable (Modifier) -> Unit,
   itemRows: @Composable (List<T>) -> Unit,
 ) {
   val context = LocalContext.current
@@ -75,6 +78,19 @@ fun <T> LibraryGroupComposable(
       delay(PREFETCH_DWELL_MS)
       it()
     }
+  }
+
+  if (gridSettings.enabled) {
+    LibraryGridItemComposable(
+      title = title,
+      subtitle = subtitle,
+      showTitles = gridSettings.showTitles,
+      testTag = testTag,
+      onClick = onToggle,
+      clickLabel = stringResource(if (expanded) R.string.library_grid_collapse else R.string.a11y_open),
+      cover = cover,
+    )
+    return
   }
 
   Column(modifier = Modifier.fillMaxWidth()) {
@@ -88,7 +104,7 @@ fun <T> LibraryGroupComposable(
           .padding(horizontal = 4.dp, vertical = 8.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      cover()
+      cover(Modifier.size(LibraryItemCoverSize))
 
       Spacer(Modifier.width(16.dp))
 
@@ -149,11 +165,7 @@ fun <T> LibraryGroupComposable(
                   .padding(vertical = 16.dp),
               contentAlignment = Alignment.Center,
             ) {
-              CircularProgressIndicator(
-                modifier = Modifier.size(24.dp),
-                strokeWidth = 2.dp,
-                color = MaterialTheme.colorScheme.primary,
-              )
+              GroupLoadingIndicator()
             }
           }
 
@@ -164,6 +176,15 @@ fun <T> LibraryGroupComposable(
       }
     }
   }
+}
+
+@Composable
+internal fun GroupLoadingIndicator() {
+  CircularProgressIndicator(
+    modifier = Modifier.size(24.dp),
+    strokeWidth = 2.dp,
+    color = MaterialTheme.colorScheme.primary,
+  )
 }
 
 @Composable
@@ -199,15 +220,13 @@ fun GroupBookLeading() {
 @Composable
 fun GroupDrawableCover(
   @DrawableRes drawable: Int,
+  modifier: Modifier,
 ) {
   Image(
     painter = painterResource(drawable),
     contentDescription = null,
     contentScale = ContentScale.FillBounds,
-    modifier =
-      Modifier
-        .size(LibraryItemCoverSize)
-        .clip(RoundedCornerShape(4.dp)),
+    modifier = modifier.clip(RoundedCornerShape(4.dp)),
   )
 }
 
@@ -216,6 +235,7 @@ fun GroupCoverStack(
   groupId: String,
   coverItemIds: List<String>,
   imageLoader: ImageLoader,
+  modifier: Modifier,
 ) {
   val context = LocalContext.current
 
@@ -232,10 +252,7 @@ fun GroupCoverStack(
     imageLoader = imageLoader,
     contentDescription = null,
     contentScale = ContentScale.Fit,
-    modifier =
-      Modifier
-        .size(LibraryItemCoverSize)
-        .clip(RoundedCornerShape(4.dp)),
+    modifier = modifier.clip(RoundedCornerShape(4.dp)),
     error = painterResource(R.drawable.cover_fallback),
   )
 }

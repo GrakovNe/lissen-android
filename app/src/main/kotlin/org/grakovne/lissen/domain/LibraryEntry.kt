@@ -10,41 +10,50 @@ sealed interface LibraryEntry {
   ) : LibraryEntry
 
   @Keep
+  sealed interface Group : LibraryEntry {
+    val id: String
+    val name: String
+  }
+
+  @Keep
   data class SeriesEntry(
-    val id: String,
+    override val id: String,
     val title: String,
     val author: String?,
     val bookCount: Int,
     val coverItemIds: List<String>,
-  ) : LibraryEntry
+  ) : Group {
+    override val name: String
+      get() = title
+  }
 
   @Keep
   data class AuthorEntry(
-    val id: String,
-    val name: String,
+    override val id: String,
+    override val name: String,
     val bookCount: Int,
-  ) : LibraryEntry
+  ) : Group
 
   @Keep
   data class GenreEntry(
-    val id: String,
-    val name: String,
+    override val id: String,
+    override val name: String,
     val bookCount: Int,
-  ) : LibraryEntry
+  ) : Group
 
   @Keep
   data class NarratorEntry(
-    val id: String,
-    val name: String,
+    override val id: String,
+    override val name: String,
     val bookCount: Int,
-  ) : LibraryEntry
+  ) : Group
 
   @Keep
   data class PlaylistEntry(
-    val id: String,
-    val name: String,
+    override val id: String,
+    override val name: String,
     val items: List<PlaylistItem>,
-  ) : LibraryEntry {
+  ) : Group {
     val itemCount: Int
       get() = items.size
 
