@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandLess
@@ -105,6 +106,7 @@ fun BookGridCell(
   book: Book,
   imageLoader: ImageLoader,
   navController: AppNavigationService,
+  dense: Boolean = false,
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
@@ -139,15 +141,19 @@ fun BookGridCell(
       error = painterResource(R.drawable.cover_fallback),
     )
 
-    Spacer(Modifier.height(4.dp))
+    Spacer(Modifier.height(if (dense) 2.dp else 4.dp))
+
+    val titleStyle =
+      MaterialTheme.typography
+        .let { if (dense) it.labelSmall else it.bodySmall }
+        .copy(
+          fontWeight = FontWeight.SemiBold,
+          color = MaterialTheme.colorScheme.onBackground,
+        )
 
     Text(
       text = book.title,
-      style =
-        MaterialTheme.typography.bodySmall.copy(
-          fontWeight = FontWeight.SemiBold,
-          color = MaterialTheme.colorScheme.onBackground,
-        ),
+      style = titleStyle,
       maxLines = 2,
       overflow = TextOverflow.Ellipsis,
     )
@@ -194,15 +200,23 @@ fun GroupGridTile(
     ) {
       cover(Modifier.align(Alignment.Center))
 
-      Icon(
-        imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-        contentDescription = null,
-        tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+      Box(
         modifier =
           Modifier
             .align(Alignment.BottomEnd)
-            .padding(4.dp),
-      )
+            .padding(6.dp)
+            .background(
+              color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+              shape = CircleShape,
+            ).padding(3.dp),
+      ) {
+        Icon(
+          imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+          contentDescription = null,
+          tint = if (expanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.size(18.dp),
+        )
+      }
     }
 
     Spacer(Modifier.height(4.dp))
@@ -382,8 +396,8 @@ fun GroupBooksPanel(
       modifier
         .fillMaxWidth()
         .clip(RoundedCornerShape(12.dp))
-        .background(MaterialTheme.colorScheme.surfaceContainer)
-        .padding(8.dp),
+        .background(MaterialTheme.colorScheme.surfaceVariant)
+        .padding(10.dp),
   ) {
     when {
       loading && books.isEmpty() -> {
@@ -404,10 +418,10 @@ fun GroupBooksPanel(
 
       else -> {
         books
-          .chunked(columns)
+          .chunked(columns + 2)
           .forEachIndexed { rowIndex, chunk ->
             if (rowIndex > 0) {
-              Spacer(Modifier.height(8.dp))
+              Spacer(Modifier.height(6.dp))
             }
 
             Row(modifier = Modifier.fillMaxWidth()) {
@@ -416,6 +430,7 @@ fun GroupBooksPanel(
                   book = book,
                   imageLoader = imageLoader,
                   navController = navController,
+                  dense = true,
                   modifier =
                     Modifier
                       .weight(1f)
@@ -423,7 +438,7 @@ fun GroupBooksPanel(
                 )
               }
 
-              repeat(columns - chunk.size) {
+              repeat(columns + 2 - chunk.size) {
                 Spacer(
                   Modifier
                     .weight(1f)
