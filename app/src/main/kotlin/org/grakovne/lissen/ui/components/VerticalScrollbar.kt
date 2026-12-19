@@ -101,12 +101,13 @@ fun Modifier.withScrollbar(
   ignoreItems: List<String> = emptyList(),
   // Lazy items that are not part of [totalItems], such as an opened group's header and books.
   extraItemCount: Int = 0,
+  // What the extra items belong to; row heights go stale when it changes, including a group switch.
+  layoutKey: Any? = null,
 ): Modifier =
   composed {
     val itemHeights = remember { mutableStateMapOf<Int, Int>() }
 
-    // Row numbers shift when the opened group's items appear or go away, and their heights go stale with them.
-    LaunchedEffect(totalItems, extraItemCount) {
+    LaunchedEffect(totalItems, layoutKey) {
       itemHeights.clear()
     }
 

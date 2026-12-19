@@ -229,7 +229,12 @@ class LibraryGridComposableTest {
     composeRule.onNodeWithTag("seriesItem_dune").performClick()
     composeRule.onNodeWithTag("libraryGrid").performScrollToNode(hasTestTag("seriesItem_other"))
     val tile = composeRule.onNodeWithTag("seriesItem_other")
-    val original = tile.getUnclippedBoundsInRoot()
+    val grid = composeRule.onNodeWithTag("libraryGrid").getUnclippedBoundsInRoot()
+    val placed = tile.getUnclippedBoundsInRoot()
+    // Fully on screen and below the top edge: the tap must land on the tile, and a negative offset only arises below the top.
+    assertTrue(placed.top > grid.top && placed.bottom <= grid.bottom)
+
+    val original = placed
 
     // The tall stack above the tile goes away; the tile must not move under the finger.
     tile.performClick()

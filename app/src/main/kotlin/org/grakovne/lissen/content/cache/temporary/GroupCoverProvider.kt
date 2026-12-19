@@ -85,7 +85,7 @@ class GroupCoverProvider
 
           else -> {
             Timber.w("Composed partial group cover for $key (${covers.size}/${coverItemIds.size}), skipping persistent cache")
-            val temp = File.createTempFile("group_cover_", null, dest.parentFile)
+            val temp = File.createTempFile(ShortTermCacheStorageProperties.PARTIAL_GROUP_COVER_PREFIX, null, dest.parentFile)
             composed.writeToFile(temp)
             OperationResult.Success(temp)
           }

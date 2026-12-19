@@ -62,6 +62,8 @@ class GroupRevealState(
 
   /** Drops a closing group at once, for changes that rebuild the whole library. */
   fun reset() {
+    // Only a closing animation is in flight while the group is still marked as collapsing.
+    if (collapsingGroupId != null) toggleJob?.cancel()
     collapsingGroupId = null
   }
 

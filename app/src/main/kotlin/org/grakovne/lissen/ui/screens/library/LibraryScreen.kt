@@ -480,6 +480,7 @@ fun LibraryScreen(
                 totalItems = libraryCount,
                 ignoreItems = listOf("recent_books", "library_title"),
                 extraItemCount = gridExpansion?.lazyItemCount ?: 0,
+                layoutKey = gridExpansion?.groupId,
               ),
           contentPadding = PaddingValues(horizontal = 16.dp),
           horizontalArrangement = Arrangement.spacedBy(LibraryGridSpacing),
