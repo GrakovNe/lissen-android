@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -67,15 +68,18 @@ class LibraryGridComposableTest {
     books: List<Book> = listOf(book("1"), book("2")),
     columns: Int = 3,
     animated: Boolean = false,
-  ) {
+    onBeforeToggle: (GroupRevealState) -> Unit = {},
+  ): GroupRevealState {
     val pager = flowOf(PagingData.from(entries))
     var groups by mutableStateOf(LibraryGroupsState(books = mapOf(series.id to books)))
     val grid = LibraryViewSettings(LibraryViewType.GRID)
+    var revealRef: GroupRevealState? = null
 
     composeRule.setContent {
       val library = pager.collectAsLazyPagingItems()
       val state = rememberLazyGridState()
       val reveal = rememberGroupRevealState()
+      revealRef = reveal
 
       fun toggle(
         id: String,
@@ -84,7 +88,8 @@ class LibraryGridComposableTest {
       ) {
         val wasExpanded = id in groups.expanded
         if (!wasExpanded) state.keepTileInPlace("library_item_$index", index, expansion)
-        reveal.onToggle(id, index, wasExpanded)
+        onBeforeToggle(reveal)
+        reveal.onToggle(id, wasExpanded)
         if (!animated) reveal.reset()
         groups = groups.copy(expanded = if (wasExpanded) emptySet() else setOf(id))
       }
@@ -97,7 +102,7 @@ class LibraryGridComposableTest {
         horizontalArrangement = Arrangement.spacedBy(LibraryGridSpacing),
       ) {
         items(2, span = { GridItemSpan(maxLineSpan) }) {}
-        val expansion = library.gridExpansion(groups.expanded.singleOrNull() ?: reveal.collapsingGroupId, reveal.groupIndex, columns)
+        val expansion = library.gridExpansion(groups.expanded.singleOrNull() ?: reveal.collapsingGroupId, columns)
 
         fun libraryEntries(
           from: Int,
@@ -147,6 +152,7 @@ class LibraryGridComposableTest {
         }
       }
     }
+    return checkNotNull(revealRef)
   }
 
   @Test
@@ -203,7 +209,9 @@ class LibraryGridComposableTest {
     showGrid(listOf(before, series, after, next) + tail, books = (1..30).map { book(it.toString()) })
 
     composeRule.onNodeWithTag("seriesItem_dune").performClick()
-    composeRule.onNodeWithTag("libraryGrid").performScrollToNode(hasTestTag("bookItem_30"))
+    // Scrolling to the tile, not to the last book: the tile has to be on screen for the tap to land.
+    composeRule.onNodeWithTag("libraryGrid").performScrollToNode(hasTestTag("seriesItem_other"))
+    composeRule.onNodeWithTag("bookItem_30").assertIsDisplayed()
     composeRule.onNodeWithTag("seriesItem_other").performClick()
 
     composeRule.onNodeWithTag("seriesItem_other").assertIsDisplayed()
@@ -300,7 +308,12 @@ class LibraryGridComposableTest {
 
   @Test
   fun tappingAgainWhileClosingOpensFromWhereItIs() {
-    val (_, fullBooks) = openAnimatedStack()
+    var progressAtTap = Float.NaN
+    val reveal = showGrid(listOf(before, series, after), animated = true) { progressAtTap = it.progress }
+    composeRule.onNodeWithTag("seriesItem_dune").performClick()
+    composeRule.waitForIdle()
+    val fullBooks = height("groupBooks_dune")
+
     composeRule.mainClock.autoAdvance = false
     val tile = composeRule.onNodeWithTag("seriesItem_dune")
     tile.performClick()
@@ -309,7 +322,11 @@ class LibraryGridComposableTest {
 
     tile.performClick()
     composeRule.mainClock.advanceTimeByFrame()
-    assertTrue("reopened at ${height("groupBooks_dune")} after closing to $closing", height("groupBooks_dune") >= closing * 0.9f)
+    // The stack must rise from its height at the tap: neither the closing velocity nor a restart may push it down.
+    assertTrue(
+        "re-opened below the tap point: ${reveal.progress} after $progressAtTap (was closing to $closing)",
+        reveal.progress >= progressAtTap,
+    )
 
     composeRule.mainClock.advanceTimeBy(2_000)
     assertEquals(fullBooks, height("groupBooks_dune"), 1f)
@@ -321,7 +338,7 @@ class LibraryGridComposableTest {
     composeRule.setContent {
       Row(Modifier.width(240.dp)) {
         Box(Modifier.weight(1f).testTag("tile")) {
-          LibraryGridItemComposable("Dune", "Frank Herbert", "tileItem", onClick = {}) { Box(it) }
+          LibraryGridItemComposable("Dune", "Frank Herbert", "tileItem", onClick = {}) { Box(it.aspectRatio(1f)) }
         }
         Box(Modifier.weight(1f).testTag("placeholder")) { LibraryGridItemPlaceholderComposable() }
       }

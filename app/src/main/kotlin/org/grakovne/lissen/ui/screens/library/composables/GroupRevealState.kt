@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -18,6 +17,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -31,6 +31,7 @@ class GroupRevealState(
   private val scope: CoroutineScope,
 ) {
   private val animation = Animatable(1f)
+  private var toggleJob: Job? = null
 
   val progress: Float
     get() = animation.value
@@ -38,27 +39,23 @@ class GroupRevealState(
   var collapsingGroupId by mutableStateOf<String?>(null)
     private set
 
-  /** Library index of the tile whose group is shown, opening or closing. */
-  var groupIndex by mutableIntStateOf(0)
-    private set
-
   /** Call before the group is toggled in the view model. */
   fun onToggle(
     groupId: String,
-    index: Int,
     wasExpanded: Boolean,
   ) {
     when (wasExpanded) {
       true -> collapse(groupId)
-      false -> expand(groupId, index)
+      false -> expand(groupId)
     }
   }
 
   fun collapse(groupId: String?) {
     collapsingGroupId = groupId ?: return
-    scope.launch {
+    // A running animation holds the Animatable's mutator; cancel it or the next one waits it out.
+    toggleJob?.cancel()
+    toggleJob = scope.launch {
       animation.animateTo(0f, RevealSpec)
-      // Cancelled instead when the group is opened again or another one takes its place.
       if (collapsingGroupId == groupId) collapsingGroupId = null
     }
   }
@@ -68,17 +65,16 @@ class GroupRevealState(
     collapsingGroupId = null
   }
 
-  private fun expand(
-    groupId: String,
-    index: Int,
-  ) {
+  private fun expand(groupId: String) {
     // Tapped again while closing: open back up from where it is instead of starting over.
     val reopening = collapsingGroupId == groupId
     collapsingGroupId = null
-    groupIndex = index
-    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+    // The closing animation must not run on: it would hold the mutator and keep shrinking the stack.
+    toggleJob?.cancel()
+    toggleJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
       if (!reopening) animation.snapTo(0f)
-      animation.animateTo(1f, RevealSpec)
+      // Dropping the closing velocity keeps a re-opened stack from dipping before it rises.
+      animation.animateTo(1f, RevealSpec, initialVelocity = 0f)
     }
   }
 }

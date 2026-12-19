@@ -38,6 +38,7 @@ import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.domain.LibraryEntry
 import org.grakovne.lissen.domain.LibraryViewSettings
 import org.grakovne.lissen.domain.LibraryViewType
+import org.grakovne.lissen.domain.groupId
 import org.grakovne.lissen.ui.navigation.AppNavigationService
 import org.grakovne.lissen.viewmodel.LibraryGroupsState
 
@@ -55,11 +56,13 @@ data class GridExpansion(
 
 fun LazyPagingItems<LibraryEntry>.gridExpansion(
   groupId: String?,
-  index: Int,
   columns: Int,
 ): GridExpansion? {
   groupId ?: return null
-  val group = itemSnapshotList.getOrNull(index) ?: return null
+  // Found in the data, not remembered: a recreated screen keeps the expanded group but loses any remembered index.
+  val index = itemSnapshotList.indexOfFirst { it?.groupId() == groupId }
+  if (index < 0) return null
+  val group = itemSnapshotList[index] ?: return null
   val column = index % columns
   return GridExpansion(groupId, group, index, column, rowEnd = minOf(index - column + columns, itemCount))
 }
@@ -139,6 +142,10 @@ private val GridExpansion.endKey: String
 /** What [expandedGroup] adds to the grid, in order. */
 private val GridExpansion.itemKeys: List<String>
   get() = listOf(headerKey, itemsKey, endKey)
+
+/** The number of lazy items [expandedGroup] adds. */
+val GridExpansion.lazyItemCount: Int
+  get() = itemKeys.size
 
 @Composable
 private fun ExpandedGroupItems(

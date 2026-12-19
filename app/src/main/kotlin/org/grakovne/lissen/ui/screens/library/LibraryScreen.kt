@@ -102,6 +102,7 @@ import org.grakovne.lissen.ui.screens.library.composables.fallback.LibraryFallba
 import org.grakovne.lissen.ui.screens.library.composables.gridExpansion
 import org.grakovne.lissen.ui.screens.library.composables.keepTileInPlace
 import org.grakovne.lissen.ui.screens.library.composables.libraryGridColumns
+import org.grakovne.lissen.ui.screens.library.composables.lazyItemCount
 import org.grakovne.lissen.ui.screens.library.composables.placeholder.LibraryGridItemPlaceholderComposable
 import org.grakovne.lissen.ui.screens.library.composables.placeholder.LibraryPlaceholderComposable
 import org.grakovne.lissen.ui.screens.library.composables.placeholder.RecentBooksPlaceholderComposable
@@ -161,7 +162,7 @@ fun LibraryScreen(
 
   fun gridExpansion(): GridExpansion? =
     library
-      .gridExpansion(groups.expanded.singleOrNull() ?: groupReveal.collapsingGroupId, groupReveal.groupIndex, columns)
+      .gridExpansion(groups.expanded.singleOrNull() ?: groupReveal.collapsingGroupId, columns)
       .takeIf { gridEnabled }
 
   fun toggleGroup(
@@ -172,7 +173,7 @@ fun LibraryScreen(
     if (gridEnabled) {
       val wasExpanded = groupId in groups.expanded
       if (!wasExpanded) libraryListState.keepTileInPlace("library_item_$index", index, gridExpansion())
-      groupReveal.onToggle(groupId, index, wasExpanded)
+      groupReveal.onToggle(groupId, wasExpanded)
     }
     libraryViewModel.toggleGroup(entry, exclusive = gridEnabled)
   }
@@ -470,6 +471,7 @@ fun LibraryScreen(
                 color = colorScheme.onBackground.copy(alpha = scrollbarAlpha),
                 totalItems = libraryCount,
                 ignoreItems = listOf("recent_books", "library_title"),
+                extraItemCount = gridExpansion()?.lazyItemCount ?: 0,
               ),
           contentPadding = PaddingValues(horizontal = 16.dp),
           horizontalArrangement = Arrangement.spacedBy(LibraryGridSpacing),
@@ -592,7 +594,8 @@ fun LibraryScreen(
                       book = entry.book,
                       imageLoader = imageLoader,
                       navController = navController,
-                      grouping = libraryGrouping,
+                      // Search spans groups, so the grouping that hides per-group metadata must not apply.
+                      grouping = if (searchRequested) LibraryGrouping.NONE else libraryGrouping,
                       viewSettings = viewSettings,
                     )
                   }
