@@ -13,10 +13,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.automirrored.outlined.Sort
+import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CollectionsBookmark
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.MicNone
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.SortByAlpha
@@ -48,6 +51,8 @@ import org.grakovne.lissen.common.LibraryOrderingOption
 import org.grakovne.lissen.common.isAvailableIn
 import org.grakovne.lissen.common.supportsHideCompleted
 import org.grakovne.lissen.domain.LibraryType
+import org.grakovne.lissen.domain.LibraryViewSettings
+import org.grakovne.lissen.domain.LibraryViewType
 import org.grakovne.lissen.ui.components.ApplicationSettingsItemComposable
 import org.grakovne.lissen.ui.components.LissenModalBottomSheet
 import org.grakovne.lissen.ui.components.SettingsOptionRow
@@ -66,6 +71,7 @@ fun QuickSettingsComposable(
   onDismissRequest: () -> Unit,
   onForceLocalToggled: () -> Unit,
   onHideCompletedToggled: () -> Unit,
+  onViewSettingsChanged: (LibraryViewSettings) -> Unit,
   onGroupingSelected: (LibraryGrouping) -> Unit,
   onSortingChanged: () -> Unit,
   navController: AppNavigationService,
@@ -74,12 +80,14 @@ fun QuickSettingsComposable(
 ) {
   val forceCache by cachingModelView.forceCache.collectAsState(false)
   val hideCompleted by librarySettingsViewModel.hideCompleted.collectAsState(false)
+  val viewSettings by librarySettingsViewModel.libraryViewSettings.collectAsState()
   val grouping by librarySettingsViewModel.libraryGrouping.collectAsState(LibraryGrouping.NONE)
   val ordering by librarySettingsViewModel.preferredLibraryOrdering.collectAsState()
   val context = LocalContext.current
   val libraryType = libraryViewModel.fetchPreferredLibraryType()
   val isLibrary = libraryType == LibraryType.LIBRARY
 
+  var viewTypeExpanded by remember { mutableStateOf(false) }
   var groupingExpanded by remember { mutableStateOf(false) }
   var sortExpanded by remember { mutableStateOf(false) }
 
@@ -120,6 +128,28 @@ fun QuickSettingsComposable(
       )
 
       Spacer(modifier = Modifier.height(4.dp))
+
+      SettingsPickerRow(
+        label = stringResource(R.string.library_view_title),
+        icon = Icons.Outlined.Dashboard,
+        value = viewSettings.type.toLocalizedName(context),
+        expanded = viewTypeExpanded,
+        onClick = { viewTypeExpanded = !viewTypeExpanded },
+      )
+
+      AnimatedVisibility(visible = viewTypeExpanded) {
+        Column {
+          LibraryViewType.entries.forEach { option ->
+            SettingsOptionRow(
+              title = option.toLocalizedName(context),
+              icon = option.icon(),
+              selected = viewSettings.type == option,
+              trailing = Icons.Outlined.Check,
+              onClick = { onViewSettingsChanged(viewSettings.copy(type = option)) },
+            )
+          }
+        }
+      }
 
       SettingsPickerRow(
         label = stringResource(R.string.library_quick_settings_grouping_title),
@@ -195,6 +225,18 @@ fun QuickSettingsComposable(
 
 private val NAME_SORTED_GROUPINGS =
   setOf(LibraryGrouping.AUTHOR, LibraryGrouping.GENRE, LibraryGrouping.NARRATOR, LibraryGrouping.PLAYLIST)
+
+private fun LibraryViewType.icon(): ImageVector =
+  when (this) {
+    LibraryViewType.LIST -> Icons.AutoMirrored.Outlined.ViewList
+    LibraryViewType.GRID -> Icons.Outlined.GridView
+  }
+
+private fun LibraryViewType.toLocalizedName(context: Context): String =
+  when (this) {
+    LibraryViewType.LIST -> context.getString(R.string.library_view_list)
+    LibraryViewType.GRID -> context.getString(R.string.library_view_grid)
+  }
 
 private fun LibraryOrderingOption.icon(): ImageVector =
   when (this) {

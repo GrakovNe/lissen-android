@@ -122,7 +122,10 @@ class LibraryViewModel
       _searchToken.value = token
     }
 
-    fun toggleGroup(entry: LibraryEntry) {
+    fun toggleGroup(
+      entry: LibraryEntry,
+      exclusive: Boolean = false,
+    ) {
       val groupId = entry.groupId() ?: return
       Timber.d("User action: toggleGroup $groupId")
 
@@ -132,7 +135,7 @@ class LibraryViewModel
         }
 
         false -> {
-          _groups.update { it.copy(expanded = it.expanded + groupId) }
+          _groups.update { it.copy(expanded = if (exclusive) setOf(groupId) else it.expanded + groupId) }
           viewModelScope.launch { fetchGroupBooks(entry) }
         }
       }
@@ -149,6 +152,10 @@ class LibraryViewModel
           fetchGroupBooks(entry)
         }
       }
+    }
+
+    fun collapseGroups() {
+      _groups.update { it.copy(expanded = emptySet()) }
     }
 
     fun resetGroupExpansion() {

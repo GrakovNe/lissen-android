@@ -18,6 +18,7 @@ import io.mockk.verify
 import org.grakovne.lissen.R
 import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
+import org.grakovne.lissen.content.cache.common.inSrgb
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertSame
@@ -46,6 +47,17 @@ class ExternalCoverProviderTest {
       mockk<LissenMediaProviderEntryPoint> {
         every { getLissenMediaProvider() } returns mediaProvider
       }
+
+    every {
+      EntryPointAccessors.fromApplication(context, ShortTermCacheStorageEntryPoint::class.java)
+    } returns
+      mockk<ShortTermCacheStorageEntryPoint> {
+        every { getShortTermCacheStorageProperties() } returns
+          mockk { every { provideSrgbCoverPath(any()) } answers { File(firstArg<File>().path + ".srgb") } }
+      }
+
+    mockkStatic("org.grakovne.lissen.content.cache.common.ImageColorSpaceKt")
+    every { any<File>().inSrgb(any()) } answers { firstArg() }
 
     provider = spyk(ExternalCoverProvider())
     every { provider.context } returns context
@@ -103,6 +115,25 @@ class ExternalCoverProviderTest {
     provider.openAssetFile(mockBookCoverUri("podcast-42"), "r")
 
     coVerify(exactly = 1) { mediaProvider.fetchBookCover("podcast-42") }
+  }
+
+  @Test
+  fun `hands the system the sRGB copy of the cover`(
+    @TempDir dir: File,
+  ) {
+    val coverFile = File(dir, "wide-gamut").apply { writeText("jpeg") }
+    val srgbFile = File(dir, "srgb").apply { writeText("jpeg") }
+    coEvery { mediaProvider.fetchBookCover("book-1") } returns OperationResult.Success(coverFile)
+    every { coverFile.inSrgb(any()) } returns srgbFile
+
+    mockkStatic(ParcelFileDescriptor::class)
+    every { ParcelFileDescriptor.open(any(), any()) } returns mockk()
+    mockkConstructor(AssetFileDescriptor::class)
+
+    provider.openAssetFile(mockBookCoverUri("book-1"), "r")
+
+    verify(exactly = 1) { ParcelFileDescriptor.open(srgbFile, ParcelFileDescriptor.MODE_READ_ONLY) }
+    verify(exactly = 0) { ParcelFileDescriptor.open(coverFile, any()) }
   }
 
   private fun mockBookCoverUri(bookId: String): Uri =

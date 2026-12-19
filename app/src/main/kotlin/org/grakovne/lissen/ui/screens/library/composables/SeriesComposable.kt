@@ -16,6 +16,7 @@ import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.common.seriesSequence
 import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.LibraryEntry
+import org.grakovne.lissen.domain.LibraryViewSettings
 import org.grakovne.lissen.ui.navigation.AppNavigationService
 
 @Composable
@@ -28,6 +29,7 @@ fun SeriesComposable(
   navController: AppNavigationService,
   onToggle: () -> Unit,
   onPrefetch: () -> Unit,
+  viewSettings: LibraryViewSettings = LibraryViewSettings(),
 ) {
   LibraryGroupComposable(
     groupId = series.id,
@@ -40,22 +42,34 @@ fun SeriesComposable(
     items = books,
     onToggle = onToggle,
     onPrefetch = onPrefetch,
-    cover = { GroupCoverStack(groupId = series.id, coverItemIds = series.coverItemIds, imageLoader = imageLoader) },
-    itemRows = {
-      val sequences = it.mapIndexed { index, book -> book.seriesSequence(series.title) ?: "${index + 1}" }
-      val widthReserve = "0".repeat(sequences.maxOfOrNull { sequence -> sequence.length } ?: 1)
-
-      it.forEachIndexed { index, book ->
-        BookComposable(
-          book = book,
-          imageLoader = imageLoader,
-          navController = navController,
-          grouping = LibraryGrouping.SERIES,
-          leading = { SeriesSequenceLabel(number = sequences[index], widthReserve = widthReserve) },
-        )
-      }
-    },
+    viewSettings = viewSettings,
+    cover = { GroupCoverStack(groupId = series.id, coverItemIds = series.coverItemIds, imageLoader = imageLoader, modifier = it) },
+    itemRows = { SeriesBooks(series, it, imageLoader, navController, viewSettings) },
   )
+}
+
+@Composable
+fun SeriesBooks(
+  series: LibraryEntry.SeriesEntry,
+  books: List<Book>,
+  imageLoader: ImageLoader,
+  navController: AppNavigationService,
+  viewSettings: LibraryViewSettings = LibraryViewSettings(),
+) {
+  val sequences = books.mapIndexed { index, book -> book.seriesSequence(series.title) ?: "${index + 1}" }
+  val widthReserve = "0".repeat(sequences.maxOfOrNull { sequence -> sequence.length } ?: 1)
+
+  books.forEachIndexed { index, book ->
+    BookComposable(
+      book = book,
+      imageLoader = imageLoader,
+      navController = navController,
+      grouping = LibraryGrouping.SERIES,
+      viewSettings = viewSettings,
+      sequence = sequences[index],
+      leading = { SeriesSequenceLabel(number = sequences[index], widthReserve = widthReserve) },
+    )
+  }
 }
 
 @Composable

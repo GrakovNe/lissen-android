@@ -23,6 +23,8 @@ import org.grakovne.lissen.common.LibraryOrderingOption
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.domain.Library
 import org.grakovne.lissen.domain.LibraryType
+import org.grakovne.lissen.domain.LibraryViewSettings
+import org.grakovne.lissen.domain.LibraryViewType
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -48,6 +50,8 @@ class LibrarySettingsViewModelTest {
 
     every { libraryPreferences.getPreferredLibrary() } returns null
     every { libraryPreferences.getLibraryOrdering() } returns LibraryOrderingConfiguration.default
+    every { libraryPreferences.getLibraryViewSettings() } returns LibraryViewSettings()
+    every { libraryPreferences.libraryViewSettingsFlow } returns flowOf(LibraryViewSettings())
     every { libraryPreferences.hideCompletedFlow } returns flowOf(false)
     every { libraryPreferences.getPreferredLibraryType() } returns LibraryType.LIBRARY
     every { libraryPreferences.preferredLibraryTypeFlow } returns flowOf(LibraryType.LIBRARY)
@@ -58,6 +62,17 @@ class LibrarySettingsViewModelTest {
   @AfterEach
   fun teardown() {
     Dispatchers.resetMain()
+  }
+
+  @Test
+  fun `view settings follow preferences and changes are saved`() {
+    val grid = LibraryViewSettings(LibraryViewType.GRID)
+    every { libraryPreferences.libraryViewSettingsFlow } returns flowOf(grid)
+
+    val model = buildViewModel()
+    assertEquals(grid, model.libraryViewSettings.value)
+    model.preferLibraryViewSettings(LibraryViewSettings())
+    verify { libraryPreferences.saveLibraryViewSettings(LibraryViewSettings()) }
   }
 
   @Nested

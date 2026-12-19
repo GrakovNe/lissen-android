@@ -1,0 +1,71 @@
+package org.grakovne.lissen.content.cache.common
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ColorSpace
+import android.graphics.ImageDecoder
+import timber.log.Timber
+import java.io.File
+
+/**
+ * Returns the file itself when it decodes in sRGB. Otherwise returns [target], an sRGB copy written on first use.
+ *
+ * Android 17 System UI crashes, and keeps restarting until the phone reboots, on media artwork whose colour profile
+ * ImageDecoder cannot map to a colour space (seen with "Apple Wide Color Sharing Profile"). BitmapFactory reads such
+ * a profile as sRGB, so the check decodes with ImageDecoder, the way System UI does.
+ */
+fun File.inSrgb(target: File): File {
+  if (target.exists()) {
+    return target
+  }
+
+  val colorSpace = decodedColorSpace()
+  if (colorSpace == srgb()) {
+    return this
+  }
+
+  Timber.d("Converting $name from ${colorSpace?.name ?: "an unknown colour space"} to sRGB")
+  return runCatching { srgbCopy(this, target) }
+    .onFailure { Timber.w(it, "Unable to convert $name to sRGB") }
+    .getOrDefault(this)
+}
+
+private fun File.decodedColorSpace(): ColorSpace? =
+  runCatching {
+    val sample =
+      ImageDecoder.decodeBitmap(ImageDecoder.createSource(this)) { decoder, info, _ ->
+        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        decoder.setTargetSampleSize(maxOf(info.size.width, info.size.height))
+      }
+    sample.colorSpace.also { sample.recycle() }
+  }.getOrNull()
+
+private fun srgbCopy(
+  source: File,
+  target: File,
+): File {
+  val options = BitmapFactory.Options().apply { inPreferredColorSpace = srgb() }
+  val bitmap = BitmapFactory.decodeFile(source.path, options) ?: return source
+
+  target.parentFile?.mkdirs()
+  val temp = File.createTempFile("srgb_", null, target.parentFile)
+
+  try {
+    temp.outputStream().use { output ->
+      when (bitmap.hasAlpha()) {
+        true -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+        false -> bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)
+      }
+    }
+    if (!temp.renameTo(target)) return source
+  } finally {
+    bitmap.recycle()
+    temp.delete()
+  }
+
+  return target
+}
+
+private fun srgb() = ColorSpace.get(ColorSpace.Named.SRGB)
+
+private const val JPEG_QUALITY = 95
