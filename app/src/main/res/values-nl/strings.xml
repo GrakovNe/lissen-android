@@ -298,4 +298,8 @@
     <string name="import_config_title">Configuratie importeren</string>
     <string name="import_config_description">Applicatie instellingen uit een bestand herstellen</string>
     <string name="import_config_failed_toast">De configuratie kan niet worden geïmporteerd; het bestand is mogelijk ongeldig</string>
+    <string name="library_view_title">Bibliotheek tonen als</string>
+    <string name="library_view_grid">Raster</string>
+    <string name="library_view_list">Lijst</string>
+    <string name="library_grid_collapse">Samenvouwen</string>
 </resources>

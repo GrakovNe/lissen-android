@@ -187,4 +187,8 @@
         <item quantity="one">%d óra</item>
         <item quantity="other">%d óra</item>
     </plurals>
+    <string name="library_view_title">Könyvtár megjelenítése</string>
+    <string name="library_view_grid">Rács</string>
+    <string name="library_view_list">Lista</string>
+    <string name="library_grid_collapse">Összecsukás</string>
 </resources>

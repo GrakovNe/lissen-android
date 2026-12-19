@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.grakovne.lissen.BuildConfig
 import org.grakovne.lissen.R
+import org.grakovne.lissen.content.cache.common.ensureSrgb
 import org.grakovne.lissen.content.cache.temporary.GroupCoverProvider
 import java.io.File
 
@@ -88,7 +89,8 @@ class ExternalCoverProvider : FileProvider() {
       lissenMediaProvider
         .fetchBookCover(bookId = bookId)
         .fold(
-          onSuccess = { it.toAssetFileDescriptor() },
+          // New covers are cached in sRGB already; this fixes the ones cached before that.
+          onSuccess = { it.ensureSrgb().toAssetFileDescriptor() },
           onFailure = { fallbackCover() },
         )
     }

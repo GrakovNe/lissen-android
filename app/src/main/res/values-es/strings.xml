@@ -210,4 +210,8 @@
         <item quantity="one">%d hora</item>
         <item quantity="other">%d horas</item>
     </plurals>
+    <string name="library_view_title">Mostrar biblioteca como</string>
+    <string name="library_view_grid">Cuadrícula</string>
+    <string name="library_view_list">Lista</string>
+    <string name="library_grid_collapse">Contraer</string>
 </resources>

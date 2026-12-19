@@ -28,6 +28,7 @@
 package org.grakovne.lissen.ui.components
 
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridItemInfo
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateMapOf
@@ -109,9 +110,9 @@ fun Modifier.withScrollbar(
     LaunchedEffect(state) {
       snapshotFlow { state.layoutInfo.visibleItemsInfo }
         .collect { visible ->
-          visible.forEach { item ->
-            if (itemHeights[item.index] != item.size.height) {
-              itemHeights[item.index] = item.size.height
+          visible.rowHeights().forEach { (row, height) ->
+            if (itemHeights[row] != height) {
+              itemHeights[row] = height
             }
           }
         }
@@ -173,20 +174,32 @@ private fun DrawScope.drawScrollbar(
 ) {
   val layoutInfo = state.layoutInfo
   val visible = layoutInfo.visibleItemsInfo
+  // A pinned header is drawn at the top but belongs to an earlier row.
+  val first = visible.minWithOrNull(compareBy<LazyGridItemInfo> { it.offset.y }.thenByDescending { it.index })
+  val last = visible.maxByOrNull { it.index }
+
+  // The grid is measured in rows: the items not laid out yet are taken to fill whole rows.
+  val itemCount = totalItems?.plus(headerCount) ?: layoutInfo.totalItemsCount
+  val itemsBelow = (itemCount - 1 - (last?.index ?: 0)).coerceAtLeast(0)
+  val maxSpan = layoutInfo.maxSpan.coerceAtLeast(1)
+  val rowCount = (last?.row ?: 0) + 1 + (itemsBelow + maxSpan - 1) / maxSpan
 
   drawScrollbarImpl(
     atEnd = atEnd,
     viewportSize = layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset,
-    visibleHeights = visible.map { it.index to it.size.height },
-    firstIndex = visible.firstOrNull()?.index ?: 0,
-    firstOffset = visible.firstOrNull()?.offset?.y ?: 0,
-    totalItemsCount = layoutInfo.totalItemsCount,
-    totalItems = totalItems,
-    headerCount = headerCount,
+    visibleHeights = visible.rowHeights().toList(),
+    firstIndex = first?.row ?: 0,
+    firstOffset = first?.offset?.y ?: 0,
+    totalItemsCount = rowCount,
+    totalItems = null,
+    headerCount = 0,
     itemHeights = itemHeights,
     color = color,
   )
 }
+
+private fun List<LazyGridItemInfo>.rowHeights(): Map<Int, Int> =
+  groupBy { it.row }.mapValues { (_, items) -> items.maxOf { it.size.height } }
 
 private fun DrawScope.drawScrollbarImpl(
   atEnd: Boolean,

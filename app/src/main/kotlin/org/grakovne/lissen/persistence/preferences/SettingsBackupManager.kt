@@ -35,6 +35,7 @@ class SettingsBackupManager
         audioFocusLossPolicy = playback.getAudioFocusLossPolicy().name,
         softwareCodecsEnabled = playback.getSoftwareCodecsEnabled(),
         hideCompleted = library.getHideCompleted(),
+        libraryViewSettings = library.getLibraryViewSettings(),
         libraryGrouping = library.getLibraryGrouping(library.activeLibraryId()).name,
         libraryGroupings = library.getLibraryGroupings().mapValues { (_, grouping) -> grouping.name },
         libraryOrdering = library.getLibraryOrdering(),
@@ -74,6 +75,7 @@ class SettingsBackupManager
 
       backup.softwareCodecsEnabled?.let { playback.saveSoftwareCodecsEnabled(it) }
       backup.hideCompleted?.let { library.saveHideCompleted(it) }
+      backup.libraryViewSettings?.let { library.saveLibraryViewSettings(it) }
 
       val restoredGroupings =
         backup.libraryGroupings

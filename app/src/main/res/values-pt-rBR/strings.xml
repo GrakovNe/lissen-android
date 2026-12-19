@@ -264,4 +264,8 @@
     <string name="login_error_client_cert_error">mTLS rejeitado pelo servidor</string>
     <string name="tree_node_downloads_offline">Downloads (modo offline)</string>
     <string name="tree_node_all_titles">Todos os títulos</string>
+    <string name="library_view_title">Exibir biblioteca como</string>
+    <string name="library_view_grid">Grade</string>
+    <string name="library_view_list">Lista</string>
+    <string name="library_grid_collapse">Recolher</string>
 </resources>

@@ -17,21 +17,25 @@ class PlayerBookmarksDownloadsE2ETest {
   fun player_bookmark_createThenDeleteRoundTrip() = loggedInApp {
     openFirstBook()
     clickUntil(By.res("playerBookmarksButton"), By.text("Bookmarks"))
+    deleteLeftoverBookmarks()
+
+    // The demo server is shared by every run: a name of its own keeps this run's bookmark apart.
+    val name = "E2E bookmark ${System.currentTimeMillis()}"
 
     clickElement(By.text("Create bookmark"))
-    setTextOf(By.clazz("android.widget.EditText"), "E2E bookmark")
+    setTextOf(By.clazz("android.widget.EditText"), name)
     // the row submits through its trailing add-icon; the IME action would work too but is not
     // reliably reachable from uiautomator
     rightmostButtonOnRowOf(By.text("Create bookmark")).click()
 
     assertTrue(
       "the created bookmark should appear in the sheet",
-      elementExists(By.text("E2E bookmark"), 15_000),
+      elementExists(By.text(name), 15_000),
     )
 
-    rightmostButtonOnRowOf(By.text("E2E bookmark")).click()
+    rightmostButtonOnRowOf(By.text(name)).click()
 
-    waitUntilAbsent(By.text("E2E bookmark"))
+    waitUntilAbsent(By.text(name))
   }
 
   @Test
@@ -122,6 +126,20 @@ class PlayerBookmarksDownloadsE2ETest {
     throw AssertionError("no button on the row of $reference appeared within ${DEFAULT_TIMEOUT_MS}ms")
   }
 
+  /** Bookmarks of runs aborted between creating and deleting them, so they do not pile up on the demo server. */
+  private fun UiAutomatorTestScope.deleteLeftoverBookmarks() {
+    val leftover = By.text(Pattern.compile("E2E bookmark( \\d+)?"))
+    repeat(MAX_LEFTOVER_BOOKMARKS) {
+      if (!elementExists(leftover)) return
+      val before = device.findObjects(leftover).size
+      rightmostButtonOnRowOf(leftover).click()
+      val deadline = System.currentTimeMillis() + DEFAULT_TIMEOUT_MS
+      while (device.findObjects(leftover).size >= before && System.currentTimeMillis() < deadline) {
+        Thread.sleep(300)
+      }
+    }
+  }
+
   private fun UiAutomatorTestScope.rightmostButtonOnRowOf(reference: BySelector) =
     buttonsOnRowOf(reference).maxByOrNull { it.visibleBounds.centerX() }
       ?: throw AssertionError("no button on the row of $reference")
@@ -210,4 +228,7 @@ class PlayerBookmarksDownloadsE2ETest {
     throw AssertionError("no preset button with caption '$text' found")
   }
 
+  private companion object {
+    const val MAX_LEFTOVER_BOOKMARKS = 10
+  }
 }

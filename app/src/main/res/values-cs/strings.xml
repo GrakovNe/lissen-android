@@ -192,4 +192,8 @@
         <item quantity="many">%d hodiny</item>
         <item quantity="other">%d hodin</item>
     </plurals>
+    <string name="library_view_title">Zobrazit knihovnu jako</string>
+    <string name="library_view_grid">Mřížka</string>
+    <string name="library_view_list">Seznam</string>
+    <string name="library_grid_collapse">Sbalit</string>
 </resources>

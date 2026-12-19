@@ -8,6 +8,7 @@ import org.grakovne.lissen.common.LibraryOrderingConfiguration
 import org.grakovne.lissen.common.moshi
 import org.grakovne.lissen.domain.Library
 import org.grakovne.lissen.domain.LibraryType
+import org.grakovne.lissen.domain.LibraryViewSettings
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -20,6 +21,8 @@ class LibraryPreferences
     val preferredLibraryTypeFlow: Flow<LibraryType> =
       store.asFlow(KEY_PREFERRED_LIBRARY_TYPE, ::getPreferredLibraryType)
     val hideCompletedFlow: Flow<Boolean> = store.asFlow(KEY_HIDE_COMPLETED, ::getHideCompleted)
+
+    val libraryViewSettingsFlow: Flow<LibraryViewSettings> = store.asFlow(KEY_LIBRARY_VIEW_SETTINGS, ::getLibraryViewSettings)
 
     val libraryGroupingFlow: Flow<LibraryGrouping> =
       combine(
@@ -83,6 +86,14 @@ class LibraryPreferences
 
     fun saveHideCompleted(value: Boolean) = store.putBoolean(KEY_HIDE_COMPLETED, value)
 
+    fun getLibraryViewSettings(): LibraryViewSettings {
+      val json = store.getString(KEY_LIBRARY_VIEW_SETTINGS) ?: return LibraryViewSettings()
+      return runCatching { libraryViewSettingsAdapter.fromJson(json) }.getOrNull() ?: LibraryViewSettings()
+    }
+
+    fun saveLibraryViewSettings(settings: LibraryViewSettings) =
+      store.putString(KEY_LIBRARY_VIEW_SETTINGS, libraryViewSettingsAdapter.toJson(settings))
+
     fun getLibraryGrouping(libraryId: String?): LibraryGrouping = getLibraryGroupings().groupingOf(libraryId)
 
     fun getLibraryGroupings(): Map<String, LibraryGrouping> = store.getPerItem(KEY_LIBRARY_GROUPINGS, libraryGroupingAdapter)
@@ -134,11 +145,13 @@ class LibraryPreferences
       private const val KEY_PREFERRED_LIBRARY_TYPE = "preferred_library_type"
       private const val KEY_PREFERRED_LIBRARY_ORDERING = "preferred_library_ordering"
       private const val KEY_HIDE_COMPLETED = "hide_completed"
+      private const val KEY_LIBRARY_VIEW_SETTINGS = "library_view_settings"
       private const val KEY_LEGACY_LIBRARY_GROUPING = "library_grouping"
       private const val KEY_LIBRARY_GROUPINGS = "library_groupings"
       private const val KEY_EPISODE_ORDERING = "episode_ordering"
 
       private val episodeOrderingEntryAdapter = moshi.adapter(EpisodeOrderingConfiguration::class.java)
       private val libraryGroupingAdapter = moshi.adapter(LibraryGrouping::class.java)
+      private val libraryViewSettingsAdapter = moshi.adapter(LibraryViewSettings::class.java)
     }
   }

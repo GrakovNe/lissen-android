@@ -233,6 +233,44 @@ class LibraryViewModelTest {
     private fun seqBook(sequence: String) =
       Book(id = sequence, subtitle = null, series = "Dune #$sequence", title = "Title $sequence", author = "Frank Herbert")
 
+    private fun stubSeriesBooks() {
+      every { preferences.getPreferredLibrary() } returns library
+      coEvery { mediaChannel.fetchSeriesItems("lib-1", any()) } returns OperationResult.Success(listOf(book("b1")))
+    }
+
+    @Test
+    fun `grid keeps one group open and reuses books after collapse`() {
+      stubSeriesBooks()
+
+      viewModel.toggleGroup(series("first"), exclusive = true)
+      viewModel.toggleGroup(series("second"), exclusive = true)
+      assertEquals(setOf("second"), viewModel.groups.value.expanded)
+
+      viewModel.toggleGroup(series("second"), exclusive = true)
+      assertTrue(
+        viewModel.groups.value.expanded
+          .isEmpty(),
+      )
+      viewModel.toggleGroup(series("first"), exclusive = true)
+      coVerify(exactly = 1) { mediaChannel.fetchSeriesItems("lib-1", "first") }
+    }
+
+    @Test
+    fun `list supports several open groups and changing layout only collapses them`() {
+      stubSeriesBooks()
+
+      viewModel.toggleGroup(series("first"))
+      viewModel.toggleGroup(series("second"))
+      assertEquals(setOf("first", "second"), viewModel.groups.value.expanded)
+
+      viewModel.collapseGroups()
+      assertTrue(
+        viewModel.groups.value.expanded
+          .isEmpty(),
+      )
+      assertEquals(setOf("first", "second"), viewModel.groups.value.books.keys)
+    }
+
     @Test
     fun `series books are exposed sorted by ascending series index`() {
       every { preferences.getPreferredLibrary() } returns library

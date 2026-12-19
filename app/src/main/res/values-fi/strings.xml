@@ -188,4 +188,8 @@
         <item quantity="one">%d tunti</item>
         <item quantity="other">%d tuntia</item>
     </plurals>
+    <string name="library_view_title">Näytä kirjasto</string>
+    <string name="library_view_grid">Ruudukkona</string>
+    <string name="library_view_list">Listana</string>
+    <string name="library_grid_collapse">Kutista</string>
 </resources>

@@ -120,4 +120,8 @@
         <item quantity="one">%d timme</item>
         <item quantity="other">%d timmar</item>
     </plurals>
+    <string name="library_view_title">Visa biblioteket som</string>
+    <string name="library_view_grid">Rutnät</string>
+    <string name="library_view_list">Lista</string>
+    <string name="library_grid_collapse">Fäll ihop</string>
 </resources>
