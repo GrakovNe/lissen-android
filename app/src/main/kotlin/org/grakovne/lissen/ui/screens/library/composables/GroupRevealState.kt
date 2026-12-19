@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -37,12 +38,20 @@ class GroupRevealState(
   var collapsingGroupId by mutableStateOf<String?>(null)
     private set
 
+  /** Library index of the tile whose group is shown, opening or closing. */
+  var groupIndex by mutableIntStateOf(0)
+    private set
+
   /** Call before the group is toggled in the view model. */
   fun onToggle(
     groupId: String,
+    index: Int,
     wasExpanded: Boolean,
   ) {
-    if (wasExpanded) collapse(groupId) else expand(groupId)
+    when (wasExpanded) {
+      true -> collapse(groupId)
+      false -> expand(groupId, index)
+    }
   }
 
   fun collapse(groupId: String?) {
@@ -59,10 +68,14 @@ class GroupRevealState(
     collapsingGroupId = null
   }
 
-  private fun expand(groupId: String) {
+  private fun expand(
+    groupId: String,
+    index: Int,
+  ) {
     // Tapped again while closing: open back up from where it is instead of starting over.
     val reopening = collapsingGroupId == groupId
     collapsingGroupId = null
+    groupIndex = index
     scope.launch(start = CoroutineStart.UNDISPATCHED) {
       if (!reopening) animation.snapTo(0f)
       animation.animateTo(1f, RevealSpec)

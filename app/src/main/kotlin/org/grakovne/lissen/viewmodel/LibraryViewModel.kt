@@ -25,7 +25,6 @@ import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.LibraryEntry
 import org.grakovne.lissen.domain.RecentBook
-import org.grakovne.lissen.domain.groupId
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
 import org.grakovne.lissen.persistence.preferences.SessionPreferences
 import org.grakovne.lissen.ui.screens.library.paging.LibraryDefaultPagingSource
@@ -162,6 +161,16 @@ class LibraryViewModel
     fun resetGroupExpansion() {
       _groups.value = LibraryGroupsState()
     }
+
+    private fun LibraryEntry.groupId(): String? =
+      when (this) {
+        is LibraryEntry.SeriesEntry -> id
+        is LibraryEntry.AuthorEntry -> id
+        is LibraryEntry.GenreEntry -> id
+        is LibraryEntry.NarratorEntry -> id
+        is LibraryEntry.PlaylistEntry -> id
+        is LibraryEntry.BookEntry -> null
+      }
 
     private fun alreadyResolved(groupId: String): Boolean = groupId in _groups.value.books || groupId in _groups.value.loading
 

@@ -49,14 +49,13 @@ fun BookComposable(
   grouping: LibraryGrouping = LibraryGrouping.NONE,
   viewSettings: LibraryViewSettings = LibraryViewSettings(),
   sequence: String? = null,
-  showAuthor: Boolean = grouping != LibraryGrouping.AUTHOR,
   leading: (@Composable () -> Unit)? = null,
 ) {
   LibraryItemRowComposable(
     coverItemId = book.id,
     title = book.title,
     gridTitle = sequence?.let { "$it. ${book.title}" } ?: book.title,
-    gridSubtitle = book.author.takeIf { showAuthor },
+    gridSubtitle = book.author.takeIf { grouping != LibraryGrouping.AUTHOR },
     viewSettings = viewSettings,
     testTag = "bookItem_${book.id}",
     imageLoader = imageLoader,

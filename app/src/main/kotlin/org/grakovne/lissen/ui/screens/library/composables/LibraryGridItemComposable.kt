@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
@@ -19,9 +20,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.grakovne.lissen.R
+import org.grakovne.lissen.ui.adaptive.isWideLayout
 
 /** Cells carry [LibraryGridItemPadding] themselves, so covers end up 16.dp apart. */
 val LibraryGridSpacing = 8.dp
@@ -29,11 +30,17 @@ val LibraryGridSpacing = 8.dp
 /** Same insets as a list row, so the ripple reaches past the cover instead of stopping at its edge. */
 val LibraryGridItemPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
 
-private val LibraryGridMinCellWidth = 100.dp
+@Composable
+@ReadOnlyComposable
+fun libraryGridColumns(): Int =
+  when (isWideLayout()) {
+    true -> LIBRARY_GRID_WIDE_COLUMNS
+    false -> LIBRARY_GRID_COLUMNS
+  }
 
-/** As many columns as fit, which is three on a typical phone. */
-fun libraryGridColumns(width: Dp): Int =
-  ((width + LibraryGridSpacing) / (LibraryGridMinCellWidth + LibraryGridSpacing)).toInt().coerceAtLeast(2)
+private const val LIBRARY_GRID_COLUMNS = 3
+
+private const val LIBRARY_GRID_WIDE_COLUMNS = 5
 
 @Composable
 fun LibraryGridItemComposable(

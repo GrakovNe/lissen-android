@@ -40,7 +40,6 @@ import org.grakovne.lissen.domain.LibraryEntry
 import org.grakovne.lissen.domain.LibraryViewSettings
 import org.grakovne.lissen.domain.LibraryViewType
 import org.grakovne.lissen.domain.PlaylistItem
-import org.grakovne.lissen.domain.groupId
 import org.grakovne.lissen.ui.navigation.AppNavigationService
 import org.grakovne.lissen.ui.screens.library.composables.placeholder.LibraryGridItemPlaceholderComposable
 import org.grakovne.lissen.viewmodel.LibraryGroupsState
@@ -79,14 +78,14 @@ class LibraryGridComposableTest {
       val reveal = rememberGroupRevealState()
 
       fun toggle(
-        entry: LibraryEntry,
+        id: String,
         index: Int,
         expansion: GridExpansion?,
       ) {
-        val id = entry.groupId() ?: return
         val wasExpanded = id in groups.expanded
         if (!wasExpanded) state.keepTileInPlace("library_item_$index", index, expansion)
-        if (animated) reveal.onToggle(id, wasExpanded)
+        reveal.onToggle(id, index, wasExpanded)
+        if (!animated) reveal.reset()
         groups = groups.copy(expanded = if (wasExpanded) emptySet() else setOf(id))
       }
 
@@ -98,7 +97,7 @@ class LibraryGridComposableTest {
         horizontalArrangement = Arrangement.spacedBy(LibraryGridSpacing),
       ) {
         items(2, span = { GridItemSpan(maxLineSpan) }) {}
-        val expansion = library.gridExpansion(groups.expanded.singleOrNull() ?: reveal.collapsingGroupId, columns)
+        val expansion = library.gridExpansion(groups.expanded.singleOrNull() ?: reveal.collapsingGroupId, reveal.groupIndex, columns)
 
         fun libraryEntries(
           from: Int,
@@ -118,14 +117,21 @@ class LibraryGridComposableTest {
                 books = groups.books[entry.id].orEmpty(),
                 imageLoader = imageLoader,
                 navController = navController,
-                onToggle = { toggle(entry, index, expansion) },
+                onToggle = { toggle(entry.id, index, expansion) },
                 onPrefetch = {},
                 viewSettings = grid,
               )
             }
 
             is LibraryEntry.PlaylistEntry -> {
-              PlaylistComposable(entry, entry.id in groups.expanded, imageLoader, navController, { toggle(entry, index, expansion) }, grid)
+              PlaylistComposable(
+                entry,
+                entry.id in groups.expanded,
+                imageLoader,
+                navController,
+                { toggle(entry.id, index, expansion) },
+                grid,
+              )
             }
 
             else -> {
@@ -136,7 +142,7 @@ class LibraryGridComposableTest {
 
         libraryEntries(0, expansion?.rowEnd ?: library.itemCount)
         expansion?.let {
-          expandedGroup(it, columns, groups, state, reveal, imageLoader, navController, onCollapse = { toggle(it.group, it.index, it) })
+          expandedGroup(it, columns, groups, state, reveal, imageLoader, navController, onCollapse = { toggle(it.groupId, it.index, it) })
           libraryEntries(it.rowEnd, library.itemCount)
         }
       }
@@ -160,7 +166,7 @@ class LibraryGridComposableTest {
     assertEquals(first.left, composeRule.onNodeWithTag("bookItem_before").getUnclippedBoundsInRoot().left)
     assertTrue(composeRule.onNodeWithTag("bookItem_next").getUnclippedBoundsInRoot().top > first.bottom)
     composeRule.onAllNodesWithText("Dune").assertCountEquals(1)
-    composeRule.onAllNodesWithText("Frank Herbert").assertCountEquals(4)
+    composeRule.onAllNodesWithText("Frank Herbert").assertCountEquals(6)
     composeRule.onNodeWithText("1. Book 1").performClick()
     verify { navController.showPlayer("1", "Book 1", null) }
 

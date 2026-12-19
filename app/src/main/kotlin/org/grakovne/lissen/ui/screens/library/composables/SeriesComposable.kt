@@ -58,8 +58,6 @@ fun SeriesBooks(
 ) {
   val sequences = books.mapIndexed { index, book -> book.seriesSequence(series.title) ?: "${index + 1}" }
   val widthReserve = "0".repeat(sequences.maxOfOrNull { sequence -> sequence.length } ?: 1)
-  // The grid names a shared author once, above the books.
-  val showAuthor = series.commonAuthor(books) == null
 
   books.forEachIndexed { index, book ->
     BookComposable(
@@ -69,17 +67,10 @@ fun SeriesBooks(
       grouping = LibraryGrouping.SERIES,
       viewSettings = viewSettings,
       sequence = sequences[index],
-      showAuthor = showAuthor,
       leading = { SeriesSequenceLabel(number = sequences[index], widthReserve = widthReserve) },
     )
   }
 }
-
-/** The series author when every loaded book is theirs. */
-fun LibraryEntry.SeriesEntry.commonAuthor(books: List<Book>): String? =
-  author
-    ?.takeIf { it.isNotBlank() }
-    ?.takeIf { author -> books.all { it.author?.trim().equals(author.trim(), ignoreCase = true) } }
 
 @Composable
 private fun SeriesSequenceLabel(

@@ -13,7 +13,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -45,11 +45,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -80,7 +78,6 @@ import org.grakovne.lissen.domain.LibraryEntry
 import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.domain.LibraryViewType
 import org.grakovne.lissen.domain.RecentBook
-import org.grakovne.lissen.domain.groupId
 import org.grakovne.lissen.ui.components.withScrollbar
 import org.grakovne.lissen.ui.extensions.withMinimumTime
 import org.grakovne.lissen.ui.navigation.AppNavigationService
@@ -160,21 +157,22 @@ fun LibraryScreen(
   val viewSettings by settingsViewModel.libraryViewSettings.collectAsState()
   val gridEnabled = viewSettings.type == LibraryViewType.GRID
   val groupReveal = rememberGroupRevealState()
-  // Published from the layout below, which knows the width the columns come from.
-  var gridColumns by remember { mutableIntStateOf(1) }
+  val columns = if (gridEnabled) libraryGridColumns() else 1
 
-  fun gridExpansion(columns: Int = gridColumns): GridExpansion? =
-    library.gridExpansion(groups.expanded.singleOrNull() ?: groupReveal.collapsingGroupId, columns).takeIf { gridEnabled }
+  fun gridExpansion(): GridExpansion? =
+    library
+      .gridExpansion(groups.expanded.singleOrNull() ?: groupReveal.collapsingGroupId, groupReveal.groupIndex, columns)
+      .takeIf { gridEnabled }
 
   fun toggleGroup(
     entry: LibraryEntry,
+    groupId: String,
     index: Int,
   ) {
-    val groupId = entry.groupId() ?: return
     if (gridEnabled) {
       val wasExpanded = groupId in groups.expanded
       if (!wasExpanded) libraryListState.keepTileInPlace("library_item_$index", index, gridExpansion())
-      groupReveal.onToggle(groupId, wasExpanded)
+      groupReveal.onToggle(groupId, index, wasExpanded)
     }
     libraryViewModel.toggleGroup(entry, exclusive = gridEnabled)
   }
@@ -439,7 +437,7 @@ fun LibraryScreen(
         .systemBarsPadding()
         .fillMaxSize(),
     content = { innerPadding ->
-      BoxWithConstraints(
+      Box(
         modifier =
           Modifier
             .padding(innerPadding)
@@ -447,9 +445,6 @@ fun LibraryScreen(
             .pullRefresh(pullRefreshState)
             .fillMaxSize(),
       ) {
-        val columns = if (gridEnabled) libraryGridColumns(maxWidth - LIBRARY_HORIZONTAL_PADDING * 2) else 1
-        SideEffect { gridColumns = columns }
-
         val showScrollbar by remember {
           derivedStateOf {
             val scrolledDown = libraryListState.firstVisibleItemIndex > 0 || libraryListState.firstVisibleItemScrollOffset > 0
@@ -477,7 +472,7 @@ fun LibraryScreen(
                 ignoreItems = listOf("recent_books", "library_title"),
                 columns = columns,
               ),
-          contentPadding = PaddingValues(horizontal = LIBRARY_HORIZONTAL_PADDING),
+          contentPadding = PaddingValues(horizontal = 16.dp),
           horizontalArrangement = Arrangement.spacedBy(LibraryGridSpacing),
         ) {
           item(key = "recent_books", span = { GridItemSpan(maxLineSpan) }) {
@@ -585,7 +580,7 @@ fun LibraryScreen(
             }
 
             else -> {
-              val expansion = gridExpansion(columns)
+              val expansion = gridExpansion()
 
               fun libraryEntries(
                 from: Int,
@@ -611,7 +606,7 @@ fun LibraryScreen(
                       books = groups.books[entry.id].orEmpty(),
                       imageLoader = imageLoader,
                       navController = navController,
-                      onToggle = { toggleGroup(entry, index) },
+                      onToggle = { toggleGroup(entry, entry.id, index) },
                       viewSettings = viewSettings,
                       onPrefetch = { libraryViewModel.prefetchGroup(entry) },
                     )
@@ -625,7 +620,7 @@ fun LibraryScreen(
                       books = groups.books[entry.id].orEmpty(),
                       imageLoader = imageLoader,
                       navController = navController,
-                      onToggle = { toggleGroup(entry, index) },
+                      onToggle = { toggleGroup(entry, entry.id, index) },
                       viewSettings = viewSettings,
                       onPrefetch = { libraryViewModel.prefetchGroup(entry) },
                     )
@@ -639,7 +634,7 @@ fun LibraryScreen(
                       books = groups.books[entry.id].orEmpty(),
                       imageLoader = imageLoader,
                       navController = navController,
-                      onToggle = { toggleGroup(entry, index) },
+                      onToggle = { toggleGroup(entry, entry.id, index) },
                       viewSettings = viewSettings,
                     )
                   }
@@ -652,7 +647,7 @@ fun LibraryScreen(
                       books = groups.books[entry.id].orEmpty(),
                       imageLoader = imageLoader,
                       navController = navController,
-                      onToggle = { toggleGroup(entry, index) },
+                      onToggle = { toggleGroup(entry, entry.id, index) },
                       viewSettings = viewSettings,
                     )
                   }
@@ -663,7 +658,7 @@ fun LibraryScreen(
                       expanded = entry.id in groups.expanded,
                       imageLoader = imageLoader,
                       navController = navController,
-                      onToggle = { toggleGroup(entry, index) },
+                      onToggle = { toggleGroup(entry, entry.id, index) },
                       viewSettings = viewSettings,
                     )
                   }
@@ -681,7 +676,7 @@ fun LibraryScreen(
                   reveal = groupReveal,
                   imageLoader = imageLoader,
                   navController = navController,
-                  onCollapse = { toggleGroup(it.group, it.index) },
+                  onCollapse = { toggleGroup(it.group, it.groupId, it.index) },
                 )
                 libraryEntries(it.rowEnd, library.itemCount)
               }
@@ -773,4 +768,3 @@ internal suspend fun refreshLibraryContent(
 }
 
 private val RECENT_SECTION_SPACING = 14.dp
-private val LIBRARY_HORIZONTAL_PADDING = 16.dp

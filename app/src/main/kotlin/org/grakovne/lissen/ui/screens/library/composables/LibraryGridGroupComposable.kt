@@ -38,7 +38,6 @@ import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.domain.LibraryEntry
 import org.grakovne.lissen.domain.LibraryViewSettings
 import org.grakovne.lissen.domain.LibraryViewType
-import org.grakovne.lissen.domain.groupId
 import org.grakovne.lissen.ui.navigation.AppNavigationService
 import org.grakovne.lissen.viewmodel.LibraryGroupsState
 
@@ -56,10 +55,10 @@ data class GridExpansion(
 
 fun LazyPagingItems<LibraryEntry>.gridExpansion(
   groupId: String?,
+  index: Int,
   columns: Int,
 ): GridExpansion? {
   groupId ?: return null
-  val index = itemSnapshotList.indexOfFirst { it?.groupId() == groupId }
   val group = itemSnapshotList.getOrNull(index) ?: return null
   val column = index % columns
   return GridExpansion(groupId, group, index, column, rowEnd = minOf(index - column + columns, itemCount))
@@ -83,7 +82,7 @@ fun LazyGridScope.expandedGroup(
     Box(Modifier.testTag("groupBar_$id").reveal(reveal)) {
       ExpandedGroupHeader(
         expansion = expansion,
-        author = (expansion.group as? LibraryEntry.SeriesEntry)?.commonAuthor(groups.books[id].orEmpty()),
+        author = (expansion.group as? LibraryEntry.SeriesEntry)?.author,
         columns = columns,
         pinned = pinned,
         onCollapse = {
@@ -94,16 +93,16 @@ fun LazyGridScope.expandedGroup(
     }
   }
 
-  item(key = "group_items_$id", span = { GridItemSpan(maxLineSpan) }) {
+  item(key = expansion.itemsKey, span = { GridItemSpan(maxLineSpan) }) {
     // animateContentSize covers books that arrive after the group has opened: the loader grows into them.
     Column(Modifier.testTag("groupBooks_$id").reveal(reveal).animateContentSize()) {
-      ExpandedGroupItems(expansion.group, groups, columns, imageLoader, navController)
+      ExpandedGroupItems(expansion, groups, columns, imageLoader, navController)
       HorizontalDivider(Modifier.padding(vertical = 8.dp))
     }
   }
 
   // Ends the sticky header at the group boundary.
-  stickyHeader(key = "group_end_$id") { Spacer(Modifier) }
+  stickyHeader(key = expansion.endKey) { Spacer(Modifier) }
 }
 
 /** After closing from a pinned header, brings back the tile the group was opened from. */
@@ -125,28 +124,35 @@ fun LazyGridState.keepTileInPlace(
 ) {
   if (expansion == null || index < expansion.rowEnd) return
   val tile = layoutInfo.visibleItemsInfo.firstOrNull { it.key == tileKey } ?: return
-  requestScrollToItem(tile.index - EXPANSION_ITEM_COUNT, -tile.offset.y)
+  requestScrollToItem(tile.index - expansion.itemKeys.size, -tile.offset.y)
 }
 
 private val GridExpansion.headerKey: String
   get() = "group_header_$groupId"
 
-/** The header, the books and the end marker that [expandedGroup] adds to the grid. */
-private const val EXPANSION_ITEM_COUNT = 3
+private val GridExpansion.itemsKey: String
+  get() = "group_items_$groupId"
+
+private val GridExpansion.endKey: String
+  get() = "group_end_$groupId"
+
+/** What [expandedGroup] adds to the grid, in order. */
+private val GridExpansion.itemKeys: List<String>
+  get() = listOf(headerKey, itemsKey, endKey)
 
 @Composable
 private fun ExpandedGroupItems(
-  group: LibraryEntry,
+  expansion: GridExpansion,
   groups: LibraryGroupsState,
   columns: Int,
   imageLoader: ImageLoader,
   navController: AppNavigationService,
 ) {
-  val books = groups.books[group.groupId()].orEmpty()
-  val loading = group.groupId() in groups.loading
+  val books = groups.books[expansion.groupId].orEmpty()
+  val loading = expansion.groupId in groups.loading
   val grid = LibraryViewSettings(type = LibraryViewType.GRID)
 
-  when (group) {
+  when (val group = expansion.group) {
     is LibraryEntry.SeriesEntry -> {
       GridItems(loading, books, columns) { SeriesBooks(group, it, imageLoader, navController, grid) }
     }
