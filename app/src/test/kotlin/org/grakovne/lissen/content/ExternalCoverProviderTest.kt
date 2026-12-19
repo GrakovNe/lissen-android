@@ -11,7 +11,6 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkConstructor
-import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.spyk
 import io.mockk.unmockkAll
@@ -19,6 +18,7 @@ import io.mockk.verify
 import org.grakovne.lissen.R
 import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
+import org.grakovne.lissen.content.cache.common.inSrgb
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertSame
@@ -34,7 +34,6 @@ class ExternalCoverProviderTest {
     mockk<Context> {
       every { applicationContext } returns this@mockk
       every { resources } returns this@ExternalCoverProviderTest.resources
-      every { cacheDir } returns File("build/tmp/external-cover-test")
     }
 
   private lateinit var provider: ExternalCoverProvider
@@ -49,8 +48,16 @@ class ExternalCoverProviderTest {
         every { getLissenMediaProvider() } returns mediaProvider
       }
 
-    mockkObject(SrgbCovers)
-    every { SrgbCovers.normalize(any(), any()) } answers { firstArg() }
+    every {
+      EntryPointAccessors.fromApplication(context, ShortTermCacheStorageEntryPoint::class.java)
+    } returns
+      mockk<ShortTermCacheStorageEntryPoint> {
+        every { getShortTermCacheStorageProperties() } returns
+          mockk { every { provideSrgbCoverPath(any()) } answers { File(firstArg<File>().path + ".srgb") } }
+      }
+
+    mockkStatic("org.grakovne.lissen.content.cache.common.ImageColorSpaceKt")
+    every { any<File>().inSrgb(any()) } answers { firstArg() }
 
     provider = spyk(ExternalCoverProvider())
     every { provider.context } returns context
@@ -117,7 +124,7 @@ class ExternalCoverProviderTest {
     val coverFile = File(dir, "wide-gamut").apply { writeText("jpeg") }
     val srgbFile = File(dir, "srgb").apply { writeText("jpeg") }
     coEvery { mediaProvider.fetchBookCover("book-1") } returns OperationResult.Success(coverFile)
-    every { SrgbCovers.normalize(coverFile, any()) } returns srgbFile
+    every { coverFile.inSrgb(any()) } returns srgbFile
 
     mockkStatic(ParcelFileDescriptor::class)
     every { ParcelFileDescriptor.open(any(), any()) } returns mockk()

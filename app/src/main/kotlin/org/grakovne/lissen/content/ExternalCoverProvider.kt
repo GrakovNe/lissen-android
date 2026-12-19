@@ -14,7 +14,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.grakovne.lissen.BuildConfig
 import org.grakovne.lissen.R
+import org.grakovne.lissen.content.cache.common.inSrgb
 import org.grakovne.lissen.content.cache.temporary.GroupCoverProvider
+import org.grakovne.lissen.content.cache.temporary.ShortTermCacheStorageProperties
 import java.io.File
 
 @EntryPoint
@@ -29,11 +31,16 @@ interface GroupCoverProviderEntryPoint {
   fun getGroupCoverProvider(): GroupCoverProvider
 }
 
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+interface ShortTermCacheStorageEntryPoint {
+  fun getShortTermCacheStorageProperties(): ShortTermCacheStorageProperties
+}
+
 class ExternalCoverProvider : FileProvider() {
   companion object {
     const val BOOK_PATH = "book"
     const val GROUP_PATH = "group"
-    private const val SRGB_COVER_FOLDER = "srgb_covers"
 
     fun bookCoverUri(bookId: String) = "content://${BuildConfig.APPLICATION_ID}.cover/$BOOK_PATH/$bookId".toUri()
 
@@ -60,6 +67,14 @@ class ExternalCoverProvider : FileProvider() {
       return EntryPointAccessors
         .fromApplication(appContext, GroupCoverProviderEntryPoint::class.java)
         .getGroupCoverProvider()
+    }
+
+  private val cacheProperties: ShortTermCacheStorageProperties
+    get() {
+      val appContext = requireNotNull(context).applicationContext
+      return EntryPointAccessors
+        .fromApplication(appContext, ShortTermCacheStorageEntryPoint::class.java)
+        .getShortTermCacheStorageProperties()
     }
 
   override fun openAssetFile(
@@ -112,10 +127,7 @@ class ExternalCoverProvider : FileProvider() {
     }
   }
 
-  private fun File.inSrgb(): File {
-    val cacheDir = context?.cacheDir ?: return this
-    return SrgbCovers.normalize(this, cacheDir.resolve(SRGB_COVER_FOLDER))
-  }
+  private fun File.inSrgb(): File = inSrgb(cacheProperties.provideSrgbCoverPath(this))
 
   private fun fallbackCover(): AssetFileDescriptor? = context?.resources?.openRawResourceFd(R.raw.cover_fallback_png)
 

@@ -48,11 +48,11 @@ class CachedCoverProvider
       }
     }
 
-    fun clearCache() =
-      properties
-        .provideCoverCacheFolder()
-        .deleteRecursively()
-        .also { Timber.d("Clear cover short-term cache") }
+    fun clearCache() {
+      properties.provideCoverCacheFolder().deleteRecursively()
+      properties.provideSrgbCoverCacheFolder().deleteRecursively()
+      Timber.d("Clear cover short-term cache")
+    }
 
     private suspend fun fetchCachedCover(itemId: String): File? =
       withContext(Dispatchers.IO) {
