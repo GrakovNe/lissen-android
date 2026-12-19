@@ -17,8 +17,8 @@ import org.grakovne.lissen.common.LibraryOrderingConfiguration
 import org.grakovne.lissen.common.effectiveIn
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.domain.Library
-import org.grakovne.lissen.domain.LibraryGridSettings
 import org.grakovne.lissen.domain.LibraryType
+import org.grakovne.lissen.domain.LibraryViewSettings
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
 import timber.log.Timber
 import javax.inject.Inject
@@ -44,8 +44,8 @@ class LibrarySettingsViewModel
 
     val hideCompleted = library.hideCompletedFlow
 
-    val libraryGridSettings: StateFlow<LibraryGridSettings> =
-      library.libraryGridSettingsFlow.stateIn(viewModelScope, SharingStarted.Eagerly, library.getLibraryGridSettings())
+    val libraryViewSettings: StateFlow<LibraryViewSettings> =
+      library.libraryViewSettingsFlow.stateIn(viewModelScope, SharingStarted.Eagerly, library.getLibraryViewSettings())
 
     val libraryGrouping: Flow<LibraryGrouping> =
       combine(library.libraryGroupingFlow, library.preferredLibraryTypeFlow) { grouping, type -> grouping.effectiveIn(type) }
@@ -92,9 +92,9 @@ class LibrarySettingsViewModel
       library.saveHideCompleted(library.getHideCompleted().not())
     }
 
-    fun preferLibraryGridSettings(settings: LibraryGridSettings) {
-      Timber.d("User action: preferLibraryGridSettings $settings")
-      library.saveLibraryGridSettings(settings)
+    fun preferLibraryViewSettings(settings: LibraryViewSettings) {
+      Timber.d("User action: preferLibraryViewSettings $settings")
+      library.saveLibraryViewSettings(settings)
     }
 
     fun preferLibraryGrouping(grouping: LibraryGrouping) {

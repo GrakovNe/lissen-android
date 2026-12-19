@@ -25,6 +25,7 @@ import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.LibraryEntry
 import org.grakovne.lissen.domain.RecentBook
+import org.grakovne.lissen.domain.groupId
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
 import org.grakovne.lissen.persistence.preferences.SessionPreferences
 import org.grakovne.lissen.ui.screens.library.paging.LibraryDefaultPagingSource
@@ -123,10 +124,10 @@ class LibraryViewModel
     }
 
     fun toggleGroup(
-      entry: LibraryEntry.Group,
+      entry: LibraryEntry,
       exclusive: Boolean = false,
     ) {
-      val groupId = entry.id
+      val groupId = entry.groupId() ?: return
       Timber.d("User action: toggleGroup $groupId")
 
       when (groupId in _groups.value.expanded) {
@@ -141,8 +142,8 @@ class LibraryViewModel
       }
     }
 
-    fun prefetchGroup(entry: LibraryEntry.Group) {
-      val groupId = entry.id
+    fun prefetchGroup(entry: LibraryEntry) {
+      val groupId = entry.groupId() ?: return
       if (alreadyResolved(groupId)) {
         return
       }
@@ -164,8 +165,8 @@ class LibraryViewModel
 
     private fun alreadyResolved(groupId: String): Boolean = groupId in _groups.value.books || groupId in _groups.value.loading
 
-    private suspend fun fetchGroupBooks(entry: LibraryEntry.Group) {
-      val groupId = entry.id
+    private suspend fun fetchGroupBooks(entry: LibraryEntry) {
+      val groupId = entry.groupId() ?: return
       if (entry is LibraryEntry.PlaylistEntry || alreadyResolved(groupId)) {
         return
       }
@@ -180,6 +181,7 @@ class LibraryViewModel
           is LibraryEntry.GenreEntry -> mediaChannel.fetchGenreBooks(libraryId = libraryId, genre = entry.name)
           is LibraryEntry.NarratorEntry -> mediaChannel.fetchNarratorBooks(libraryId = libraryId, narrator = entry.name)
           is LibraryEntry.PlaylistEntry -> null
+          is LibraryEntry.BookEntry -> null
         }
 
       result?.fold(

@@ -2,8 +2,9 @@ package org.grakovne.lissen.ui.screens.library.composables
 
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -18,13 +19,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
@@ -33,13 +34,15 @@ import coil3.ImageLoader
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.flowOf
-import org.grakovne.lissen.R
 import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.LibraryEntry
-import org.grakovne.lissen.domain.LibraryGridSettings
+import org.grakovne.lissen.domain.LibraryViewSettings
+import org.grakovne.lissen.domain.LibraryViewType
 import org.grakovne.lissen.domain.PlaylistItem
+import org.grakovne.lissen.domain.groupId
 import org.grakovne.lissen.ui.navigation.AppNavigationService
+import org.grakovne.lissen.ui.screens.library.composables.placeholder.LibraryGridItemPlaceholderComposable
 import org.grakovne.lissen.viewmodel.LibraryGroupsState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -59,38 +62,83 @@ class LibraryGridComposableTest {
 
   private fun book(id: String) = Book(id, null, "Dune #$id", "Book $id", "Frank Herbert")
 
+  /** Wires the grid the way LibraryScreen does: library tiles, and the opened group after its row. */
   private fun showGrid(
     entries: List<LibraryEntry>,
     books: List<Book> = listOf(book("1"), book("2")),
-    settings: LibraryGridSettings = LibraryGridSettings(enabled = true),
+    columns: Int = 3,
+    animated: Boolean = false,
   ) {
     val pager = flowOf(PagingData.from(entries))
     var groups by mutableStateOf(LibraryGroupsState(books = mapOf(series.id to books)))
+    val grid = LibraryViewSettings(LibraryViewType.GRID)
 
     composeRule.setContent {
       val library = pager.collectAsLazyPagingItems()
       val state = rememberLazyGridState()
+      val reveal = rememberGroupRevealState()
+
+      fun toggle(
+        entry: LibraryEntry,
+        index: Int,
+        expansion: GridExpansion?,
+      ) {
+        val id = entry.groupId() ?: return
+        val wasExpanded = id in groups.expanded
+        if (!wasExpanded) state.keepTileInPlace("library_item_$index", index, expansion)
+        if (animated) reveal.onToggle(id, wasExpanded)
+        groups = groups.copy(expanded = if (wasExpanded) emptySet() else setOf(id))
+      }
+
       LazyVerticalGrid(
-        columns = GridCells.Fixed(settings.columns),
+        columns = GridCells.Fixed(columns),
         state = state,
         modifier = Modifier.testTag("libraryGrid").width(360.dp).height(540.dp),
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(LibraryGridSpacing),
       ) {
         items(2, span = { GridItemSpan(maxLineSpan) }) {}
-        libraryItems(
-          library = library,
-          grouping = LibraryGrouping.SERIES,
-          settings = settings,
-          groups = groups,
-          state = state,
-          imageLoader = imageLoader,
-          navController = navController,
-          onToggle = { group ->
-            groups = groups.copy(expanded = if (group.id in groups.expanded) emptySet() else setOf(group.id))
-          },
-          onPrefetch = {},
-        )
+        val expansion = library.gridExpansion(groups.expanded.singleOrNull() ?: reveal.collapsingGroupId, columns)
+
+        fun libraryEntries(
+          from: Int,
+          until: Int,
+        ) = items(count = until - from, key = { "library_item_${from + it}" }) { offset ->
+          val index = from + offset
+          when (val entry = library[index] ?: return@items) {
+            is LibraryEntry.BookEntry -> {
+              BookComposable(entry.book, imageLoader, navController, viewSettings = grid)
+            }
+
+            is LibraryEntry.SeriesEntry -> {
+              SeriesComposable(
+                series = entry,
+                expanded = entry.id in groups.expanded,
+                loading = false,
+                books = groups.books[entry.id].orEmpty(),
+                imageLoader = imageLoader,
+                navController = navController,
+                onToggle = { toggle(entry, index, expansion) },
+                onPrefetch = {},
+                viewSettings = grid,
+              )
+            }
+
+            is LibraryEntry.PlaylistEntry -> {
+              PlaylistComposable(entry, entry.id in groups.expanded, imageLoader, navController, { toggle(entry, index, expansion) }, grid)
+            }
+
+            else -> {
+              Unit
+            }
+          }
+        }
+
+        libraryEntries(0, expansion?.rowEnd ?: library.itemCount)
+        expansion?.let {
+          expandedGroup(it, columns, groups, state, reveal, imageLoader, navController, onCollapse = { toggle(it.group, it.index, it) })
+          libraryEntries(it.rowEnd, library.itemCount)
+        }
       }
     }
   }
@@ -135,7 +183,7 @@ class LibraryGridComposableTest {
   fun longSeriesCanBeCollapsedFromThePinnedHeader() {
     showGrid(listOf(before, series, after), books = (1..50).map { book(it.toString()) })
     composeRule.onNodeWithTag("seriesItem_dune").performClick()
-    composeRule.onNodeWithTag("libraryGrid").performScrollToIndex(28)
+    composeRule.onNodeWithTag("libraryGrid").performScrollToNode(hasTestTag("bookItem_40"))
     composeRule.onNodeWithTag("seriesItem_dune").assertDoesNotExist()
     composeRule.onNodeWithText("Dune").assertIsDisplayed()
     composeRule.onNodeWithTag("collapseGroup_dune").performClick()
@@ -149,7 +197,7 @@ class LibraryGridComposableTest {
     showGrid(listOf(before, series, after, next) + tail, books = (1..30).map { book(it.toString()) })
 
     composeRule.onNodeWithTag("seriesItem_dune").performClick()
-    composeRule.onNodeWithTag("libraryGrid").performScrollToIndex(33)
+    composeRule.onNodeWithTag("libraryGrid").performScrollToNode(hasTestTag("bookItem_30"))
     composeRule.onNodeWithTag("seriesItem_other").performClick()
 
     composeRule.onNodeWithTag("seriesItem_other").assertIsDisplayed()
@@ -158,38 +206,123 @@ class LibraryGridComposableTest {
   }
 
   @Test
-  fun coversOnlyKeepAccessibleNamesAndPlaylistEpisodeNavigation() {
+  fun playlistEpisodesShowTitlesAndOpenTheEpisode() {
     val episode = PlaylistItem.EpisodeItem(book("podcast"), "episode", "A story")
     val playlist = LibraryEntry.PlaylistEntry("playlist", "Stories", listOf(episode))
-    showGrid(
-      entries = listOf(before, playlist),
-      settings = LibraryGridSettings(enabled = true, columns = 4, showTitles = false),
-    )
-    composeRule.onNodeWithText("Stories").assertDoesNotExist()
-    composeRule.onNodeWithText("Book before").assertDoesNotExist()
-    composeRule.onNodeWithContentDescription("Stories").performClick()
-    composeRule.onNodeWithContentDescription("A story").performClick()
+    showGrid(entries = listOf(before, playlist), columns = 4)
+    composeRule.onNodeWithText("Book before").assertIsDisplayed()
+    composeRule.onNodeWithText("Stories").performClick()
+    composeRule.onNodeWithText("A story").performClick()
     verify { navController.showPlayer("podcast", "Book podcast", null, chapterId = "episode") }
   }
 
   @Test
-  fun gridOptionsAreOnlyShownInGridMode() {
-    var settings by mutableStateOf(LibraryGridSettings.Default)
+  fun expandedBooksLineUpWithTheLibraryCovers() {
+    showGrid(listOf(before, series, after))
+    composeRule.onNodeWithTag("seriesItem_dune").performClick()
+
+    val expanded = composeRule.onNodeWithTag("bookItem_2").getUnclippedBoundsInRoot()
+    val tile = composeRule.onNodeWithTag("seriesItem_dune").getUnclippedBoundsInRoot()
+    assertEquals(tile.left.value, expanded.left.value, 1f)
+    assertEquals((tile.right - tile.left).value, (expanded.right - expanded.left).value, 1f)
+  }
+
+  @Test
+  fun openingAStackInTheBottomRowDoesNotMoveTheScreen() {
+    val head = (1..6).map { LibraryEntry.BookEntry(book("head$it")) }
+    val tail = (1..30).map { LibraryEntry.BookEntry(book("tail$it")) }
+    showGrid(head + listOf(before, series, after) + tail)
+
+    val tile = composeRule.onNodeWithTag("seriesItem_dune")
+    val original = tile.getUnclippedBoundsInRoot()
+    tile.performClick()
+
+    assertEquals(original, tile.getUnclippedBoundsInRoot())
+    composeRule.onNodeWithTag("bookItem_head1").assertIsDisplayed()
+  }
+
+  private fun height(tag: String) =
+    composeRule
+      .onNodeWithTag(tag)
+      .fetchSemanticsNode()
+      .size.height
+      .toFloat()
+
+  private fun openAnimatedStack(): Pair<Float, Float> {
+    showGrid(listOf(before, series, after), animated = true)
+    composeRule.onNodeWithTag("seriesItem_dune").performClick()
+    composeRule.waitForIdle()
+    return height("groupBar_dune") to height("groupBooks_dune")
+  }
+
+  @Test
+  fun barAndBooksOpenTogether() {
+    showGrid(listOf(before, series, after), animated = true)
+    composeRule.mainClock.autoAdvance = false
+    composeRule.onNodeWithTag("seriesItem_dune").performClick()
+    composeRule.mainClock.advanceTimeByFrame()
+    assertEquals(0f, height("groupBar_dune"), 1f)
+    assertEquals(0f, height("groupBooks_dune"), 1f)
+
+    composeRule.mainClock.advanceTimeBy(120)
+    val bar = height("groupBar_dune")
+    val books = height("groupBooks_dune")
+
+    composeRule.mainClock.advanceTimeBy(2_000)
+    val openedBar = bar / height("groupBar_dune")
+    assertTrue("opening should be under way, was $openedBar", openedBar in 0.05f..0.95f)
+    assertEquals(openedBar, books / height("groupBooks_dune"), 0.02f)
+  }
+
+  @Test
+  fun barAndBooksCloseAsOnePieceAndNothingIsLeftBehind() {
+    val (fullBar, fullBooks) = openAnimatedStack()
+    composeRule.mainClock.autoAdvance = false
+    composeRule.onNodeWithTag("seriesItem_dune").performClick()
+    composeRule.mainClock.advanceTimeBy(120)
+
+    val bar = height("groupBar_dune") / fullBar
+    val books = height("groupBooks_dune") / fullBooks
+    assertTrue("closing should be under way, was $bar", bar in 0.05f..0.95f)
+    assertEquals(bar, books, 0.02f)
+
+    composeRule.mainClock.advanceTimeBy(2_000)
+    composeRule.onNodeWithTag("groupBar_dune").assertDoesNotExist()
+    composeRule.onNodeWithTag("groupBooks_dune").assertDoesNotExist()
+    composeRule.onNodeWithTag("bookItem_1").assertDoesNotExist()
+  }
+
+  @Test
+  fun tappingAgainWhileClosingOpensFromWhereItIs() {
+    val (_, fullBooks) = openAnimatedStack()
+    composeRule.mainClock.autoAdvance = false
+    val tile = composeRule.onNodeWithTag("seriesItem_dune")
+    tile.performClick()
+    composeRule.mainClock.advanceTimeBy(120)
+    val closing = height("groupBooks_dune")
+
+    tile.performClick()
+    composeRule.mainClock.advanceTimeByFrame()
+    assertTrue("reopened at ${height("groupBooks_dune")} after closing to $closing", height("groupBooks_dune") >= closing * 0.9f)
+
+    composeRule.mainClock.advanceTimeBy(2_000)
+    assertEquals(fullBooks, height("groupBooks_dune"), 1f)
+    composeRule.onNodeWithTag("bookItem_1").assertIsDisplayed()
+  }
+
+  @Test
+  fun placeholderTakesTheSameSpaceAsATile() {
     composeRule.setContent {
-      Column {
-        LibraryGridSettingsComposable(settings = settings, onChanged = { settings = it })
+      Row(Modifier.width(240.dp)) {
+        Box(Modifier.weight(1f).testTag("tile")) {
+          LibraryGridItemComposable("Dune", "Frank Herbert", "tileItem", onClick = {}) { Box(it) }
+        }
+        Box(Modifier.weight(1f).testTag("placeholder")) { LibraryGridItemPlaceholderComposable() }
       }
     }
 
-    val toggle = composeRule.onNodeWithText(context.getString(R.string.library_grid_view))
-    val columns = composeRule.onNodeWithText(context.getString(R.string.library_grid_columns))
-    columns.assertDoesNotExist()
-    toggle.performClick()
-    columns.performClick()
-    composeRule.onNodeWithText("4").performClick()
-    composeRule.onNodeWithText(context.getString(R.string.library_grid_show_titles)).performClick()
-    toggle.performClick()
-    columns.assertDoesNotExist()
-    composeRule.runOnIdle { assertEquals(LibraryGridSettings(enabled = false, columns = 4, showTitles = false), settings) }
+    val tile = composeRule.onNodeWithTag("tile").fetchSemanticsNode().size
+    val placeholder = composeRule.onNodeWithTag("placeholder").fetchSemanticsNode().size
+    assertEquals(tile, placeholder)
   }
 }

@@ -12,7 +12,7 @@ import coil3.ImageLoader
 import org.grakovne.lissen.R
 import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.domain.LibraryEntry
-import org.grakovne.lissen.domain.LibraryGridSettings
+import org.grakovne.lissen.domain.LibraryViewSettings
 import org.grakovne.lissen.domain.PlaylistItem
 import org.grakovne.lissen.ui.navigation.AppNavigationService
 
@@ -23,7 +23,7 @@ fun PlaylistComposable(
   imageLoader: ImageLoader,
   navController: AppNavigationService,
   onToggle: () -> Unit,
-  gridSettings: LibraryGridSettings = LibraryGridSettings.Default,
+  viewSettings: LibraryViewSettings = LibraryViewSettings(),
 ) {
   LibraryGroupComposable(
     groupId = playlist.id,
@@ -34,49 +34,59 @@ fun PlaylistComposable(
     loading = false,
     items = playlist.items,
     onToggle = onToggle,
-    gridSettings = gridSettings,
     countPlurals = R.plurals.playlist_items_count,
-    cover = { GroupCoverStack(playlist.id, playlist.coverItemIds, imageLoader, it) },
-    itemRows = { rows ->
-      rows.forEach { item ->
-        when (item) {
-          is PlaylistItem.BookItem -> {
-            BookComposable(
-              book = item.book,
-              imageLoader = imageLoader,
-              navController = navController,
-              grouping = LibraryGrouping.PLAYLIST,
-              leading = { GroupBookLeading() },
-            )
-          }
-
-          is PlaylistItem.EpisodeItem -> {
-            PlaylistEpisodeComposable(
-              item = item,
-              imageLoader = imageLoader,
-              navController = navController,
-            )
-          }
-        }
-      }
-    },
+    viewSettings = viewSettings,
+    cover = { GroupCoverStack(groupId = playlist.id, coverItemIds = playlist.coverItemIds, imageLoader = imageLoader, modifier = it) },
+    itemRows = { PlaylistItems(it, imageLoader, navController, viewSettings) },
   )
 }
 
 @Composable
-internal fun PlaylistEpisodeComposable(
+fun PlaylistItems(
+  items: List<PlaylistItem>,
+  imageLoader: ImageLoader,
+  navController: AppNavigationService,
+  viewSettings: LibraryViewSettings = LibraryViewSettings(),
+) {
+  items.forEach { item ->
+    when (item) {
+      is PlaylistItem.BookItem -> {
+        BookComposable(
+          book = item.book,
+          imageLoader = imageLoader,
+          navController = navController,
+          grouping = LibraryGrouping.PLAYLIST,
+          viewSettings = viewSettings,
+          leading = { GroupBookLeading() },
+        )
+      }
+
+      is PlaylistItem.EpisodeItem -> {
+        PlaylistEpisodeComposable(
+          item = item,
+          imageLoader = imageLoader,
+          navController = navController,
+          viewSettings = viewSettings,
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun PlaylistEpisodeComposable(
   item: PlaylistItem.EpisodeItem,
   imageLoader: ImageLoader,
   navController: AppNavigationService,
-  gridSettings: LibraryGridSettings = LibraryGridSettings.Default,
+  viewSettings: LibraryViewSettings,
 ) {
   val podcast = item.book
 
   LibraryItemRowComposable(
     coverItemId = podcast.id,
     title = item.title,
-    gridSettings = gridSettings,
     gridSubtitle = podcast.title,
+    viewSettings = viewSettings,
     testTag = "playlistEpisodeItem_${podcast.id}_${item.episodeId}",
     imageLoader = imageLoader,
     onClick = { navController.showPlayer(podcast.id, podcast.title, podcast.subtitle, chapterId = item.episodeId) },

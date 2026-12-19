@@ -271,10 +271,9 @@
     <string name="codes_not_supported_warning_toast">Аудиоформат не поддерживается</string>
     <string name="bookmarks_create_bookmark">Новая закладка</string>
     <string name="bookmarks_title">Закладки</string>
-    <string name="library_grid_view">Сетка обложек</string>
-    <string name="library_grid_columns">Обложек в ряду</string>
-    <string name="library_grid_show_titles">Названия и авторы</string>
-    <string name="library_grid_no_items">Нет доступных записей</string>
+    <string name="library_view_title">Отображать библиотеку</string>
+    <string name="library_view_grid">Сеткой</string>
+    <string name="library_view_list">Списком</string>
     <string name="library_grid_collapse">Свернуть</string>
     <string name="hide_completed_items">Скрывать прослушанные</string>
     <string name="application_settings">Настройки приложения</string>

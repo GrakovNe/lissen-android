@@ -247,7 +247,10 @@ class LibraryViewModelTest {
       assertEquals(setOf("second"), viewModel.groups.value.expanded)
 
       viewModel.toggleGroup(series("second"), exclusive = true)
-      assertTrue(viewModel.groups.value.expanded.isEmpty())
+      assertTrue(
+        viewModel.groups.value.expanded
+          .isEmpty(),
+      )
       viewModel.toggleGroup(series("first"), exclusive = true)
       coVerify(exactly = 1) { mediaChannel.fetchSeriesItems("lib-1", "first") }
     }
@@ -261,7 +264,10 @@ class LibraryViewModelTest {
       assertEquals(setOf("first", "second"), viewModel.groups.value.expanded)
 
       viewModel.collapseGroups()
-      assertTrue(viewModel.groups.value.expanded.isEmpty())
+      assertTrue(
+        viewModel.groups.value.expanded
+          .isEmpty(),
+      )
       assertEquals(setOf("first", "second"), viewModel.groups.value.books.keys)
     }
 

@@ -16,7 +16,7 @@ import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.common.seriesSequence
 import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.LibraryEntry
-import org.grakovne.lissen.domain.LibraryGridSettings
+import org.grakovne.lissen.domain.LibraryViewSettings
 import org.grakovne.lissen.ui.navigation.AppNavigationService
 
 @Composable
@@ -29,7 +29,7 @@ fun SeriesComposable(
   navController: AppNavigationService,
   onToggle: () -> Unit,
   onPrefetch: () -> Unit,
-  gridSettings: LibraryGridSettings = LibraryGridSettings.Default,
+  viewSettings: LibraryViewSettings = LibraryViewSettings(),
 ) {
   LibraryGroupComposable(
     groupId = series.id,
@@ -41,30 +41,45 @@ fun SeriesComposable(
     loading = loading,
     items = books,
     onToggle = onToggle,
-    gridSettings = gridSettings,
     onPrefetch = onPrefetch,
-    cover = { GroupCoverStack(series.id, series.coverItemIds, imageLoader, it) },
-    itemRows = {
-      val sequences = it.mapIndexed { index, book -> series.sequenceLabel(book, index) }
-      val widthReserve = "0".repeat(sequences.maxOfOrNull { sequence -> sequence.length } ?: 1)
-
-      it.forEachIndexed { index, book ->
-        BookComposable(
-          book = book,
-          imageLoader = imageLoader,
-          navController = navController,
-          grouping = LibraryGrouping.SERIES,
-          leading = { SeriesSequenceLabel(number = sequences[index], widthReserve = widthReserve) },
-        )
-      }
-    },
+    viewSettings = viewSettings,
+    cover = { GroupCoverStack(groupId = series.id, coverItemIds = series.coverItemIds, imageLoader = imageLoader, modifier = it) },
+    itemRows = { SeriesBooks(series, it, imageLoader, navController, viewSettings) },
   )
 }
 
-internal fun LibraryEntry.SeriesEntry.sequenceLabel(
-  book: Book,
-  index: Int,
-): String = book.seriesSequence(title) ?: (index + 1).toString()
+@Composable
+fun SeriesBooks(
+  series: LibraryEntry.SeriesEntry,
+  books: List<Book>,
+  imageLoader: ImageLoader,
+  navController: AppNavigationService,
+  viewSettings: LibraryViewSettings = LibraryViewSettings(),
+) {
+  val sequences = books.mapIndexed { index, book -> book.seriesSequence(series.title) ?: "${index + 1}" }
+  val widthReserve = "0".repeat(sequences.maxOfOrNull { sequence -> sequence.length } ?: 1)
+  // The grid names a shared author once, above the books.
+  val showAuthor = series.commonAuthor(books) == null
+
+  books.forEachIndexed { index, book ->
+    BookComposable(
+      book = book,
+      imageLoader = imageLoader,
+      navController = navController,
+      grouping = LibraryGrouping.SERIES,
+      viewSettings = viewSettings,
+      sequence = sequences[index],
+      showAuthor = showAuthor,
+      leading = { SeriesSequenceLabel(number = sequences[index], widthReserve = widthReserve) },
+    )
+  }
+}
+
+/** The series author when every loaded book is theirs. */
+fun LibraryEntry.SeriesEntry.commonAuthor(books: List<Book>): String? =
+  author
+    ?.takeIf { it.isNotBlank() }
+    ?.takeIf { author -> books.all { it.author?.trim().equals(author.trim(), ignoreCase = true) } }
 
 @Composable
 private fun SeriesSequenceLabel(

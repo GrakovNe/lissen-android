@@ -22,8 +22,9 @@ import org.grakovne.lissen.common.LibraryOrderingDirection
 import org.grakovne.lissen.common.LibraryOrderingOption
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.domain.Library
-import org.grakovne.lissen.domain.LibraryGridSettings
 import org.grakovne.lissen.domain.LibraryType
+import org.grakovne.lissen.domain.LibraryViewSettings
+import org.grakovne.lissen.domain.LibraryViewType
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -49,8 +50,8 @@ class LibrarySettingsViewModelTest {
 
     every { libraryPreferences.getPreferredLibrary() } returns null
     every { libraryPreferences.getLibraryOrdering() } returns LibraryOrderingConfiguration.default
-    every { libraryPreferences.getLibraryGridSettings() } returns LibraryGridSettings.Default
-    every { libraryPreferences.libraryGridSettingsFlow } returns flowOf(LibraryGridSettings.Default)
+    every { libraryPreferences.getLibraryViewSettings() } returns LibraryViewSettings()
+    every { libraryPreferences.libraryViewSettingsFlow } returns flowOf(LibraryViewSettings())
     every { libraryPreferences.hideCompletedFlow } returns flowOf(false)
     every { libraryPreferences.getPreferredLibraryType() } returns LibraryType.LIBRARY
     every { libraryPreferences.preferredLibraryTypeFlow } returns flowOf(LibraryType.LIBRARY)
@@ -64,14 +65,14 @@ class LibrarySettingsViewModelTest {
   }
 
   @Test
-  fun `grid settings follow preferences and changes are saved`() {
-    val settings = LibraryGridSettings(enabled = true, columns = 2)
-    every { libraryPreferences.libraryGridSettingsFlow } returns flowOf(settings)
+  fun `view settings follow preferences and changes are saved`() {
+    val grid = LibraryViewSettings(LibraryViewType.GRID)
+    every { libraryPreferences.libraryViewSettingsFlow } returns flowOf(grid)
 
     val model = buildViewModel()
-    assertEquals(settings, model.libraryGridSettings.value)
-    model.preferLibraryGridSettings(settings.copy(showTitles = false))
-    verify { libraryPreferences.saveLibraryGridSettings(settings.copy(showTitles = false)) }
+    assertEquals(grid, model.libraryViewSettings.value)
+    model.preferLibraryViewSettings(LibraryViewSettings())
+    verify { libraryPreferences.saveLibraryViewSettings(LibraryViewSettings()) }
   }
 
   @Nested

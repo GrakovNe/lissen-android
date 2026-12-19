@@ -4,7 +4,7 @@ import androidx.annotation.Keep
 import com.squareup.moshi.JsonClass
 import org.grakovne.lissen.common.LibraryOrderingConfiguration
 import org.grakovne.lissen.domain.EqualizerSettings
-import org.grakovne.lissen.domain.LibraryGridSettings
+import org.grakovne.lissen.domain.LibraryViewSettings
 import org.grakovne.lissen.domain.RewindOnPauseSettings
 import org.grakovne.lissen.domain.SeekTime
 import org.grakovne.lissen.domain.SleepTimerSettings
@@ -25,7 +25,7 @@ data class SettingsBackup(
   val audioFocusLossPolicy: String? = null,
   val softwareCodecsEnabled: Boolean? = null,
   val hideCompleted: Boolean? = null,
-  val libraryGridSettings: LibraryGridSettings? = null,
+  val libraryViewSettings: LibraryViewSettings? = null,
   val libraryGrouping: String? = null,
   val libraryGroupings: Map<String, String>? = null,
   val libraryOrdering: LibraryOrderingConfiguration? = null,

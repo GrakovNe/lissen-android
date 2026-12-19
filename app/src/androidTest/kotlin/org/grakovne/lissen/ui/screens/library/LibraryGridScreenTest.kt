@@ -15,9 +15,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
-import androidx.compose.ui.test.performTextInput
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -37,8 +38,9 @@ import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.Library
 import org.grakovne.lissen.domain.LibraryEntry
-import org.grakovne.lissen.domain.LibraryGridSettings
 import org.grakovne.lissen.domain.LibraryType
+import org.grakovne.lissen.domain.LibraryViewSettings
+import org.grakovne.lissen.domain.LibraryViewType
 import org.grakovne.lissen.domain.page
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
 import org.grakovne.lissen.persistence.preferences.SecurePreferenceStore
@@ -81,11 +83,14 @@ class LibraryGridScreenTest {
     storage.edit().clear().commit()
   }
 
-  private fun showLibrary(settings: LibraryGridSettings, grouping: LibraryGrouping) {
+  private fun showLibrary(
+    type: LibraryViewType,
+    grouping: LibraryGrouping,
+  ) {
     val library = Library("lib", "Books", LibraryType.LIBRARY)
     preferences.savePreferredLibrary(library)
     preferences.saveLibraryGrouping(library.id, grouping)
-    preferences.saveLibraryGridSettings(settings)
+    preferences.saveLibraryViewSettings(LibraryViewSettings(type))
     val series = LibraryEntry.SeriesEntry("s", "Series", "Author", 50, listOf("1"))
     val entries =
       (1..80).map {
@@ -99,20 +104,23 @@ class LibraryGridScreenTest {
       OperationResult.Success(entries.page(secondArg(), thirdArg()))
     }
     coEvery { media.fetchSeriesItems("lib", "s") } returns OperationResult.Success(volumes)
-    coEvery { media.searchBooks("lib", any(), any()) } returns OperationResult.Success(listOf(Book("result", null, null, "Match", "Writer")))
+    coEvery { media.searchBooks("lib", any(), any()) } returns
+      OperationResult.Success(listOf(Book("result", null, null, "Match", "Writer")))
 
     val session = mockk<SessionPreferences> { every { hasCredentials() } returns true }
     val viewModel = LibraryViewModel(media, preferences, session)
     val settingsViewModel = LibrarySettingsViewModel(media, preferences)
-    val player = mockk<PlayerViewModel>(relaxed = true) {
-      every { book } returns MutableStateFlow(null)
-      every { preparingError } returns MutableStateFlow(false)
-    }
-    val cache = mockk<CachingModelView> {
-      every { forceCache } returns preferences.forceCacheFlow
-      every { localCacheUsing() } returns false
-      coEvery { fetchLatestUpdate(any()) } returns null
-    }
+    val player =
+      mockk<PlayerViewModel>(relaxed = true) {
+        every { book } returns MutableStateFlow(null)
+        every { preparingError } returns MutableStateFlow(false)
+      }
+    val cache =
+      mockk<CachingModelView> {
+        every { forceCache } returns preferences.forceCacheFlow
+        every { localCacheUsing() } returns false
+        coEvery { fetchLatestUpdate(any()) } returns null
+      }
     val network = mockk<NetworkService> { every { isNetworkAvailable() } returns true }
     val loader = ImageLoader.Builder(context).build()
     composeRule.setContent {
@@ -133,13 +141,13 @@ class LibraryGridScreenTest {
 
   @Test
   fun pagedSeriesSurvivesPlayerReturnAndBackRestoresItsStack() {
-    showLibrary(LibraryGridSettings(enabled = true), LibraryGrouping.SERIES)
+    showLibrary(LibraryViewType.GRID, LibraryGrouping.SERIES)
     val grid = composeRule.onNodeWithTag("libraryGrid")
     grid.performScrollToIndex(20)
     waitFor("bookItem_b21")
     composeRule.onNodeWithTag("seriesItem_s").performClick()
     waitFor("bookItem_v1")
-    grid.performScrollToIndex(48)
+    grid.performScrollToNode(hasTestTag("bookItem_v28"))
     composeRule.onNodeWithTag("bookItem_v28").performClick()
     composeRule.waitUntilAtLeastOneExists(hasText("Playing v28"), 5_000)
     back()
@@ -151,18 +159,35 @@ class LibraryGridScreenTest {
     composeRule.onNodeWithTag("bookItem_b21").assertIsDisplayed()
   }
 
-  private fun enableGrid() {
+  private fun chooseViewType(type: LibraryViewType) {
+    val option = if (type == LibraryViewType.GRID) R.string.library_view_grid else R.string.library_view_list
     composeRule.onNodeWithContentDescription(context.getString(R.string.a11y_menu)).performClick()
     composeRule.onNodeWithText(context.getString(R.string.hide_completed_items)).assertIsDisplayed()
-    composeRule.onNodeWithText(context.getString(R.string.library_grid_view)).performClick()
-    composeRule.waitUntil(5_000) { preferences.getLibraryGridSettings().enabled }
+    composeRule.onNodeWithText(context.getString(R.string.library_view_title)).performClick()
+    composeRule.onNodeWithText(context.getString(option)).performClick()
+    composeRule.waitUntil(5_000) { preferences.getLibraryViewSettings().type == type }
     back()
     composeRule.waitUntilDoesNotExist(hasTestTag("librarySettingsSheet"), 5_000)
   }
 
+  private fun enableGrid() = chooseViewType(LibraryViewType.GRID)
+
+  @Test
+  fun switchingBackToTheListClosesTheOpenStack() {
+    showLibrary(LibraryViewType.GRID, LibraryGrouping.SERIES)
+    composeRule.onNodeWithTag("libraryGrid").performScrollToIndex(20)
+    composeRule.onNodeWithTag("seriesItem_s").performClick()
+    waitFor("bookItem_v1")
+
+    chooseViewType(LibraryViewType.LIST)
+    composeRule.onNodeWithTag("collapseGroup_s").assertDoesNotExist()
+    composeRule.onNodeWithTag("bookItem_v1").assertDoesNotExist()
+    composeRule.onNodeWithTag("seriesItem_s").assertIsDisplayed()
+  }
+
   @Test
   fun enablingGridInsideAnExpandedListRowKeepsTheSeriesVisible() {
-    showLibrary(LibraryGridSettings.Default, LibraryGrouping.SERIES)
+    showLibrary(LibraryViewType.LIST, LibraryGrouping.SERIES)
     val grid = composeRule.onNodeWithTag("libraryGrid")
     grid.performScrollToIndex(21)
     composeRule.onNodeWithTag("seriesItem_s").performClick()
@@ -175,8 +200,9 @@ class LibraryGridScreenTest {
   }
 
   @Test
-  fun searchShowsAuthorAndTitleInListAndCoversOnlyGrid() {
-    showLibrary(LibraryGridSettings(showTitles = false), LibraryGrouping.AUTHOR)
+  fun searchShowsAuthorAndTitleInListAndGrid() {
+    showLibrary(LibraryViewType.LIST, LibraryGrouping.AUTHOR)
+
     fun search() {
       composeRule.onNodeWithContentDescription(context.getString(R.string.a11y_search)).performClick()
       composeRule.onNodeWithTag("librarySearchField").performTextInput("mat")
@@ -189,8 +215,8 @@ class LibraryGridScreenTest {
     composeRule.onNodeWithContentDescription(context.getString(R.string.a11y_back)).performClick()
     waitFor("bookItem_b1")
     enableGrid()
-    composeRule.onNodeWithText("Title 1").assertDoesNotExist()
+    composeRule.onNodeWithText("Title 1").assertIsDisplayed()
     search()
-    assertTrue(preferences.getLibraryGridSettings().enabled)
+    assertTrue(preferences.getLibraryViewSettings().type == LibraryViewType.GRID)
   }
 }

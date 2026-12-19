@@ -5,7 +5,7 @@ import coil3.ImageLoader
 import org.grakovne.lissen.R
 import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.LibraryEntry
-import org.grakovne.lissen.domain.LibraryGridSettings
+import org.grakovne.lissen.domain.LibraryViewSettings
 import org.grakovne.lissen.ui.navigation.AppNavigationService
 
 @Composable
@@ -17,7 +17,7 @@ fun GenreComposable(
   imageLoader: ImageLoader,
   navController: AppNavigationService,
   onToggle: () -> Unit,
-  gridSettings: LibraryGridSettings = LibraryGridSettings.Default,
+  viewSettings: LibraryViewSettings = LibraryViewSettings(),
 ) {
   LibraryGroupComposable(
     groupId = genre.id,
@@ -28,8 +28,8 @@ fun GenreComposable(
     loading = loading,
     items = books,
     onToggle = onToggle,
-    gridSettings = gridSettings,
+    viewSettings = viewSettings,
     cover = { GroupDrawableCover(R.drawable.genre_fallback, it) },
-    itemRows = { GroupBooks(it, imageLoader, navController) },
+    itemRows = { GroupBooks(it, imageLoader, navController, viewSettings = viewSettings) },
   )
 }

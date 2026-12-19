@@ -15,7 +15,7 @@ import org.grakovne.lissen.R
 import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.LibraryEntry
-import org.grakovne.lissen.domain.LibraryGridSettings
+import org.grakovne.lissen.domain.LibraryViewSettings
 import org.grakovne.lissen.ui.components.AsyncShimmeringImage
 import org.grakovne.lissen.ui.components.AuthorCoverKey
 import org.grakovne.lissen.ui.navigation.AppNavigationService
@@ -30,7 +30,7 @@ fun AuthorComposable(
   navController: AppNavigationService,
   onToggle: () -> Unit,
   onPrefetch: () -> Unit,
-  gridSettings: LibraryGridSettings = LibraryGridSettings.Default,
+  viewSettings: LibraryViewSettings = LibraryViewSettings(),
 ) {
   val context = LocalContext.current
 
@@ -51,8 +51,8 @@ fun AuthorComposable(
     loading = loading,
     items = books,
     onToggle = onToggle,
-    gridSettings = gridSettings,
     onPrefetch = onPrefetch,
+    viewSettings = viewSettings,
     cover = { modifier ->
       AsyncShimmeringImage(
         imageRequest = imageRequest,
@@ -66,6 +66,6 @@ fun AuthorComposable(
         error = painterResource(R.drawable.author_fallback),
       )
     },
-    itemRows = { GroupBooks(it, imageLoader, navController, LibraryGrouping.AUTHOR) },
+    itemRows = { GroupBooks(it, imageLoader, navController, LibraryGrouping.AUTHOR, viewSettings) },
   )
 }

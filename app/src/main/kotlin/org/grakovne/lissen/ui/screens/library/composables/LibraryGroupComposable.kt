@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -45,7 +46,8 @@ import kotlinx.coroutines.delay
 import org.grakovne.lissen.R
 import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.domain.Book
-import org.grakovne.lissen.domain.LibraryGridSettings
+import org.grakovne.lissen.domain.LibraryViewSettings
+import org.grakovne.lissen.domain.LibraryViewType
 import org.grakovne.lissen.ui.components.AsyncShimmeringImage
 import org.grakovne.lissen.ui.components.GroupCoverKey
 import org.grakovne.lissen.ui.navigation.AppNavigationService
@@ -67,7 +69,7 @@ fun <T> LibraryGroupComposable(
   subtitle: String? = null,
   @PluralsRes countPlurals: Int = R.plurals.series_books_count,
   onPrefetch: (() -> Unit)? = null,
-  gridSettings: LibraryGridSettings = LibraryGridSettings.Default,
+  viewSettings: LibraryViewSettings = LibraryViewSettings(),
   cover: @Composable (Modifier) -> Unit,
   itemRows: @Composable (List<T>) -> Unit,
 ) {
@@ -80,11 +82,11 @@ fun <T> LibraryGroupComposable(
     }
   }
 
-  if (gridSettings.enabled) {
+  if (viewSettings.type == LibraryViewType.GRID) {
+    // In the grid the books open below the whole row, see expandedGroup.
     LibraryGridItemComposable(
       title = title,
       subtitle = subtitle,
-      showTitles = gridSettings.showTitles,
       testTag = testTag,
       onClick = onToggle,
       clickLabel = stringResource(if (expanded) R.string.library_grid_collapse else R.string.a11y_open),
@@ -155,36 +157,41 @@ fun <T> LibraryGroupComposable(
     }
 
     AnimatedVisibility(visible = expanded) {
-      Column(modifier = Modifier.fillMaxWidth()) {
-        when {
-          loading && items.isEmpty() -> {
-            Box(
-              modifier =
-                Modifier
-                  .fillMaxWidth()
-                  .padding(vertical = 16.dp),
-              contentAlignment = Alignment.Center,
-            ) {
-              GroupLoadingIndicator()
-            }
-          }
-
-          else -> {
-            itemRows(items)
-          }
-        }
-      }
+      GroupItems(loading, items, itemRows)
     }
   }
 }
 
+/** The opened part of a group: a loader until its first items arrive. Shared by the list and the grid. */
 @Composable
-internal fun GroupLoadingIndicator() {
-  CircularProgressIndicator(
-    modifier = Modifier.size(24.dp),
-    strokeWidth = 2.dp,
-    color = MaterialTheme.colorScheme.primary,
-  )
+fun <T> GroupItems(
+  loading: Boolean,
+  items: List<T>,
+  itemRows: @Composable (List<T>) -> Unit,
+) {
+  Column(modifier = Modifier.fillMaxWidth()) {
+    when {
+      loading && items.isEmpty() -> {
+        Box(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .padding(vertical = 16.dp),
+          contentAlignment = Alignment.Center,
+        ) {
+          CircularProgressIndicator(
+            modifier = Modifier.size(24.dp),
+            strokeWidth = 2.dp,
+            color = MaterialTheme.colorScheme.primary,
+          )
+        }
+      }
+
+      else -> {
+        itemRows(items)
+      }
+    }
+  }
 }
 
 @Composable
@@ -193,6 +200,7 @@ fun GroupBooks(
   imageLoader: ImageLoader,
   navController: AppNavigationService,
   grouping: LibraryGrouping = LibraryGrouping.NONE,
+  viewSettings: LibraryViewSettings = LibraryViewSettings(),
 ) {
   books.forEach { book ->
     BookComposable(
@@ -200,6 +208,7 @@ fun GroupBooks(
       imageLoader = imageLoader,
       navController = navController,
       grouping = grouping,
+      viewSettings = viewSettings,
       leading = { GroupBookLeading() },
     )
   }
@@ -226,7 +235,10 @@ fun GroupDrawableCover(
     painter = painterResource(drawable),
     contentDescription = null,
     contentScale = ContentScale.FillBounds,
-    modifier = modifier.clip(RoundedCornerShape(4.dp)),
+    modifier =
+      modifier
+        .aspectRatio(1f)
+        .clip(RoundedCornerShape(4.dp)),
   )
 }
 
@@ -252,7 +264,10 @@ fun GroupCoverStack(
     imageLoader = imageLoader,
     contentDescription = null,
     contentScale = ContentScale.Fit,
-    modifier = modifier.clip(RoundedCornerShape(4.dp)),
+    modifier =
+      modifier
+        .aspectRatio(1f)
+        .clip(RoundedCornerShape(4.dp)),
     error = painterResource(R.drawable.cover_fallback),
   )
 }
