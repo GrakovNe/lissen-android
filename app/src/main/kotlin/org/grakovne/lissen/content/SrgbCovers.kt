@@ -3,6 +3,7 @@ package org.grakovne.lissen.content
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ColorSpace
+import android.graphics.ImageDecoder
 import org.grakovne.lissen.content.cache.common.toFileKey
 import timber.log.Timber
 import java.io.File
@@ -19,9 +20,9 @@ internal object SrgbCovers {
     cover: File,
     cacheFolder: File,
   ): File {
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeFile(cover.path, bounds)
-    if (bounds.outWidth <= 0 || bounds.outColorSpace == srgb) {
+    // BitmapFactory reads a profile it does not know as sRGB; ImageDecoder, as System UI uses it, leaves it without one.
+    val colorSpace = cover.decodedColorSpace()
+    if (colorSpace == srgb) {
       return cover
     }
 
@@ -30,11 +31,21 @@ internal object SrgbCovers {
       return normalized
     }
 
-    Timber.d("Converting cover ${cover.name} from ${bounds.outColorSpace?.name ?: "an unknown colour space"} to sRGB")
+    Timber.d("Converting cover ${cover.name} from ${colorSpace?.name ?: "an unknown colour space"} to sRGB")
     return runCatching { reencode(cover, normalized) }
       .onFailure { Timber.w(it, "Unable to convert cover ${cover.name} to sRGB, serving it as is") }
       .getOrDefault(cover)
   }
+
+  private fun File.decodedColorSpace(): ColorSpace? =
+    runCatching {
+      val sample =
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(this)) { decoder, info, _ ->
+          decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+          decoder.setTargetSampleSize(maxOf(info.size.width, info.size.height))
+        }
+      sample.colorSpace.also { sample.recycle() }
+    }.getOrNull()
 
   private fun reencode(
     cover: File,
