@@ -90,8 +90,8 @@ android {
     applicationId = "org.grakovne.lissen"
     minSdk = 28
     targetSdk = 37
-    versionCode = 11313
-    versionName = "1.13.13-release"
+    versionCode = 11314
+    versionName = "1.13.14-release"
     
     testInstrumentationRunner = "org.grakovne.lissen.HiltTestRunner"
     
