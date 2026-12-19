@@ -21,11 +21,6 @@ class ShortTermCacheStorageProperties
 
     fun provideGroupCoverPath(key: String): File = groupCoverCacheFolder().resolve(key.toFileKey())
 
-    fun provideSrgbCoverCacheFolder(): File = srgbCoverCacheFolder()
-
-    /** The sRGB copy of [cover]; a cover written again gets a new copy. */
-    fun provideSrgbCoverPath(cover: File): File = srgbCoverCacheFolder().resolve("${cover.path}:${cover.lastModified()}".toFileKey())
-
     private fun coverCacheFolder(): File =
       baseFolder()
         .resolve(SHORT_TERM_CACHE_FOLDER)
@@ -35,11 +30,6 @@ class ShortTermCacheStorageProperties
       baseFolder()
         .resolve(SHORT_TERM_CACHE_FOLDER)
         .resolve(GROUP_COVER_CACHE_FOLDER_NAME)
-
-    private fun srgbCoverCacheFolder(): File =
-      baseFolder()
-        .resolve(SHORT_TERM_CACHE_FOLDER)
-        .resolve(SRGB_COVER_CACHE_FOLDER_NAME)
 
     private fun baseFolder(): File =
       context
@@ -52,7 +42,5 @@ class ShortTermCacheStorageProperties
       const val COVER_CACHE_FOLDER_NAME = "cover_cache"
 
       const val GROUP_COVER_CACHE_FOLDER_NAME = "series_cover_cache"
-
-      const val SRGB_COVER_CACHE_FOLDER_NAME = "srgb_cover_cache"
     }
   }

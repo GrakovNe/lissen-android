@@ -9,6 +9,7 @@ import kotlinx.coroutines.withContext
 import org.grakovne.lissen.channel.common.MediaChannel
 import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
+import org.grakovne.lissen.content.cache.common.ensureSrgb
 import org.grakovne.lissen.content.cache.common.withBlur
 import timber.log.Timber
 import java.io.File
@@ -48,11 +49,11 @@ class CachedCoverProvider
       }
     }
 
-    fun clearCache() {
-      properties.provideCoverCacheFolder().deleteRecursively()
-      properties.provideSrgbCoverCacheFolder().deleteRecursively()
-      Timber.d("Clear cover short-term cache")
-    }
+    fun clearCache() =
+      properties
+        .provideCoverCacheFolder()
+        .deleteRecursively()
+        .also { Timber.d("Clear cover short-term cache") }
 
     private suspend fun fetchCachedCover(itemId: String): File? =
       withContext(Dispatchers.IO) {
@@ -74,7 +75,7 @@ class CachedCoverProvider
               blurred.copyTo(dest, overwrite = true)
               if (blurred != source) blurred.delete()
               source.delete()
-              OperationResult.Success(dest)
+              OperationResult.Success(dest.ensureSrgb())
             },
             onFailure = { OperationResult.Error(OperationError.InternalError, it.message) },
           )
