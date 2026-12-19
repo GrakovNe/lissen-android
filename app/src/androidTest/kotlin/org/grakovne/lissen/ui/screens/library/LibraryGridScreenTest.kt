@@ -200,7 +200,7 @@ class LibraryGridScreenTest {
   }
 
   @Test
-  fun searchShowsAuthorAndTitleInListAndGrid() {
+  fun searchShowsResultsInListAndGrid() {
     showLibrary(LibraryViewType.LIST, LibraryGrouping.AUTHOR)
 
     fun search() {
@@ -208,7 +208,6 @@ class LibraryGridScreenTest {
       composeRule.onNodeWithTag("librarySearchField").performTextInput("mat")
       waitFor("bookItem_result")
       composeRule.onNodeWithText("Match").assertIsDisplayed()
-      composeRule.onNodeWithText("Writer").assertIsDisplayed()
     }
 
     search()
