@@ -6,6 +6,8 @@ import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
 import timber.log.Timber
 import java.io.File
+import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Returns the file itself when it decodes in sRGB. Otherwise returns [target], an sRGB copy written on first use.
@@ -19,9 +21,17 @@ fun File.inSrgb(target: File): File {
     return target
   }
 
+  val key = "$path:${lastModified()}"
+  if (key in knownSrgb) {
+    return this
+  }
+
   val colorSpace = decodedColorSpace()
   // equals() compares ids and names, so an ICC-parsed sRGB would never match the canonical instance.
   if (colorSpace?.isSrgb() == true) {
+    // Temporary group covers get a fresh key per call; clearing the set costs one cheap re-check.
+    if (knownSrgb.size >= MAX_KNOWN_SRGB) knownSrgb.clear()
+    knownSrgb += key
     return this
   }
 
@@ -30,6 +40,11 @@ fun File.inSrgb(target: File): File {
     .onFailure { Timber.w(it, "Unable to convert $name to sRGB") }
     .getOrDefault(this)
 }
+
+// Covers known to decode as sRGB, keyed by path and mtime.
+private val knownSrgb = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
+
+private const val MAX_KNOWN_SRGB = 512
 
 private fun File.decodedColorSpace(): ColorSpace? =
   runCatching {
@@ -45,7 +60,14 @@ private fun srgbCopy(
   source: File,
   target: File,
 ): File {
-  val options = BitmapFactory.Options().apply { inPreferredColorSpace = srgb() }
+  val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+  BitmapFactory.decodeFile(source.path, bounds)
+
+  val options =
+    BitmapFactory.Options().apply {
+      inPreferredColorSpace = srgb()
+      inSampleSize = sampleSizeFor(bounds.outWidth, bounds.outHeight)
+    }
   val bitmap = BitmapFactory.decodeFile(source.path, options) ?: return source
 
   target.parentFile?.mkdirs()
@@ -66,6 +88,18 @@ private fun srgbCopy(
 
   return target
 }
+
+// System UI scales artwork anyway, so the copy only needs to stay within MAX_COVER_SIZE on the long side.
+private fun sampleSizeFor(
+  width: Int,
+  height: Int,
+): Int {
+  var sample = 1
+  while (maxOf(width, height) / sample > MAX_COVER_SIZE) sample *= 2
+  return sample
+}
+
+private const val MAX_COVER_SIZE = 1024
 
 private fun srgb() = ColorSpace.get(ColorSpace.Named.SRGB)
 
