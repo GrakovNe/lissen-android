@@ -5,6 +5,8 @@ import org.grakovne.lissen.common.ColorScheme
 import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.common.NetworkTypeAutoCache
 import org.grakovne.lissen.domain.LibraryType
+import org.grakovne.lissen.domain.LibraryViewSettings
+import org.grakovne.lissen.domain.LibraryViewType
 import org.grakovne.lissen.domain.makeDownloadOption
 import org.grakovne.lissen.domain.makeId
 import javax.inject.Inject
@@ -35,7 +37,7 @@ class SettingsBackupManager
         audioFocusLossPolicy = playback.getAudioFocusLossPolicy().name,
         softwareCodecsEnabled = playback.getSoftwareCodecsEnabled(),
         hideCompleted = library.getHideCompleted(),
-        libraryViewSettings = library.getLibraryViewSettings(),
+        libraryViewType = library.getLibraryViewSettings().type.name,
         libraryGrouping = library.getLibraryGrouping(library.activeLibraryId()).name,
         libraryGroupings = library.getLibraryGroupings().mapValues { (_, grouping) -> grouping.name },
         libraryOrdering = library.getLibraryOrdering(),
@@ -75,7 +77,9 @@ class SettingsBackupManager
 
       backup.softwareCodecsEnabled?.let { playback.saveSoftwareCodecsEnabled(it) }
       backup.hideCompleted?.let { library.saveHideCompleted(it) }
-      backup.libraryViewSettings?.let { library.saveLibraryViewSettings(it) }
+      backup.libraryViewType
+        ?.let { runCatching { LibraryViewType.valueOf(it) }.getOrNull() }
+        ?.let { library.saveLibraryViewSettings(LibraryViewSettings(it)) }
 
       val restoredGroupings =
         backup.libraryGroupings

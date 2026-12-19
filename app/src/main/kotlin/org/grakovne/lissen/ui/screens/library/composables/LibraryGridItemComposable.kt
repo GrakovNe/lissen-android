@@ -107,16 +107,27 @@ fun LibraryGridRows(
 ) {
   Layout(content = content, modifier = Modifier.fillMaxWidth()) { measurables, constraints ->
     val gap = LibraryGridSpacing.roundToPx()
-    val cell = ((constraints.maxWidth - gap * (columns - 1)) / columns).coerceAtLeast(0)
-    val placeables = measurables.map { it.measure(Constraints.fixedWidth(cell)) }
+    // GridCells.Fixed hands the leftover pixels to the first columns; match it or the rows drift by 1-2 px.
+    val available = constraints.maxWidth - gap * (columns - 1)
+    val base = (available / columns).coerceAtLeast(0)
+    val remainder = if (available > 0) available % columns else 0
+    val widths = List(columns) { column -> base + if (column < remainder) 1 else 0 }
+    val placeables =
+      measurables.mapIndexed { index, measurable ->
+        measurable.measure(Constraints.fixedWidth(widths[index % columns]))
+      }
     val rows = placeables.chunked(columns)
     val heights = rows.map { row -> row.maxOf { it.height } }
 
     layout(constraints.maxWidth, heights.sum()) {
       var y = 0
-      rows.forEachIndexed { index, row ->
-        row.forEachIndexed { column, placeable -> placeable.placeRelative(column * (cell + gap), y) }
-        y += heights[index]
+      rows.forEachIndexed { rowIndex, row ->
+        var x = 0
+        row.forEachIndexed { column, placeable ->
+          placeable.placeRelative(x, y)
+          x += widths[column] + gap
+        }
+        y += heights[rowIndex]
       }
     }
   }

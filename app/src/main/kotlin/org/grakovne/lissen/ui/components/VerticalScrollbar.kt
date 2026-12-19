@@ -105,7 +105,8 @@ fun Modifier.withScrollbar(
   composed {
     val itemHeights = remember { mutableStateMapOf<Int, Int>() }
 
-    LaunchedEffect(totalItems) {
+    // Row numbers shift when the opened group's items appear or go away, and their heights go stale with them.
+    LaunchedEffect(totalItems, extraItemCount) {
       itemHeights.clear()
     }
 

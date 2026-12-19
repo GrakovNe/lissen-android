@@ -18,8 +18,6 @@ import org.grakovne.lissen.common.moshi
 import org.grakovne.lissen.domain.AllItemsDownloadOption
 import org.grakovne.lissen.domain.EqualizerSettings
 import org.grakovne.lissen.domain.LibraryType
-import org.grakovne.lissen.domain.LibraryViewSettings
-import org.grakovne.lissen.domain.LibraryViewType
 import org.grakovne.lissen.domain.RewindOnPauseSettings
 import org.grakovne.lissen.domain.SeekTime
 import org.grakovne.lissen.domain.SleepTimerSettings
@@ -64,17 +62,15 @@ class SettingsBackupManagerTest {
   }
 
   @Test
-  fun `exports view settings and restores them without changing older backups`() {
-    val settings = LibraryViewSettings(LibraryViewType.GRID)
-    val json = moshi.adapter(LibraryViewSettings::class.java).toJson(settings)
-    every { sharedPreferences.getString("library_view_settings", any()) } returns json
+  fun `exports the view type and restores it without changing older backups`() {
+    every { sharedPreferences.getString("library_view_settings", any()) } returns """{"type":"GRID"}"""
 
-    assertEquals(settings, preferences.exportSettings().libraryViewSettings)
+    assertEquals("GRID", preferences.exportSettings().libraryViewType)
     preferences.importSettings(SettingsBackup())
     verify(exactly = 0) { editor.putString("library_view_settings", any()) }
 
-    preferences.importSettings(SettingsBackup(libraryViewSettings = settings))
-    verify { editor.putString("library_view_settings", json) }
+    preferences.importSettings(SettingsBackup(libraryViewType = "GRID"))
+    verify { editor.putString("library_view_settings", """{"type":"GRID"}""") }
   }
 
   @Nested
@@ -334,6 +330,12 @@ class SettingsBackupManagerTest {
       preferences.importSettings(SettingsBackup(libraryGrouping = "NOT_A_GROUPING"))
       verify(exactly = 0) { editor.putString("library_grouping", any()) }
       verify(exactly = 0) { editor.putString("library_groupings", any()) }
+    }
+
+    @Test
+    fun `ignores a view type the build does not know`() {
+      preferences.importSettings(SettingsBackup(libraryViewType = "COMPACT"))
+      verify(exactly = 0) { editor.putString("library_view_settings", any()) }
     }
 
     @Test

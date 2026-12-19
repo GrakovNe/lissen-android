@@ -220,6 +220,25 @@ class LibraryGridComposableTest {
   }
 
   @Test
+  fun switchingGroupsKeepsTheTappedTileInPlace() {
+    val other = series.copy(id = "other", title = "Other series", coverItemIds = listOf("3"))
+    val head = (1..6).map { LibraryEntry.BookEntry(book("head$it")) }
+    val tail = (1..10).map { LibraryEntry.BookEntry(book("tail$it")) }
+    showGrid(head + listOf(before, series, after, other) + tail, books = (1..30).map { book(it.toString()) })
+
+    composeRule.onNodeWithTag("seriesItem_dune").performClick()
+    composeRule.onNodeWithTag("libraryGrid").performScrollToNode(hasTestTag("seriesItem_other"))
+    val tile = composeRule.onNodeWithTag("seriesItem_other")
+    val original = tile.getUnclippedBoundsInRoot()
+
+    // The tall stack above the tile goes away; the tile must not move under the finger.
+    tile.performClick()
+    composeRule.waitForIdle()
+
+    assertEquals(original, tile.getUnclippedBoundsInRoot())
+  }
+
+  @Test
   fun playlistEpisodesShowTitlesAndOpenTheEpisode() {
     val episode = PlaylistItem.EpisodeItem(book("podcast"), "episode", "A story")
     val playlist = LibraryEntry.PlaylistEntry("playlist", "Stories", listOf(episode))

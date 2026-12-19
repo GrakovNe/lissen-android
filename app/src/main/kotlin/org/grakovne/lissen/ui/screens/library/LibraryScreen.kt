@@ -78,6 +78,7 @@ import org.grakovne.lissen.domain.LibraryEntry
 import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.domain.LibraryViewType
 import org.grakovne.lissen.domain.RecentBook
+import org.grakovne.lissen.domain.groupId
 import org.grakovne.lissen.ui.components.withScrollbar
 import org.grakovne.lissen.ui.extensions.withMinimumTime
 import org.grakovne.lissen.ui.navigation.AppNavigationService
@@ -160,28 +161,35 @@ fun LibraryScreen(
   val groupReveal = rememberGroupRevealState()
   val columns = if (gridEnabled) libraryGridColumns() else 1
 
-  fun gridExpansion(): GridExpansion? =
-    library
-      .gridExpansion(groups.expanded.singleOrNull() ?: groupReveal.collapsingGroupId, columns)
-      .takeIf { gridEnabled }
+  val expandedGroupId = groups.expanded.singleOrNull() ?: groupReveal.collapsingGroupId
+  // One scan of the paging snapshot per change, instead of one per call site.
+  val gridExpansion: GridExpansion? by
+    remember(library, expandedGroupId, columns, gridEnabled) {
+      derivedStateOf { library.gridExpansion(expandedGroupId, columns).takeIf { gridEnabled } }
+    }
 
   fun toggleGroup(
     entry: LibraryEntry,
-    groupId: String,
     index: Int,
   ) {
+    val groupId = entry.groupId() ?: return
     if (gridEnabled) {
       val wasExpanded = groupId in groups.expanded
-      if (!wasExpanded) libraryListState.keepTileInPlace("library_item_$index", index, gridExpansion())
+      if (!wasExpanded) libraryListState.keepTileInPlace("library_item_$index", index, gridExpansion)
       groupReveal.onToggle(groupId, wasExpanded)
     }
     libraryViewModel.toggleGroup(entry, exclusive = gridEnabled)
   }
 
+  fun resetGroupExpansion() {
+    groupReveal.reset()
+    libraryViewModel.resetGroupExpansion()
+  }
+
   fun collapseGroups(animate: Boolean) {
     if (animate) groupReveal.collapse(groups.expanded.singleOrNull()) else groupReveal.reset()
     when {
-      gridEnabled -> gridExpansion()?.let { libraryListState.scrollBackToGroup(it) }
+      gridEnabled -> gridExpansion?.let { libraryListState.scrollBackToGroup(it) }
 
       // A list row may hold a whole series, so its offset cannot carry over to the grid.
       groups.expanded.isNotEmpty() -> libraryListState.requestScrollToItem(libraryListState.firstVisibleItemIndex)
@@ -287,7 +295,7 @@ fun LibraryScreen(
     val localCacheUpdated = cachingModelView.fetchLatestUpdate(currentLibraryId)?.let { it > localCacheUpdatedAt } ?: true
 
     if (libraryChanged) {
-      libraryViewModel.resetGroupExpansion()
+      resetGroupExpansion()
     }
 
     if (emptyContent || libraryChanged || orderingChanged || (localCacheUsing && localCacheUpdated)) {
@@ -471,7 +479,7 @@ fun LibraryScreen(
                 color = colorScheme.onBackground.copy(alpha = scrollbarAlpha),
                 totalItems = libraryCount,
                 ignoreItems = listOf("recent_books", "library_title"),
-                extraItemCount = gridExpansion()?.lazyItemCount ?: 0,
+                extraItemCount = gridExpansion?.lazyItemCount ?: 0,
               ),
           contentPadding = PaddingValues(horizontal = 16.dp),
           horizontalArrangement = Arrangement.spacedBy(LibraryGridSpacing),
@@ -581,7 +589,7 @@ fun LibraryScreen(
             }
 
             else -> {
-              val expansion = gridExpansion()
+              val expansion = gridExpansion
 
               fun libraryEntries(
                 from: Int,
@@ -608,7 +616,7 @@ fun LibraryScreen(
                       books = groups.books[entry.id].orEmpty(),
                       imageLoader = imageLoader,
                       navController = navController,
-                      onToggle = { toggleGroup(entry, entry.id, index) },
+                      onToggle = { toggleGroup(entry, index) },
                       viewSettings = viewSettings,
                       onPrefetch = { libraryViewModel.prefetchGroup(entry) },
                     )
@@ -622,7 +630,7 @@ fun LibraryScreen(
                       books = groups.books[entry.id].orEmpty(),
                       imageLoader = imageLoader,
                       navController = navController,
-                      onToggle = { toggleGroup(entry, entry.id, index) },
+                      onToggle = { toggleGroup(entry, index) },
                       viewSettings = viewSettings,
                       onPrefetch = { libraryViewModel.prefetchGroup(entry) },
                     )
@@ -636,7 +644,7 @@ fun LibraryScreen(
                       books = groups.books[entry.id].orEmpty(),
                       imageLoader = imageLoader,
                       navController = navController,
-                      onToggle = { toggleGroup(entry, entry.id, index) },
+                      onToggle = { toggleGroup(entry, index) },
                       viewSettings = viewSettings,
                     )
                   }
@@ -649,7 +657,7 @@ fun LibraryScreen(
                       books = groups.books[entry.id].orEmpty(),
                       imageLoader = imageLoader,
                       navController = navController,
-                      onToggle = { toggleGroup(entry, entry.id, index) },
+                      onToggle = { toggleGroup(entry, index) },
                       viewSettings = viewSettings,
                     )
                   }
@@ -660,7 +668,7 @@ fun LibraryScreen(
                       expanded = entry.id in groups.expanded,
                       imageLoader = imageLoader,
                       navController = navController,
-                      onToggle = { toggleGroup(entry, entry.id, index) },
+                      onToggle = { toggleGroup(entry, index) },
                       viewSettings = viewSettings,
                     )
                   }
@@ -678,7 +686,7 @@ fun LibraryScreen(
                   reveal = groupReveal,
                   imageLoader = imageLoader,
                   navController = navController,
-                  onCollapse = { toggleGroup(it.group, it.groupId, it.index) },
+                  onCollapse = { toggleGroup(it.group, it.index) },
                 )
                 libraryEntries(it.rowEnd, library.itemCount)
               }
@@ -707,7 +715,7 @@ fun LibraryScreen(
       onItemSelected = {
         settingsViewModel.preferLibrary(it)
         currentLibraryId = settingsViewModel.fetchPreferredLibraryId()
-        libraryViewModel.resetGroupExpansion()
+        resetGroupExpansion()
         refreshContent(false)
 
         playerViewModel.updatePlayingItem()
@@ -731,13 +739,13 @@ fun LibraryScreen(
             playerViewModel.preparePlayback(book.id, book.libraryType)
           }
         }
-        libraryViewModel.resetGroupExpansion()
+        resetGroupExpansion()
         refreshContent(showPullRefreshing = false)
         coroutineScope.launch { libraryListState.scrollToItem(0) }
       },
       onHideCompletedToggled = {
         settingsViewModel.toggleHideCompleted()
-        libraryViewModel.resetGroupExpansion()
+        resetGroupExpansion()
         refreshContent(showPullRefreshing = false)
         coroutineScope.launch { libraryListState.scrollToItem(0) }
       },
@@ -747,7 +755,7 @@ fun LibraryScreen(
       },
       onGroupingSelected = { grouping ->
         settingsViewModel.preferLibraryGrouping(grouping)
-        libraryViewModel.resetGroupExpansion()
+        resetGroupExpansion()
         refreshContent(showPullRefreshing = false)
         coroutineScope.launch { libraryListState.scrollToItem(0) }
       },
