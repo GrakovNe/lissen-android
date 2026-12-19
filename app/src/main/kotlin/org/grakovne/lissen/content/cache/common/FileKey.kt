@@ -7,3 +7,6 @@ fun String.toFileKey(): String =
     .getInstance("SHA-256")
     .digest(toByteArray(Charsets.UTF_8))
     .joinToString("") { "%02x".format(it) }
+
+// Partial group covers are composed into a fresh temporary file on every request.
+const val PARTIAL_GROUP_COVER_PREFIX = "group_cover_"

@@ -348,8 +348,8 @@ class LibraryGridComposableTest {
     composeRule.mainClock.advanceTimeByFrame()
     // The stack must rise from its height at the tap: neither the closing velocity nor a restart may push it down.
     assertTrue(
-        "re-opened below the tap point: ${reveal.progress} after $progressAtTap (was closing to $closing)",
-        reveal.progress >= progressAtTap,
+      "re-opened below the tap point: ${reveal.progress} after $progressAtTap (was closing to $closing)",
+      reveal.progress >= progressAtTap,
     )
 
     composeRule.mainClock.advanceTimeBy(2_000)

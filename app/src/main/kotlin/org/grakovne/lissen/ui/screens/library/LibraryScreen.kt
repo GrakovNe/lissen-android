@@ -102,8 +102,8 @@ import org.grakovne.lissen.ui.screens.library.composables.expandedGroup
 import org.grakovne.lissen.ui.screens.library.composables.fallback.LibraryFallbackComposable
 import org.grakovne.lissen.ui.screens.library.composables.gridExpansion
 import org.grakovne.lissen.ui.screens.library.composables.keepTileInPlace
-import org.grakovne.lissen.ui.screens.library.composables.libraryGridColumns
 import org.grakovne.lissen.ui.screens.library.composables.lazyItemCount
+import org.grakovne.lissen.ui.screens.library.composables.libraryGridColumns
 import org.grakovne.lissen.ui.screens.library.composables.placeholder.LibraryGridItemPlaceholderComposable
 import org.grakovne.lissen.ui.screens.library.composables.placeholder.LibraryPlaceholderComposable
 import org.grakovne.lissen.ui.screens.library.composables.placeholder.RecentBooksPlaceholderComposable

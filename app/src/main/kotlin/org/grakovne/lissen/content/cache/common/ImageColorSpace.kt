@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
-import org.grakovne.lissen.content.cache.temporary.ShortTermCacheStorageProperties
 import timber.log.Timber
 import java.io.File
 import java.util.Collections
@@ -31,7 +30,7 @@ fun File.inSrgb(target: File): File {
   // equals() compares ids and names, so an ICC-parsed sRGB would never match the canonical instance.
   if (colorSpace?.isSrgb() == true) {
     // A partial group cover is a fresh file per request: its key would never repeat and only push out the rest.
-    if (!name.startsWith(ShortTermCacheStorageProperties.PARTIAL_GROUP_COVER_PREFIX)) {
+    if (!name.startsWith(PARTIAL_GROUP_COVER_PREFIX)) {
       if (knownSrgb.size >= MAX_KNOWN_SRGB) knownSrgb.clear()
       knownSrgb += key
     }

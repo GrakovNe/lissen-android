@@ -53,9 +53,6 @@ class ShortTermCacheStorageProperties
 
       const val GROUP_COVER_CACHE_FOLDER_NAME = "series_cover_cache"
 
-      // Partial group covers are composed into a fresh temporary file on every request.
-      const val PARTIAL_GROUP_COVER_PREFIX = "group_cover_"
-
       const val SRGB_COVER_CACHE_FOLDER_NAME = "srgb_cover_cache"
     }
   }

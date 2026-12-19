@@ -11,6 +11,7 @@ import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.content.cache.common.GroupCoverComposer
+import org.grakovne.lissen.content.cache.common.PARTIAL_GROUP_COVER_PREFIX
 import org.grakovne.lissen.content.cache.common.writeToFile
 import timber.log.Timber
 import java.io.File
@@ -85,7 +86,7 @@ class GroupCoverProvider
 
           else -> {
             Timber.w("Composed partial group cover for $key (${covers.size}/${coverItemIds.size}), skipping persistent cache")
-            val temp = File.createTempFile(ShortTermCacheStorageProperties.PARTIAL_GROUP_COVER_PREFIX, null, dest.parentFile)
+            val temp = File.createTempFile(PARTIAL_GROUP_COVER_PREFIX, null, dest.parentFile)
             composed.writeToFile(temp)
             OperationResult.Success(temp)
           }

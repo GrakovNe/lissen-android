@@ -54,10 +54,11 @@ class GroupRevealState(
     collapsingGroupId = groupId ?: return
     // A running animation holds the Animatable's mutator; cancel it or the next one waits it out.
     toggleJob?.cancel()
-    toggleJob = scope.launch {
-      animation.animateTo(0f, RevealSpec)
-      if (collapsingGroupId == groupId) collapsingGroupId = null
-    }
+    toggleJob =
+      scope.launch {
+        animation.animateTo(0f, RevealSpec)
+        if (collapsingGroupId == groupId) collapsingGroupId = null
+      }
   }
 
   /** Drops a closing group at once, for changes that rebuild the whole library. */
@@ -73,11 +74,12 @@ class GroupRevealState(
     collapsingGroupId = null
     // The closing animation must not run on: it would hold the mutator and keep shrinking the stack.
     toggleJob?.cancel()
-    toggleJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-      if (!reopening) animation.snapTo(0f)
-      // Dropping the closing velocity keeps a re-opened stack from dipping before it rises.
-      animation.animateTo(1f, RevealSpec, initialVelocity = 0f)
-    }
+    toggleJob =
+      scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        if (!reopening) animation.snapTo(0f)
+        // Dropping the closing velocity keeps a re-opened stack from dipping before it rises.
+        animation.animateTo(1f, RevealSpec, initialVelocity = 0f)
+      }
   }
 }
 
