@@ -33,6 +33,7 @@ class ExternalCoverProvider : FileProvider() {
   companion object {
     const val BOOK_PATH = "book"
     const val GROUP_PATH = "group"
+    private const val SRGB_COVER_FOLDER = "srgb_covers"
 
     fun bookCoverUri(bookId: String) = "content://${BuildConfig.APPLICATION_ID}.cover/$BOOK_PATH/$bookId".toUri()
 
@@ -88,7 +89,7 @@ class ExternalCoverProvider : FileProvider() {
       lissenMediaProvider
         .fetchBookCover(bookId = bookId)
         .fold(
-          onSuccess = { it.toAssetFileDescriptor() },
+          onSuccess = { it.inSrgb().toAssetFileDescriptor() },
           onFailure = { fallbackCover() },
         )
     }
@@ -105,10 +106,15 @@ class ExternalCoverProvider : FileProvider() {
       groupCoverProvider
         .provideGroupCover(groupId = groupId, coverItemIds = coverItemIds)
         .fold(
-          onSuccess = { it.toAssetFileDescriptor() },
+          onSuccess = { it.inSrgb().toAssetFileDescriptor() },
           onFailure = { fallbackCover() },
         )
     }
+  }
+
+  private fun File.inSrgb(): File {
+    val cacheDir = context?.cacheDir ?: return this
+    return SrgbCovers.normalize(this, cacheDir.resolve(SRGB_COVER_FOLDER))
   }
 
   private fun fallbackCover(): AssetFileDescriptor? = context?.resources?.openRawResourceFd(R.raw.cover_fallback_png)

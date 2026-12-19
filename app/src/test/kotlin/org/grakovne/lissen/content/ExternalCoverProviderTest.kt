@@ -11,6 +11,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkConstructor
+import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.spyk
 import io.mockk.unmockkAll
@@ -33,6 +34,7 @@ class ExternalCoverProviderTest {
     mockk<Context> {
       every { applicationContext } returns this@mockk
       every { resources } returns this@ExternalCoverProviderTest.resources
+      every { cacheDir } returns File("build/tmp/external-cover-test")
     }
 
   private lateinit var provider: ExternalCoverProvider
@@ -46,6 +48,9 @@ class ExternalCoverProviderTest {
       mockk<LissenMediaProviderEntryPoint> {
         every { getLissenMediaProvider() } returns mediaProvider
       }
+
+    mockkObject(SrgbCovers)
+    every { SrgbCovers.normalize(any(), any()) } answers { firstArg() }
 
     provider = spyk(ExternalCoverProvider())
     every { provider.context } returns context
@@ -103,6 +108,25 @@ class ExternalCoverProviderTest {
     provider.openAssetFile(mockBookCoverUri("podcast-42"), "r")
 
     coVerify(exactly = 1) { mediaProvider.fetchBookCover("podcast-42") }
+  }
+
+  @Test
+  fun `hands the system the sRGB copy of the cover`(
+    @TempDir dir: File,
+  ) {
+    val coverFile = File(dir, "wide-gamut").apply { writeText("jpeg") }
+    val srgbFile = File(dir, "srgb").apply { writeText("jpeg") }
+    coEvery { mediaProvider.fetchBookCover("book-1") } returns OperationResult.Success(coverFile)
+    every { SrgbCovers.normalize(coverFile, any()) } returns srgbFile
+
+    mockkStatic(ParcelFileDescriptor::class)
+    every { ParcelFileDescriptor.open(any(), any()) } returns mockk()
+    mockkConstructor(AssetFileDescriptor::class)
+
+    provider.openAssetFile(mockBookCoverUri("book-1"), "r")
+
+    verify(exactly = 1) { ParcelFileDescriptor.open(srgbFile, ParcelFileDescriptor.MODE_READ_ONLY) }
+    verify(exactly = 0) { ParcelFileDescriptor.open(coverFile, any()) }
   }
 
   private fun mockBookCoverUri(bookId: String): Uri =
