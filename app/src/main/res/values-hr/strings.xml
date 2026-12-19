@@ -312,4 +312,5 @@
     <string name="downloads_menu_download_option_entire_series">Cijela serija</string>
     <string name="local_route_add">Dodaj adresu</string>
     <string name="a11y_delete_local_route">Ukloni lokalnu adresu</string>
+    <string name="player_cover_small_widget_label">Trenutačno se reproducira (malo)</string>
 </resources>
