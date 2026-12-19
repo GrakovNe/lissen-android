@@ -29,11 +29,8 @@ fun File.inSrgb(target: File): File {
   val colorSpace = decodedColorSpace()
   // equals() compares ids and names, so an ICC-parsed sRGB would never match the canonical instance.
   if (colorSpace?.isSrgb() == true) {
-    // A partial group cover is a fresh file per request: its key would never repeat and only push out the rest.
-    if (!name.startsWith(PARTIAL_GROUP_COVER_PREFIX)) {
-      if (knownSrgb.size >= MAX_KNOWN_SRGB) knownSrgb.clear()
-      knownSrgb += key
-    }
+    if (knownSrgb.size >= MAX_KNOWN_SRGB) knownSrgb.clear()
+    knownSrgb += key
     return this
   }
 

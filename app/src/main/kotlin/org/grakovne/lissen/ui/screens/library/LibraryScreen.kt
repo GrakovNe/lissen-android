@@ -102,7 +102,6 @@ import org.grakovne.lissen.ui.screens.library.composables.expandedGroup
 import org.grakovne.lissen.ui.screens.library.composables.fallback.LibraryFallbackComposable
 import org.grakovne.lissen.ui.screens.library.composables.gridExpansion
 import org.grakovne.lissen.ui.screens.library.composables.keepTileInPlace
-import org.grakovne.lissen.ui.screens.library.composables.lazyItemCount
 import org.grakovne.lissen.ui.screens.library.composables.libraryGridColumns
 import org.grakovne.lissen.ui.screens.library.composables.placeholder.LibraryGridItemPlaceholderComposable
 import org.grakovne.lissen.ui.screens.library.composables.placeholder.LibraryPlaceholderComposable
@@ -479,8 +478,6 @@ fun LibraryScreen(
                 color = colorScheme.onBackground.copy(alpha = scrollbarAlpha),
                 totalItems = libraryCount,
                 ignoreItems = listOf("recent_books", "library_title"),
-                extraItemCount = gridExpansion?.lazyItemCount ?: 0,
-                layoutKey = gridExpansion?.groupId,
               ),
           contentPadding = PaddingValues(horizontal = 16.dp),
           horizontalArrangement = Arrangement.spacedBy(LibraryGridSpacing),
@@ -603,8 +600,7 @@ fun LibraryScreen(
                       book = entry.book,
                       imageLoader = imageLoader,
                       navController = navController,
-                      // Search spans groups, so the grouping that hides per-group metadata must not apply.
-                      grouping = if (searchRequested) LibraryGrouping.NONE else libraryGrouping,
+                      grouping = libraryGrouping,
                       viewSettings = viewSettings,
                     )
                   }

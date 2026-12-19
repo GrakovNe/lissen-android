@@ -99,15 +99,11 @@ fun Modifier.withScrollbar(
   color: Color,
   totalItems: Int?,
   ignoreItems: List<String> = emptyList(),
-  // Lazy items that are not part of [totalItems], such as an opened group's header and books.
-  extraItemCount: Int = 0,
-  // What the extra items belong to; row heights go stale when it changes, including a group switch.
-  layoutKey: Any? = null,
 ): Modifier =
   composed {
     val itemHeights = remember { mutableStateMapOf<Int, Int>() }
 
-    LaunchedEffect(totalItems, layoutKey) {
+    LaunchedEffect(totalItems) {
       itemHeights.clear()
     }
 
@@ -133,7 +129,6 @@ fun Modifier.withScrollbar(
           state = state,
           totalItems = totalItems,
           headerCount = ignoreItems.size,
-          extraItemCount = extraItemCount,
           itemHeights = itemHeights,
           color = color,
         )
@@ -174,7 +169,6 @@ private fun DrawScope.drawScrollbar(
   state: LazyGridState,
   totalItems: Int?,
   headerCount: Int,
-  extraItemCount: Int,
   itemHeights: Map<Int, Int>,
   color: Color,
 ) {
@@ -185,7 +179,7 @@ private fun DrawScope.drawScrollbar(
   val last = visible.maxByOrNull { it.index }
 
   // The grid is measured in rows: the items not laid out yet are taken to fill whole rows.
-  val itemCount = totalItems?.plus(headerCount + extraItemCount) ?: layoutInfo.totalItemsCount
+  val itemCount = totalItems?.plus(headerCount) ?: layoutInfo.totalItemsCount
   val itemsBelow = (itemCount - 1 - (last?.index ?: 0)).coerceAtLeast(0)
   val maxSpan = layoutInfo.maxSpan.coerceAtLeast(1)
   val rowCount = (last?.row ?: 0) + 1 + (itemsBelow + maxSpan - 1) / maxSpan

@@ -143,10 +143,6 @@ private val GridExpansion.endKey: String
 private val GridExpansion.itemKeys: List<String>
   get() = listOf(headerKey, itemsKey, endKey)
 
-/** The number of lazy items [expandedGroup] adds. */
-val GridExpansion.lazyItemCount: Int
-  get() = itemKeys.size
-
 @Composable
 private fun ExpandedGroupItems(
   expansion: GridExpansion,

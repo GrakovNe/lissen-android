@@ -121,7 +121,8 @@ class ExternalCoverProvider : FileProvider() {
       groupCoverProvider
         .provideGroupCover(groupId = groupId, coverItemIds = coverItemIds)
         .fold(
-          onSuccess = { it.inSrgb().toAssetFileDescriptor() },
+          // Composed on a fresh sRGB bitmap, so group covers need no conversion.
+          onSuccess = { it.toAssetFileDescriptor() },
           onFailure = { fallbackCover() },
         )
     }
