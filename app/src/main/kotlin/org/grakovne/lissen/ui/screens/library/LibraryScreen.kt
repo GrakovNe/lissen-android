@@ -470,7 +470,6 @@ fun LibraryScreen(
                 color = colorScheme.onBackground.copy(alpha = scrollbarAlpha),
                 totalItems = libraryCount,
                 ignoreItems = listOf("recent_books", "library_title"),
-                columns = columns,
               ),
           contentPadding = PaddingValues(horizontal = 16.dp),
           horizontalArrangement = Arrangement.spacedBy(LibraryGridSpacing),
