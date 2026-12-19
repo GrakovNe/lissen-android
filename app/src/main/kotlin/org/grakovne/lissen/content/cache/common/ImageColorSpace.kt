@@ -20,7 +20,8 @@ fun File.inSrgb(target: File): File {
   }
 
   val colorSpace = decodedColorSpace()
-  if (colorSpace == srgb()) {
+  // equals() compares ids and names, so an ICC-parsed sRGB would never match the canonical instance.
+  if (colorSpace?.isSrgb() == true) {
     return this
   }
 
