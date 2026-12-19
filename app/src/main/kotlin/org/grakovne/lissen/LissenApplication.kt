@@ -89,8 +89,12 @@ class LissenApplication : Application() {
         text = getString(R.string.app_crach_toast)
       }
 
+      // Acrarium 2.0 rejects a report without REPORT_ID, USER_CRASH_DATE, INSTALLATION_ID or STACK_TRACE.
       reportContent =
         listOf(
+          ReportField.REPORT_ID,
+          ReportField.USER_CRASH_DATE,
+          ReportField.INSTALLATION_ID,
           ReportField.APP_VERSION_NAME,
           ReportField.APP_VERSION_CODE,
           ReportField.ANDROID_VERSION,
