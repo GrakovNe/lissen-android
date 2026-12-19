@@ -299,4 +299,8 @@
     <string name="sleep_timer_fade_disabled">Deaktiviert</string>
     <string name="rewind_on_pause_title">Zurückspulen bei Pause</string>
     <string name="rewind_on_pause_disabled">Deaktiviert</string>
+    <string name="library_view_title">Bibliothek anzeigen als</string>
+    <string name="library_view_grid">Raster</string>
+    <string name="library_view_list">Liste</string>
+    <string name="library_grid_collapse">Einklappen</string>
 </resources>

@@ -169,4 +169,8 @@
     <plurals name="a11y_hours">
         <item quantity="other">%d시간</item>
     </plurals>
+    <string name="library_view_title">라이브러리 표시 방식</string>
+    <string name="library_view_grid">그리드</string>
+    <string name="library_view_list">목록</string>
+    <string name="library_grid_collapse">접기</string>
 </resources>

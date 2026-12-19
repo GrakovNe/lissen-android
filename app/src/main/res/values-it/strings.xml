@@ -307,4 +307,8 @@
     <string name="local_route_add">Aggiungi indirizzo</string>
     <string name="a11y_delete_local_route">Rimuovi indirizzo locale</string>
     <string name="player_cover_small_widget_label">In riproduzione (piccolo)</string>
+    <string name="library_view_title">Mostra la libreria come</string>
+    <string name="library_view_grid">Griglia</string>
+    <string name="library_view_list">Elenco</string>
+    <string name="library_grid_collapse">Comprimi</string>
 </resources>

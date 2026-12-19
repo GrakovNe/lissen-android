@@ -321,4 +321,8 @@
     <string name="local_route_add">Dodaj adres</string>
     <string name="a11y_delete_local_route">Usuń lokalny adres</string>
     <string name="player_cover_small_widget_label">Teraz odtwarzane (mały)</string>
+    <string name="library_view_title">Wyświetlaj bibliotekę jako</string>
+    <string name="library_view_grid">Siatka</string>
+    <string name="library_view_list">Lista</string>
+    <string name="library_grid_collapse">Zwiń</string>
 </resources>

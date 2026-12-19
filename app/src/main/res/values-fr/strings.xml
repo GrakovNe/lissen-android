@@ -201,4 +201,8 @@
         <item quantity="one">%d heure</item>
         <item quantity="other">%d heures</item>
     </plurals>
+    <string name="library_view_title">Afficher la bibliothèque en</string>
+    <string name="library_view_grid">Grille</string>
+    <string name="library_view_list">Liste</string>
+    <string name="library_grid_collapse">Réduire</string>
 </resources>

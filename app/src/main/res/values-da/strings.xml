@@ -223,4 +223,8 @@
         <item quantity="one">%d time</item>
         <item quantity="other">%d timer</item>
     </plurals>
+    <string name="library_view_title">Vis biblioteket som</string>
+    <string name="library_view_grid">Gitter</string>
+    <string name="library_view_list">Liste</string>
+    <string name="library_grid_collapse">Skjul</string>
 </resources>

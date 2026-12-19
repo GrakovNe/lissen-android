@@ -125,4 +125,8 @@
         <item quantity="one">%d saat</item>
         <item quantity="other">%d saat</item>
     </plurals>
+    <string name="library_view_title">Kütüphaneyi şöyle göster</string>
+    <string name="library_view_grid">Izgara</string>
+    <string name="library_view_list">Liste</string>
+    <string name="library_grid_collapse">Daralt</string>
 </resources>

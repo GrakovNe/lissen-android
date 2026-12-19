@@ -297,4 +297,8 @@
     <string name="local_route_add">添加地址</string>
     <string name="a11y_delete_local_route">删除本地地址</string>
     <string name="player_cover_small_widget_label">正在播放（紧凑）</string>
+    <string name="library_view_title">媒体库显示方式</string>
+    <string name="library_view_grid">网格</string>
+    <string name="library_view_list">列表</string>
+    <string name="library_grid_collapse">收起</string>
 </resources>
