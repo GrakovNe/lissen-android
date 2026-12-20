@@ -48,6 +48,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -132,7 +133,7 @@ fun LibraryScreen(
   val recentBooks: List<RecentBook> by libraryViewModel.recentBooks.collectAsState()
 
   var currentLibraryId by rememberSaveable { mutableStateOf("") }
-  var localCacheUpdatedAt by rememberSaveable { mutableStateOf(0L) }
+  var localCacheUpdatedAt by rememberSaveable { mutableLongStateOf(0L) }
   var currentOrdering by rememberSaveable(stateSaver = LibraryOrderingConfiguration.saver) {
     mutableStateOf(LibraryOrderingConfiguration.default)
   }

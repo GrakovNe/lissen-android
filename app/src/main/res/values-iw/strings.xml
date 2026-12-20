@@ -110,7 +110,6 @@
     <plurals name="a11y_hours">
         <item quantity="one">%d שעה</item>
         <item quantity="two">שעתיים</item>
-        <item quantity="many">%d שעות</item>
         <item quantity="other">%d שעות</item>
     </plurals>
 </resources>
