@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
@@ -28,10 +30,12 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.MaterialTheme.typography
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -53,8 +57,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,7 +76,7 @@ import org.grakovne.lissen.viewmodel.LoginViewModel
 import org.grakovne.lissen.viewmodel.LoginViewModel.LoginState
 import timber.log.Timber
 
-@OptIn(FlowPreview::class)
+@OptIn(FlowPreview::class, ExperimentalMaterial3Api::class)
 @Composable
 fun LoginScreen(
   navController: AppNavigationService,
@@ -90,6 +92,19 @@ fun LoginScreen(
   val customOAuthLoginButton by viewModel.customOAuthLoginButtonText.collectAsState()
 
   var showPassword by remember { mutableStateOf(false) }
+
+  val passwordState = rememberTextFieldState(password)
+  val lastReportedPassword = remember { mutableStateOf(password) }
+
+  LaunchedEffect(passwordState) {
+    snapshotFlow { passwordState.text.toString() }
+      .collect { text ->
+        if (text != lastReportedPassword.value) {
+          lastReportedPassword.value = text
+          viewModel.setPassword(text)
+        }
+      }
+  }
 
   val context = LocalContext.current
 
@@ -215,10 +230,14 @@ fun LoginScreen(
                   .testTag("usernameInput"),
             )
 
-            OutlinedTextField(
-              value = password,
-              visualTransformation = if (!showPassword) PasswordVisualTransformation() else VisualTransformation.None,
-              onValueChange = { viewModel.setPassword(it) },
+            OutlinedSecureTextField(
+              state = passwordState,
+              textObfuscationMode =
+                if (!showPassword) {
+                  TextObfuscationMode.Hidden
+                } else {
+                  TextObfuscationMode.Visible
+                },
               trailingIcon = {
                 IconButton(
                   onClick = { showPassword = !showPassword },
@@ -232,7 +251,6 @@ fun LoginScreen(
               keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
               label = { Text(stringResource(R.string.login_screen_password_input)) },
               shape = RoundedCornerShape(16.dp),
-              singleLine = true,
               modifier =
                 Modifier
                   .fillMaxWidth()

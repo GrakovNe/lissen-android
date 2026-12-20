@@ -15,8 +15,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -45,9 +50,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.grakovne.lissen.R
@@ -74,7 +77,7 @@ fun BookmarksComposable(
   val bookmarks by playerViewModel.bookmarks.collectAsState()
 
   var isEditingCreateBookmark by remember { mutableStateOf(false) }
-  var createBookmarkField by remember { mutableStateOf(TextFieldValue("")) }
+  val createBookmarkField = rememberTextFieldState("")
 
   val currentChapterTitle =
     currentPlayingItem
@@ -90,7 +93,7 @@ fun BookmarksComposable(
   }
 
   fun startEditing() {
-    createBookmarkField = TextFieldValue(text = "", selection = TextRange(0))
+    createBookmarkField.clearText()
     isEditingCreateBookmark = true
   }
 
@@ -101,7 +104,7 @@ fun BookmarksComposable(
   }
 
   fun submitBookmark() {
-    val title = createBookmarkField.text.trim()
+    val title = createBookmarkField.text.toString().trim()
     if (title.isNotEmpty()) {
       playerViewModel.createBookmark(title)
     } else {
@@ -151,9 +154,8 @@ fun BookmarksComposable(
             titleColor = colorScheme.primary,
             timeColor = colorScheme.onBackground.copy(alpha = 0.6f),
             editableTime = isEditingCreateBookmark,
-            editableTimeValue = createBookmarkField,
+            editableTimeState = createBookmarkField,
             editableTimeFocusRequester = createBookmarkFocusRequester,
-            onEditableTimeValueChange = { createBookmarkField = it },
             onEditableTimeSubmit = { submitBookmark() },
             showRipple = false,
             onClick = { withHaptic(view = view) { startEditing() } },
@@ -211,9 +213,8 @@ private fun BookmarkRow(
   trailing: @Composable () -> Unit,
   onClick: (() -> Unit)? = null,
   editableTime: Boolean = false,
-  editableTimeValue: TextFieldValue = TextFieldValue(""),
+  editableTimeState: TextFieldState = TextFieldState(""),
   editableTimeFocusRequester: FocusRequester? = null,
-  onEditableTimeValueChange: (TextFieldValue) -> Unit = {},
   onEditableTimeSubmit: () -> Unit = {},
   showRipple: Boolean = true,
 ) {
@@ -252,8 +253,7 @@ private fun BookmarkRow(
 
       if (editableTime) {
         BasicTextField(
-          value = editableTimeValue,
-          onValueChange = onEditableTimeValueChange,
+          state = editableTimeState,
           modifier =
             Modifier.then(
               if (editableTimeFocusRequester != null) {
@@ -263,11 +263,16 @@ private fun BookmarkRow(
               },
             ),
           textStyle = typography.bodySmall.copy(color = timeColor),
-          singleLine = true,
+          lineLimits = TextFieldLineLimits.SingleLine,
           cursorBrush = SolidColor(timeColor),
           keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-          keyboardActions = KeyboardActions(onDone = { onEditableTimeSubmit() }),
-          decorationBox = { innerTextField -> innerTextField() },
+          onKeyboardAction = KeyboardActionHandler { onEditableTimeSubmit() },
+          decorator =
+            object : TextFieldDecorator {
+              @Composable override fun Decoration(innerTextField: @Composable () -> Unit) {
+                innerTextField()
+              }
+            },
         )
       } else {
         Text(

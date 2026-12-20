@@ -143,15 +143,13 @@ fun InfoRow(
   label: String,
   value: String,
 ) {
-  ListItem(
-    headlineContent = {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-      ) {
-        Text(text = label)
-        Text(text = value)
-      }
-    },
-  )
+  ListItem {
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+      Text(text = label)
+      Text(text = value)
+    }
+  }
 }

@@ -105,17 +105,6 @@ fun DownloadsComposable(
 
           item {
             ListItem(
-              headlineContent = {
-                Text(
-                  text =
-                    when (libraryType) {
-                      LibraryType.LIBRARY -> stringResource(R.string.downloads_menu_download_option_next_chapters_label)
-                      LibraryType.PODCAST -> stringResource(R.string.downloads_menu_download_option_next_episodes_label)
-                    },
-                  style = typography.bodyMedium,
-                  color = optionColor,
-                )
-              },
               trailingContent = {
                 ChaptersCountStepper(
                   count = count,
@@ -135,7 +124,17 @@ fun DownloadsComposable(
                     onRequestedDownload(NumberItemDownloadOption(count.coerceAtMost(maxCount)))
                     onDismissRequest()
                   },
-            )
+            ) {
+              Text(
+                text =
+                  when (libraryType) {
+                    LibraryType.LIBRARY -> stringResource(R.string.downloads_menu_download_option_next_chapters_label)
+                    LibraryType.PODCAST -> stringResource(R.string.downloads_menu_download_option_next_episodes_label)
+                  },
+                style = typography.bodyMedium,
+                color = optionColor,
+              )
+            }
             HorizontalDivider()
           }
 
@@ -226,18 +225,17 @@ private fun DownloadOptionItem(
   onClick: () -> Unit,
 ) {
   ListItem(
-    headlineContent = {
-      Row {
-        Text(
-          text = text,
-          style = typography.bodyMedium,
-          color = color,
-        )
-      }
-    },
     modifier =
       modifier
         .fillMaxWidth()
         .clickable(enabled = enabled, onClick = onClick),
-  )
+  ) {
+    Row {
+      Text(
+        text = text,
+        style = typography.bodyMedium,
+        color = color,
+      )
+    }
+  }
 }

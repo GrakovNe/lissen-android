@@ -77,7 +77,7 @@ android {
   // Bundle the exported Room schemas into the androidTest APK so MigrationTestHelper can load them.
   sourceSets {
     getByName("androidTest") {
-      assets.srcDirs(files("$projectDir/schemas"))
+      assets.directories.add("$projectDir/schemas")
     }
   }
 

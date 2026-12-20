@@ -50,9 +50,6 @@ fun CommonSettingsMultiItemComposable(
             var isChecked by remember { mutableStateOf(item.second) }
 
             ListItem(
-              headlineContent = {
-                Row { Text(item.first.name) }
-              },
               trailingContent = {
                 LissenToggle(
                   checked = isChecked,
@@ -62,7 +59,9 @@ fun CommonSettingsMultiItemComposable(
                   },
                 )
               },
-            )
+            ) {
+              Row { Text(item.first.name) }
+            }
             if (index < items.lastIndex) {
               HorizontalDivider()
             }

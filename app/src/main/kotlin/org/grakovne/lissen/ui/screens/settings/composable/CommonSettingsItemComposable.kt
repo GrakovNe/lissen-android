@@ -67,18 +67,6 @@ fun CommonSettingsItemComposable(
                   )
                 }
               },
-              headlineContent = {
-                Row {
-                  Text(
-                    text = item.name,
-                    color =
-                      when (item.enabled) {
-                        true -> MaterialTheme.colorScheme.onSurface
-                        false -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
-                      },
-                  )
-                }
-              },
               supportingContent =
                 item.description?.let {
                   {
@@ -113,7 +101,18 @@ fun CommonSettingsItemComposable(
                     activeItem = item
                     onItemSelected(item)
                   },
-            )
+            ) {
+              Row {
+                Text(
+                  text = item.name,
+                  color =
+                    when (item.enabled) {
+                      true -> MaterialTheme.colorScheme.onSurface
+                      false -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                    },
+                )
+              }
+            }
             if (index < items.lastIndex) {
               HorizontalDivider()
             }
