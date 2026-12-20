@@ -691,6 +691,7 @@ fun LibraryScreen(
           PullToRefreshDefaults.Indicator(
             isRefreshing = pullRefreshing,
             state = pullRefreshState,
+            containerColor = colorScheme.background,
             modifier = Modifier.align(Alignment.TopCenter),
           )
         }
