@@ -106,6 +106,8 @@ fun TrackControlComposable(
           inactiveTrackColor = colorScheme.primary.copy(alpha = 0.24f),
         )
       val sliderInteractionSource = remember { MutableInteractionSource() }
+      // The thumb gets its own idle source so it keeps its round shape while dragged.
+      val thumbInteractionSource = remember { MutableInteractionSource() }
 
       Slider(
         state = sliderState,
@@ -121,7 +123,7 @@ fun TrackControlComposable(
         interactionSource = sliderInteractionSource,
         thumb = {
           SliderDefaults.Thumb(
-            interactionSource = sliderInteractionSource,
+            interactionSource = thumbInteractionSource,
             colors = sliderColors,
             thumbSize = DpSize(20.dp, 20.dp),
           )
