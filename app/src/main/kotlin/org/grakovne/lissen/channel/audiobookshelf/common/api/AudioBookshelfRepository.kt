@@ -215,10 +215,19 @@ class AudioBookshelfRepository
         )
       }
 
-    suspend fun fetchBookmarks(): OperationResult<BookmarksResponse> =
+    suspend fun fetchBookmarks(libraryItemId: String): OperationResult<BookmarksResponse> =
       audioBookShelfApiService
-        .makeRequest { it.fetchUserState() }
-        .map { BookmarksResponse(it.bookmarks ?: emptyList()) }
+        .makeRequest<BookmarksResponse> { it.fetchBookmarksForItem(libraryItemId) }
+        .fold(
+          onSuccess = { OperationResult.Success(it) },
+          onFailure = {
+            // the server answers 404 for an unknown item; that means "no bookmarks", not an error
+            when (it.code) {
+              OperationError.NotFoundError -> OperationResult.Success<BookmarksResponse>(BookmarksResponse(emptyList()))
+              else -> OperationResult.Error<BookmarksResponse>(it.code, it.message)
+            }
+          },
+        )
 
     suspend fun createBookmarks(request: CreateBookmarkRequest): OperationResult<BookmarksItemResponse> =
       audioBookShelfApiService

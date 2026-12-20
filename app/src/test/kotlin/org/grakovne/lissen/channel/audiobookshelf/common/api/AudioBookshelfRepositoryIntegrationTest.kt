@@ -171,6 +171,34 @@ class AudioBookshelfRepositoryIntegrationTest {
     }
 
   @Test
+  fun `fetchBookmarks uses the per-item endpoint, not the whole user state`() =
+    runBlocking {
+      server.enqueue(
+        json("""{"bookmarks":[{"libraryItemId":"book-1","time":42.0,"title":"My mark","createdAt":2000}]}"""),
+      )
+
+      val result = repository.fetchBookmarks("book-1")
+
+      assertEquals("/api/me/bookmarks/book-1", server.takeRequest().url.encodedPath)
+      val success = result as OperationResult.Success
+      assertEquals(listOf("My mark"), success.data.bookmarks.map { it.title })
+    }
+
+  @Test
+  fun `fetchBookmarks treats a missing item as an empty bookmark list`() =
+    runBlocking {
+      server.enqueue(MockResponse.Builder().code(404).build())
+
+      assertEquals(
+        OperationResult.Success(
+          org.grakovne.lissen.channel.audiobookshelf.common.model.bookmark
+            .BookmarksResponse(emptyList()),
+        ),
+        repository.fetchBookmarks("unknown-item"),
+      )
+    }
+
+  @Test
   fun `fetchAuthorImage stores the response body in a cache file`() =
     runBlocking {
       mockDisk(availableBytes = 10L * 1024 * 1024 * 1024)

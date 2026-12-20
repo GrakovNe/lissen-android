@@ -166,15 +166,8 @@ abstract class AudiobookshelfChannel(
 
   override suspend fun fetchBookmarks(libraryItemId: String): OperationResult<List<Bookmark>> =
     dataRepository
-      .fetchBookmarks()
-      .map { result ->
-        result.copy(
-          bookmarks =
-            result
-              .bookmarks
-              .filter { it.libraryItemId == libraryItemId },
-        )
-      }.map { bookmarksResponseConverter.apply(response = it, syncState = BookmarkSyncState.SYNCED) }
+      .fetchBookmarks(libraryItemId)
+      .map { bookmarksResponseConverter.apply(response = it, syncState = BookmarkSyncState.SYNCED) }
 
   override suspend fun dropBookmark(bookmark: Bookmark): OperationResult<Unit> = dataRepository.dropBookmark(bookmark)
 

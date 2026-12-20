@@ -5,6 +5,7 @@ import org.grakovne.lissen.channel.audiobookshelf.common.api.Cacheable
 import org.grakovne.lissen.channel.audiobookshelf.common.model.MediaProgressResponse
 import org.grakovne.lissen.channel.audiobookshelf.common.model.bookmark.BookmarkRequest
 import org.grakovne.lissen.channel.audiobookshelf.common.model.bookmark.BookmarksItemResponse
+import org.grakovne.lissen.channel.audiobookshelf.common.model.bookmark.BookmarksResponse
 import org.grakovne.lissen.channel.audiobookshelf.common.model.connection.ConnectionInfoResponse
 import org.grakovne.lissen.channel.audiobookshelf.common.model.metadata.AuthorItemsResponse
 import org.grakovne.lissen.channel.audiobookshelf.common.model.metadata.LibrariesResponse
@@ -72,6 +73,11 @@ interface AudiobookshelfApiClient {
   suspend fun fetchUserState(
     @Tag cacheable: Cacheable = Cacheable(),
   ): Response<UserStateResponse>
+
+  @GET("api/me/bookmarks/{libraryItemId}")
+  suspend fun fetchBookmarksForItem(
+    @Path("libraryItemId") libraryItemId: String,
+  ): Response<BookmarksResponse>
 
   @POST("api/me/item/{libraryItemId}/bookmark")
   suspend fun createBookmarks(
