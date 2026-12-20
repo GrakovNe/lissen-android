@@ -35,7 +35,6 @@
         <item quantity="one">%d Minute</item>
         <item quantity="other">%d Minuten</item>
     </plurals>
-    <string name="timer_option_disable_timer">Timer deaktivieren</string>
     <string name="player_screen_timer_navigation">Timer</string>
     <string name="widget_placeholder_text">Klicke zum Öffnen der App</string>
     <string name="the_offline_podcasts_is_empty">Keine gespeicherten Podcasts vorhanden</string>
@@ -59,7 +58,6 @@
     <string name="color_scheme_black">Schwarz</string>
     <string name="playback_speed_title">Wiedergabegeschwindigkeit</string>
     <string name="player_screen_playback_speed_navigation">Geschwindigkeit</string>
-    <string name="library_screen_preferences_menu_item">Einstellungen</string>
     <string name="color_scheme_follow_system">System</string>
     <string name="color_scheme_light">Hell</string>
     <string name="login_error_host_url_is_missing">Server Adresse fehlt</string>
@@ -76,7 +74,6 @@
     <string name="timer_title">Schlaf-Timer</string>
     <string name="chapter_search_hint">Suche nach Titel des Kapitels</string>
     <string name="playing_item_details_year">Jahr</string>
-    <string name="playing_item_details_series">Serie</string>
     <string name="downloads_menu_download_option_entire_podcast">Ganzer Podcast</string>
     <string name="downloads_menu_download_option_clear_chapters">Heruntergeladene Kapitel löschen</string>
     <string name="playing_item_details_publisher">Herausgeber</string>
@@ -189,7 +186,6 @@
         <item quantity="one">%d Sekunde</item>
         <item quantity="other">%d Sekunden</item>
     </plurals>
-    <string name="library_quick_settings_filters_title">Filter</string>
     <string name="library_quick_settings_sort_title">Sortieren nach</string>
     <string name="settings_screen_default_sleep_timer_title">Standard Sleep-Timer während der Wiedergabe</string>
     <string name="settings_screen_audio_focus_loss_policy_title">Wiedergabe bei Benachrichtigung</string>

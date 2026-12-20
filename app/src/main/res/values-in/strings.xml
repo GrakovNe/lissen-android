@@ -2,7 +2,6 @@
 <resources>
     <string name="library_screen_library_title">Koleksi</string>
     <string name="library_screen_continue_listening_title">Lanjutkan mendengar</string>
-    <string name="library_screen_preferences_menu_item">Preferensi</string>
     <string name="login_screen_title">Hubungkan ke Server</string>
     <string name="hint_server_url_input">URL server</string>
     <string name="login_screen_login_input">Masuk</string>
@@ -54,7 +53,6 @@
     <plurals name="timer_option_after_time">
         <item quantity="other">%d menit</item>
     </plurals>
-    <string name="timer_option_disable_timer">Nonaktifkan Timer</string>
     <string name="timer_title">Timer Tidur</string>
     <string name="player_screen_timer_navigation">Timer</string>
     <string name="chapter_search_hint">Cari berdasarkan judul segmen</string>
@@ -87,7 +85,6 @@
     <string name="playing_item_details_narrator">Narator</string>
     <string name="playing_item_details_duration">Durasi</string>
     <string name="playing_item_details_year">Tahun</string>
-    <string name="playing_item_details_series">Seri</string>
     <string name="color_scheme_black">Hitam</string>
     <string name="chapters_list_empty">Buku ini tidak memiliki segmen</string>
     <string name="episodes_list_empty">Podcast ini tidak memiliki episode</string>
@@ -175,7 +172,6 @@
     <string name="export_logs_no_logs">Tidak ada log yang tersedia</string>
     <string name="export_logs_title">Ekspor log</string>
     <string name="export_logs_description">Bagikan data diagnostik untuk perbaikan</string>
-    <string name="library_quick_settings_filters_title">Filter</string>
     <string name="library_quick_settings_sort_title">Urutkan</string>
     <plurals name="seek_interval_seconds">
         <item quantity="other">%d detik</item>

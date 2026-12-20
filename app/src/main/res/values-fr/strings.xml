@@ -2,7 +2,6 @@
 <resources>
     <string name="library_screen_library_title">Bibliothèque</string>
     <string name="library_screen_continue_listening_title">Poursuivre l\'écoute</string>
-    <string name="library_screen_preferences_menu_item">Préférences</string>
     <string name="login_screen_title">Se connecter au serveur</string>
     <string name="hint_server_url_input">Adresse URL du serveur</string>
     <string name="login_screen_login_input">Se connecter</string>
@@ -52,7 +51,6 @@
         <item quantity="many">%d minutes</item>
         <item quantity="other">%d minutes</item>
     </plurals>
-    <string name="timer_option_disable_timer">Désactiver le Timer</string>
     <string name="timer_title">Mise en veille programmée</string>
     <string name="player_screen_timer_navigation">Mise en veille</string>
     <string name="chapter_search_hint">Rechercher par titre de chapitre</string>
@@ -79,7 +77,6 @@
     <string name="playing_item_details_author">Auteur</string>
     <string name="playing_item_details_publisher">Éditeur</string>
     <string name="playing_item_details_year">Année</string>
-    <string name="playing_item_details_series">Séries</string>
     <string name="color_scheme_black">Noir</string>
     <string name="notification_content_caching_error_title">La mise en cache a échoué</string>
     <string name="notification_content_caching_error_description">Quelques fichiers n\'ont pas été enregistrés</string>

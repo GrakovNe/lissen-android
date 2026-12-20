@@ -19,4 +19,4 @@ plugins {
 	alias(libs.plugins.android.test) apply false
 }
 
-apply(plugin = "com.github.ben-manes.versions")
+apply(plugin = "io.github.ben-manes.versions")

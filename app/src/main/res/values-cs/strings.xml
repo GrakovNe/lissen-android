@@ -2,7 +2,6 @@
 <resources>
     <string name="library_screen_library_title">Knihovna</string>
     <string name="library_screen_continue_listening_title">Pokračovat v poslouchání</string>
-    <string name="library_screen_preferences_menu_item">Nastavení</string>
     <string name="login_screen_title">Připojit k serveru</string>
     <string name="hint_server_url_input">URL serveru</string>
     <string name="login_screen_login_input">Přihlašovací jméno</string>
@@ -60,7 +59,6 @@
         <item quantity="many">%d minut</item>
         <item quantity="other">%d minut</item>
     </plurals>
-    <string name="timer_option_disable_timer">Zakázat časovač</string>
     <string name="timer_title">Časovač vypnutí</string>
     <string name="player_screen_timer_navigation">Časovač</string>
     <string name="chapter_search_hint">Vyhledat podle názvu kapitoly</string>
@@ -93,7 +91,6 @@
     <string name="playing_item_details_narrator">Vypravěč</string>
     <string name="playing_item_details_duration">Délka</string>
     <string name="playing_item_details_year">Rok</string>
-    <string name="playing_item_details_series">Série</string>
     <string name="color_scheme_black">Černá</string>
     <string name="chapters_list_empty">Kniha nemá žádné kapitoly</string>
     <string name="episodes_list_empty">Podcast nemá žádné epizody</string>

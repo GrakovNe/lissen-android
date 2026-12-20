@@ -2,7 +2,6 @@
 <resources>
     <string name="library_screen_library_title">Kitabxana</string>
     <string name="library_screen_continue_listening_title">Dinləməyə davam et</string>
-    <string name="library_screen_preferences_menu_item">Seçimlər</string>
     <string name="login_screen_title">Serverə qoşul</string>
     <string name="hint_server_url_input">Server URL-i</string>
     <string name="login_screen_login_input">İstifadəçi adı</string>
@@ -54,7 +53,6 @@
     <string name="timer_option_disabled">Deaktivdir</string>
     <string name="timer_option_after_current_chapter">Cari fəsil bitdikdə</string>
     <string name="timer_option_after_current_episode">Cari buraxılış bitdikdə</string>
-    <string name="timer_option_disable_timer">Taymeri söndür</string>
     <string name="timer_title">Yuxu taymeri</string>
     <string name="player_screen_timer_navigation">Taymer</string>
     <string name="chapter_search_hint">Fəsil adına görə axtar</string>
@@ -89,7 +87,6 @@
     <string name="playing_item_details_narrator">Qiraətçi</string>
     <string name="playing_item_details_duration">Müddət</string>
     <string name="playing_item_details_year">İl</string>
-    <string name="playing_item_details_series">Seriya</string>
     <string name="color_scheme_black">Tam qara</string>
     <string name="chapters_list_empty">Bu kitabda fəsil yoxdur</string>
     <string name="episodes_list_empty">Bu podkastda buraxılış yoxdur</string>
@@ -207,7 +204,6 @@
         <item quantity="one">%d kitab</item>
         <item quantity="other">%d kitab</item>
     </plurals>
-    <string name="library_quick_settings_filters_title">Filtrlər</string>
     <string name="library_quick_settings_sort_title">Sıralama</string>
     <string name="no_playlists_yet">Hələ oxutma siyahısı yoxdur</string>
     <plurals name="seek_interval_seconds">

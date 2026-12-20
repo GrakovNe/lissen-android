@@ -5,7 +5,6 @@
     <string name="player_screen_playback_speed_navigation">Velocidad</string>
     <string name="login_screen_title">Conectarse al servidor</string>
     <string name="library_screen_library_title">Biblioteca</string>
-    <string name="library_screen_preferences_menu_item">Preferencias</string>
     <string name="hint_server_url_input">URL del servidor</string>
     <string name="login_screen_login_input">Acceso</string>
     <string name="login_screen_show_password_hint">Mostrar contraseña</string>
@@ -44,7 +43,6 @@
     <string name="settings_screen_server_version">Versión del servidor</string>
     <string name="timer_option_after_current_episode">Cuando termine el episodio</string>
     <string name="timer_option_after_current_chapter">Cuando termine el capítulo</string>
-    <string name="timer_option_disable_timer">Desactivar temporizador</string>
     <plurals name="timer_option_after_time">
         <item quantity="one">%d minuto</item>
         <item quantity="many">%d minutos</item>
@@ -72,7 +70,6 @@
     <string name="downloads_menu_download_option_clear_chapters">Borrar capítulos descargados</string>
     <string name="downloads_menu_download_option_clear_episodes">Borrar episodios descargados</string>
     <string name="playing_item_details_year">Año</string>
-    <string name="playing_item_details_series">Serie</string>
     <string name="color_scheme_black">Negro</string>
     <string name="chapters_list_empty">El libro no tiene capítulos</string>
     <string name="notification_content_caching_channel">Almacenamiento en caché de contenido</string>

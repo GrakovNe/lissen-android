@@ -9,7 +9,6 @@
     <string name="library_screen_library_title">Bibliotek</string>
     <string name="the_offline_library_is_empty">Inga sparade böcker ännu</string>
     <string name="library_screen_continue_listening_title">Fortsätt där du slutade</string>
-    <string name="library_screen_preferences_menu_item">Preferenser</string>
     <string name="player_screen_playback_speed_navigation">Hastighet</string>
     <string name="player_screen_now_playing_title_chapter_of">Kapitel %1$d av %2$s</string>
     <string name="player_screen_now_playing_title_podcast_of">Avsnitt %1$d av %2$s</string>
@@ -40,7 +39,6 @@
         <item quantity="one">%d minut</item>
         <item quantity="other">%d minuter</item>
     </plurals>
-    <string name="timer_option_disable_timer">Inaktivera timer</string>
     <string name="timer_title">Sömntimer</string>
     <string name="player_screen_timer_navigation">Timer</string>
     <string name="chapter_search_hint">Sök efter kapiteltitel</string>
@@ -78,7 +76,6 @@
     <string name="playing_item_details_author">Författare</string>
     <string name="playing_item_details_publisher">Utgivare</string>
     <string name="playing_item_details_year">År</string>
-    <string name="playing_item_details_series">Serie</string>
     <string name="color_scheme_black">Svart</string>
     <string name="chapters_list_empty">Denna bok har inga kapitel</string>
     <string name="episodes_list_empty">Ingen podcast har inga avsnitt</string>

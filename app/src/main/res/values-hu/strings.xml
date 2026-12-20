@@ -4,7 +4,6 @@
     <string name="library_screen_library_title">Könyvtár</string>
     <string name="hint_server_url_input">Kiszolgáló URL</string>
     <string name="library_screen_continue_listening_title">Hallgatás folytatása</string>
-    <string name="library_screen_preferences_menu_item">Beállítások</string>
     <string name="login_screen_title">Csatlakozás kiszolgálóhoz</string>
     <string name="login_screen_login_input">Bejelentkezés</string>
     <string name="login_screen_show_password_hint">Jelszó mutatása</string>
@@ -51,7 +50,6 @@
         <item quantity="other">%d perc</item>
     </plurals>
     <string name="app_crach_toast">Elnézést kérünk az alkalmazás összeomlásáért\nA naplókat elküldtük kivizsgálásra</string>
-    <string name="timer_option_disable_timer">Időzítő kikapcsolása</string>
     <string name="timer_title">Elalvás időzítő</string>
     <string name="player_screen_timer_navigation">Időzítő</string>
     <string name="chapter_search_hint">Fejezetcím szerinti keresés</string>
@@ -77,7 +75,6 @@
     <string name="playing_item_details_author">Szerző</string>
     <string name="playing_item_details_publisher">Kiadó</string>
     <string name="playing_item_details_year">Év</string>
-    <string name="playing_item_details_series">Sorozat</string>
     <string name="color_scheme_black">Fekete</string>
     <string name="chapters_list_empty">Ennek a könyvnek nincsenek fejezetei</string>
     <string name="episodes_list_empty">Ennek a podcastnek nincsenek részei</string>

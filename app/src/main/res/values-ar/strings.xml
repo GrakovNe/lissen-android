@@ -3,7 +3,6 @@
     <string name="library_screen_library_title">المكتبة</string>
     <string name="library_screen_continue_listening_title">متابعة الاستماع</string>
     <string name="notification_content_caching_channel">تخزين المحتوى مؤقتاً</string>
-    <string name="playing_item_details_series">السلسلة</string>
     <string name="downloads_menu_download_option_clear_chapters">مسح الفصول التي تم تنزيلها</string>
     <string name="downloads_menu_download_option_clear_episodes">مسح الحلقات التي تم تنزيلها</string>
     <string name="mini_player_action_close">إغلاق</string>
@@ -16,7 +15,6 @@
     <string name="settings_screen_seek_time_hint">تحديد عناصر تحكم التقديم/الترجيع</string>
     <string name="rewind_interval">فاصل الترجيع</string>
     <string name="forward_interval">فاصل التقديم</string>
-    <string name="library_screen_preferences_menu_item">التفضيلات</string>
     <string name="hint_server_url_input">رابط الخادم</string>
     <string name="login_screen_title">الاتصال بالخادم</string>
     <string name="login_screen_login_input">اسم المستخدم</string>
@@ -67,7 +65,6 @@
         <item quantity="many">%d دقيقة</item>
         <item quantity="other">%d دقيقة</item>
     </plurals>
-    <string name="timer_option_disable_timer">تعطيل المؤقت</string>
     <string name="player_screen_timer_navigation">المؤقت</string>
     <string name="chapter_search_hint">البحث حسب عنوان الفصل</string>
     <string name="widget_placeholder_text">انقر لفتح التطبيق</string>

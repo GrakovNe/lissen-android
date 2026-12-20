@@ -2,7 +2,6 @@
 <resources>
     <string name="library_screen_library_title">라이브러리</string>
     <string name="library_screen_continue_listening_title">이어듣기</string>
-    <string name="library_screen_preferences_menu_item">설정</string>
     <string name="login_screen_title">서버에 연결</string>
     <string name="hint_server_url_input">서버 주소</string>
     <string name="login_screen_login_input">로그인</string>
@@ -47,7 +46,6 @@
     <plurals name="timer_option_after_time">
         <item quantity="other">%d분</item>
     </plurals>
-    <string name="timer_option_disable_timer">타이머 해제</string>
     <string name="timer_title">슬립 타이머</string>
     <string name="player_screen_timer_navigation">타이머</string>
     <string name="chapter_search_hint">챕터로 검색</string>
@@ -87,7 +85,6 @@
     <string name="playing_item_details_narrator">낭독</string>
     <string name="playing_item_details_duration">재생시간</string>
     <string name="playing_item_details_year">발행 연도</string>
-    <string name="playing_item_details_series">시리즈</string>
     <string name="color_scheme_black">블랙</string>
     <string name="chapters_list_empty">챕터가 없습니다</string>
     <string name="notification_content_caching_channel">콘텐츠 캐싱</string>

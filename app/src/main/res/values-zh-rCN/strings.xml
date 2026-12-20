@@ -4,7 +4,6 @@
     <string name="library_screen_continue_listening_title">继续播放</string>
     <string name="login_screen_login_input">登录</string>
     <string name="login_screen_title">连接服务器</string>
-    <string name="library_screen_preferences_menu_item">偏好设置</string>
     <string name="login_screen_password_input">密码</string>
     <string name="login_screen_show_password_hint">显示密码</string>
     <string name="hint_server_url_input">服务器 URL</string>
@@ -24,7 +23,6 @@
     <string name="playing_item_details_year">发行年份</string>
     <string name="settings_screen_server_connection">服务器连接</string>
     <string name="settings_screen_server_version">服务器版本</string>
-    <string name="timer_option_disable_timer">关闭定时</string>
     <string name="timer_title">睡眠定时</string>
     <plurals name="timer_option_after_time">
         <item quantity="other">%d 分钟</item>
@@ -38,7 +36,6 @@
     <string name="downloads_menu_download_option_clear_chapters">清除已下载章节</string>
     <string name="mini_player_action_close">关闭</string>
     <string name="playing_item_details_publisher">出版社</string>
-    <string name="playing_item_details_series">系列</string>
     <string name="color_scheme_black">黑色</string>
     <string name="playing_item_details_narrator">演播者</string>
     <string name="playing_item_details_duration">时长</string>
@@ -187,7 +184,6 @@
     <plurals name="seek_interval_seconds">
         <item quantity="other">%d 秒</item>
     </plurals>
-    <string name="library_quick_settings_filters_title">筛选</string>
     <string name="library_quick_settings_sort_title">排序</string>
     <string name="settings_screen_default_sleep_timer_title">播放时的默认睡眠定时</string>
     <string name="settings_screen_audio_focus_loss_policy_option_pause">暂停播放</string>

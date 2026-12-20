@@ -29,7 +29,6 @@
     </plurals>
     <string name="library_screen_library_title">Library</string>
     <string name="library_screen_continue_listening_title">Continue listening</string>
-    <string name="library_screen_preferences_menu_item">Preferences</string>
     <string name="login_screen_title">Connect to server</string>
     <string name="hint_server_url_input">Server URL</string>
     <string name="login_screen_login_input">Login</string>
@@ -72,7 +71,6 @@
         <item quantity="one">%d book</item>
         <item quantity="other">%d books</item>
     </plurals>
-    <string name="library_quick_settings_filters_title">Filters</string>
     <string name="library_quick_settings_sort_title">Sort by</string>
     <string name="the_library_is_empty">The library is empty</string>
     <string name="no_playlists_yet">No playlists yet</string>
@@ -111,7 +109,6 @@
         <item quantity="one">%d second</item>
         <item quantity="other">%d seconds</item>
     </plurals>
-    <string name="timer_option_disable_timer">Disable Timer</string>
     <string name="timer_title">Sleep Timer</string>
     <string name="player_screen_timer_navigation">Timer</string>
     <string name="chapter_search_hint">Search by chapter title</string>
@@ -162,7 +159,6 @@
     <string name="playing_item_details_narrator">Narrator</string>
     <string name="playing_item_details_duration">Duration</string>
     <string name="playing_item_details_year">Year</string>
-    <string name="playing_item_details_series">Series</string>
     <string name="playing_finished_title">Finished listening</string>
     <string name="playing_finished_more_series">Next in “%1$s”</string>
     <string name="playing_finished_more_author">Other books by %1$s</string>

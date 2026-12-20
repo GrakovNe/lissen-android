@@ -30,7 +30,6 @@
     </plurals>
     <string name="library_screen_library_title">Библиотека</string>
     <string name="library_screen_continue_listening_title">Продолжить слушать</string>
-    <string name="library_screen_preferences_menu_item">Настройки</string>
     <string name="login_screen_title">Подключиться к серверу</string>
     <string name="hint_server_url_input">URL сервера</string>
     <string name="login_screen_login_input">Имя пользователя</string>
@@ -53,7 +52,6 @@
     <string name="login_error_lissen_not_found">URL не найден. Проверьте настройки сервера</string>
     <string name="login_error_host_url_shall_be_https_or_http">URL должен начинаться с http:// или https://</string>
     <string name="login_error_connection_error">Ошибка подключения</string>
-    <string name="library_quick_settings_filters_title">Фильтры</string>
     <string name="library_quick_settings_sort_title">Сортировка</string>
     <string name="show_downloaded_content_only">Только загруженные</string>
     <string name="the_library_is_empty">Библиотека пуста</string>
@@ -116,7 +114,6 @@
         <item quantity="other">%d элементов</item>
     </plurals>
     <string name="timer_option_disabled">Выключен</string>
-    <string name="timer_option_disable_timer">Отключить таймер</string>
     <string name="timer_title">Таймер</string>
     <string name="player_screen_timer_navigation">Таймер</string>
     <string name="chapter_search_hint">Поиск по названию эпизода</string>
@@ -169,7 +166,6 @@
     <string name="playing_item_details_author">Автор</string>
     <string name="playing_item_details_publisher">Издатель</string>
     <string name="playing_item_details_year">Год</string>
-    <string name="playing_item_details_series">Серия</string>
     <string name="playing_finished_title">Прослушано</string>
     <string name="playing_finished_more_series">Следующие в серии «%1$s»</string>
     <string name="playing_finished_more_author">Другие книги автора: %1$s</string>

@@ -2,7 +2,6 @@
 <resources>
     <string name="library_screen_library_title">ספרייה</string>
     <string name="library_screen_continue_listening_title">המשך האזנה</string>
-    <string name="library_screen_preferences_menu_item">העדפות</string>
     <string name="login_screen_title">התחבר לשרת</string>
     <string name="hint_server_url_input">כתובת השרת</string>
     <string name="login_screen_login_input">התחברות</string>
@@ -51,7 +50,6 @@
     <string name="settings_screen_server_version">גרסת שרת</string>
     <string name="timer_option_after_current_chapter">כשהפרק יסתיים</string>
     <string name="timer_option_after_current_episode">כשהפרק יסתיים</string>
-    <string name="timer_option_disable_timer">ביטול טיימר</string>
     <string name="timer_title">טיימר שינה</string>
     <string name="player_screen_timer_navigation">טיימר</string>
     <string name="chapter_search_hint">חפש לפי כותרת פרק</string>
