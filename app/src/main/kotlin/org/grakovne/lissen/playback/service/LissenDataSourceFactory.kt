@@ -14,6 +14,7 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import org.grakovne.lissen.channel.audiobookshelf.common.api.RequestHeadersProvider
 import org.grakovne.lissen.channel.common.createOkHttpClient
 import org.grakovne.lissen.content.LissenMediaProvider
+import org.grakovne.lissen.domain.connection.ServerRequestHeader
 import org.grakovne.lissen.persistence.preferences.ConnectionPreferences
 import org.grakovne.lissen.persistence.preferences.SessionPreferences
 import timber.log.Timber
@@ -28,41 +29,72 @@ class LissenDataSourceFactory(
   private val connection: ConnectionPreferences,
   private val mediaProvider: LissenMediaProvider,
 ) : DataSource.Factory {
-  private val upstreamFactory by lazy {
-    val requestHeaders =
-      requestHeadersProvider
-        .fetchRequestHeaders()
-        .associate { it.name to it.value }
+  private data class UpstreamConfig(
+    val bypassSsl: Boolean,
+    val clientCertAlias: String?,
+    val requestHeaders: List<ServerRequestHeader>,
+  )
 
-    OkHttpDataSource
-      .Factory(
-        createOkHttpClient(
-          requestHeaders = requestHeadersProvider.fetchRequestHeaders(),
-          session = session,
-          connection = connection,
-          context = baseContext,
-        ),
-      ).setDefaultRequestProperties(requestHeaders)
+  private data class Factories(
+    val config: UpstreamConfig,
+    val default: CacheDataSource.Factory,
+  )
+
+  private val factoriesLock = Any()
+
+  private var factories: Factories? = null
+
+  private fun currentFactories(): Factories {
+    val config =
+      UpstreamConfig(
+        bypassSsl = connection.getSslBypass(),
+        clientCertAlias = connection.getClientCertAlias(),
+        requestHeaders = requestHeadersProvider.fetchRequestHeaders(),
+      )
+
+    synchronized(factoriesLock) {
+      factories
+        ?.takeIf { it.config == config }
+        ?.let { return it }
+
+      return buildFactories(config).also { factories = it }
+    }
   }
 
-  private val defaultFactory by lazy {
-    CacheDataSource
-      .Factory()
-      .setCache(mediaCache)
-      .setUpstreamDataSourceFactory(DefaultDataSource.Factory(baseContext, upstreamFactory))
-      .setCacheWriteDataSinkFactory(
-        CacheDataSink
-          .Factory()
-          .setCache(mediaCache)
-          .setFragmentSize(CacheDataSink.DEFAULT_FRAGMENT_SIZE),
-      ).setFlags(
-        CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR,
-      )
+  private fun buildFactories(config: UpstreamConfig): Factories {
+    val requestHeaders = config.requestHeaders.associate { it.name to it.value }
+
+    val upstreamFactory =
+      OkHttpDataSource
+        .Factory(
+          createOkHttpClient(
+            requestHeaders = config.requestHeaders,
+            session = session,
+            connection = connection,
+            context = baseContext,
+          ),
+        ).setDefaultRequestProperties(requestHeaders)
+
+    val defaultFactory =
+      CacheDataSource
+        .Factory()
+        .setCache(mediaCache)
+        .setUpstreamDataSourceFactory(DefaultDataSource.Factory(baseContext, upstreamFactory))
+        .setCacheWriteDataSinkFactory(
+          CacheDataSink
+            .Factory()
+            .setCache(mediaCache)
+            .setFragmentSize(CacheDataSink.DEFAULT_FRAGMENT_SIZE),
+        ).setFlags(
+          CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR,
+        )
+
+    return Factories(config, defaultFactory)
   }
 
   override fun createDataSource(): DataSource =
     LocalFallbackDataSource(
-      upstream = defaultFactory.createDataSource(),
+      upstream = currentFactories().default.createDataSource(),
       local = FileDataSource(),
       mediaProvider = mediaProvider,
     )

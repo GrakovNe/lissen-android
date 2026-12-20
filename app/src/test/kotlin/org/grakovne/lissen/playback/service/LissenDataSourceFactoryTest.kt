@@ -1,12 +1,23 @@
 package org.grakovne.lissen.playback.service
 
+import android.content.Context
 import android.net.Uri
+import androidx.media3.datasource.cache.Cache
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkConstructor
+import io.mockk.unmockkAll
 import io.mockk.verify
+import kotlinx.coroutines.runBlocking
+import org.grakovne.lissen.channel.audiobookshelf.common.api.RequestHeadersProvider
 import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.content.LissenMediaProvider
+import org.grakovne.lissen.persistence.preferences.ConnectionPreferences
+import org.grakovne.lissen.persistence.preferences.SessionPreferences
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -170,6 +181,81 @@ class LissenDataSourceFactoryTest {
       assertEquals("file", (result1 as OperationResult.Success).data.scheme)
       assertEquals("https", (result2 as OperationResult.Success).data.scheme)
     }
+  }
+
+  @Nested
+  inner class UpstreamFactoryConfiguration {
+    private val context = mockk<Context>(relaxed = true)
+    private val cache = mockk<Cache>(relaxed = true)
+    private val requestHeadersProvider = mockk<RequestHeadersProvider>()
+    private val session = mockk<SessionPreferences>(relaxed = true)
+    private val connection = mockk<ConnectionPreferences>(relaxed = true)
+    private val playbackMediaProvider = mockk<LissenMediaProvider>(relaxed = true)
+
+    @AfterEach
+    fun tearDown() = unmockkAll()
+
+    private fun factory() =
+      LissenDataSourceFactory(
+        baseContext = context,
+        mediaCache = cache,
+        requestHeadersProvider = requestHeadersProvider,
+        session = session,
+        connection = connection,
+        mediaProvider = playbackMediaProvider,
+      )
+
+    private fun mockDataSourceFactories() {
+      mockkConstructor(OkHttpDataSource.Factory::class)
+      every { anyConstructed<OkHttpDataSource.Factory>().setDefaultRequestProperties(any<Map<String, String>>()) } answers
+        { mockk<OkHttpDataSource.Factory>(relaxed = true) }
+      every { anyConstructed<OkHttpDataSource.Factory>().createDataSource() } returns mockk<OkHttpDataSource>(relaxed = true)
+
+      mockkConstructor(CacheDataSource.Factory::class)
+      every { anyConstructed<CacheDataSource.Factory>().setCache(any()) } answers { mockk<CacheDataSource.Factory>(relaxed = true) }
+      every { anyConstructed<CacheDataSource.Factory>().setUpstreamDataSourceFactory(any()) } answers
+        { mockk<CacheDataSource.Factory>(relaxed = true) }
+      every { anyConstructed<CacheDataSource.Factory>().setCacheWriteDataSinkFactory(any()) } answers
+        { mockk<CacheDataSource.Factory>(relaxed = true) }
+      every { anyConstructed<CacheDataSource.Factory>().setFlags(any<Int>()) } answers { mockk<CacheDataSource.Factory>(relaxed = true) }
+      every { anyConstructed<CacheDataSource.Factory>().createDataSource() } returns mockk<CacheDataSource>(relaxed = true)
+    }
+
+    @Test
+    fun `data source factories are built once while the connection config is unchanged`() =
+      runBlocking {
+        every { connection.getSslBypass() } returns false
+        every { connection.getClientCertAlias() } returns null
+        every { requestHeadersProvider.fetchRequestHeaders() } returns emptyList()
+        mockDataSourceFactories()
+
+        val factory = factory()
+        factory.createDataSource()
+        factory.createDataSource()
+
+        // each factory build calls these exactly once
+        verify(exactly = 1) { anyConstructed<OkHttpDataSource.Factory>().setDefaultRequestProperties(any()) }
+        verify(exactly = 1) { anyConstructed<CacheDataSource.Factory>().setCache(any()) }
+      }
+
+    @Test
+    fun `data source factories are rebuilt when the SSL bypass setting changes`() =
+      runBlocking {
+        every { connection.getClientCertAlias() } returns null
+        every { requestHeadersProvider.fetchRequestHeaders() } returns emptyList()
+        mockDataSourceFactories()
+
+        val factory = factory()
+
+        every { connection.getSslBypass() } returns false
+        factory.createDataSource()
+
+        every { connection.getSslBypass() } returns true
+        factory.createDataSource()
+
+        verify(exactly = 2) { anyConstructed<OkHttpDataSource.Factory>().setDefaultRequestProperties(any()) }
+        verify(exactly = 2) { anyConstructed<CacheDataSource.Factory>().setCache(any()) }
+      }
   }
 
   private fun stubUri(
