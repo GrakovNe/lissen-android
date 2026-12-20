@@ -1,11 +1,13 @@
 package org.grakovne.lissen.ui.screens.player.composable.placeholder
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,10 +20,14 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.MaterialTheme.typography
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import org.grakovne.lissen.domain.SeekTime
 import org.grakovne.lissen.ui.extensions.formatTime
@@ -42,11 +48,39 @@ fun TrackControlPlaceholderComposable(
     Column(
       modifier = Modifier.fillMaxWidth(),
     ) {
+      val sliderState = remember { SliderState() }
+      sliderState.value = 0f
+      val sliderColors =
+        SliderDefaults.colors(
+          thumbColor = colorScheme.primary,
+          activeTrackColor = colorScheme.primary,
+          inactiveTrackColor = colorScheme.primary.copy(alpha = 0.24f),
+        )
+      val sliderInteractionSource = remember { MutableInteractionSource() }
+
       Slider(
-        value = 0f,
+        state = sliderState,
         onValueChange = {},
         onValueChangeFinished = {},
-        valueRange = 0f..1f,
+        colors = sliderColors,
+        interactionSource = sliderInteractionSource,
+        thumb = {
+          SliderDefaults.Thumb(
+            interactionSource = sliderInteractionSource,
+            colors = sliderColors,
+            thumbSize = DpSize(20.dp, 20.dp),
+          )
+        },
+        track = {
+          SliderDefaults.Track(
+            sliderState = it,
+            modifier = Modifier.height(4.dp),
+            colors = sliderColors,
+            drawStopIndicator = null,
+            thumbTrackGapSize = 0.dp,
+            trackInsideCornerSize = 2.dp,
+          )
+        },
         modifier = Modifier.fillMaxWidth(),
       )
     }
