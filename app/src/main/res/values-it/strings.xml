@@ -4,7 +4,6 @@
     <string name="login_screen_connect_button_text">Connetti</string>
     <string name="no_internet_connection">Nessuna connessione internet</string>
     <string name="library_screen_continue_listening_title">Continua ad ascoltare</string>
-    <string name="library_screen_preferences_menu_item">Preferenze</string>
     <string name="hint_server_url_input">URL del server</string>
     <string name="login_screen_login_input">Accedi</string>
     <string name="login_screen_show_password_hint">Mostra password</string>
@@ -48,7 +47,6 @@
         <item quantity="one">%d minuto</item>
         <item quantity="other">%d minuti</item>
     </plurals>
-    <string name="timer_option_disable_timer">Disabilita timer</string>
     <string name="timer_title">Timer di riposo</string>
     <string name="player_screen_timer_navigation">Timer</string>
     <string name="chapter_search_hint">Cerca in base al titolo del capitolo</string>
@@ -78,7 +76,6 @@
     <string name="playing_item_details_author">Autore</string>
     <string name="playing_item_details_publisher">Editore</string>
     <string name="playing_item_details_year">Anno</string>
-    <string name="playing_item_details_series">Serie</string>
     <string name="color_scheme_black">Nero</string>
     <string name="episodes_list_empty">Nessun podcast ha episodi</string>
     <string name="chapters_list_empty">Il libro non ha capitoli</string>
@@ -190,7 +187,6 @@
         <item quantity="many">%d secondi</item>
         <item quantity="other">%d secondi</item>
     </plurals>
-    <string name="library_quick_settings_filters_title">Filtri</string>
     <string name="library_quick_settings_sort_title">Ordina per</string>
     <string name="settings_screen_audio_focus_loss_policy_option_pause">Pausa</string>
     <string name="clear_thumbnail_cache_confirmation_message">Le immagini di copertina memorizzate nella cache verranno rimosse da questo dispositivo. I dati sul server non subiranno modifiche</string>

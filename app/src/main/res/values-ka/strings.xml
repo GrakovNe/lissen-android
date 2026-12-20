@@ -2,7 +2,6 @@
 <resources>
     <string name="library_screen_library_title">ბიბლიოთეკა</string>
     <string name="library_screen_continue_listening_title">მოსმენის გაგრძელება</string>
-    <string name="library_screen_preferences_menu_item">მორგება</string>
     <string name="login_screen_title">სერვერთან დაკავშირება</string>
     <string name="hint_server_url_input">სერვერის URL მისამართი</string>
     <string name="login_screen_login_input">შესვლა</string>
@@ -51,7 +50,6 @@
         <item quantity="one">%d წუთი</item>
         <item quantity="other">%d წუთი</item>
     </plurals>
-    <string name="timer_option_disable_timer">ტაიმერის გამორთვა</string>
     <string name="timer_title">ძილის ტაიმერი</string>
     <string name="player_screen_timer_navigation">ტაიმერი</string>
     <string name="chapter_search_hint">ძიება თავის სათაურის მიხედვით</string>
@@ -84,7 +82,6 @@
     <string name="playing_item_details_narrator">გამხმოვანებელი</string>
     <string name="playing_item_details_duration">ხანგრძლივობა</string>
     <string name="playing_item_details_year">წელი</string>
-    <string name="playing_item_details_series">სერია</string>
     <string name="color_scheme_black">შავი</string>
     <string name="chapters_list_empty">წიგნს არ აქვს თავი</string>
     <string name="episodes_list_empty">პოდკასტებს არ აქვს ეპიზოდი</string>

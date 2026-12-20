@@ -2,7 +2,6 @@
 <resources>
     <string name="library_screen_library_title">Biblioteca</string>
     <string name="library_screen_continue_listening_title">Continuar escutando</string>
-    <string name="library_screen_preferences_menu_item">Preferências</string>
     <string name="login_screen_title">Conectar ao servidor</string>
     <string name="hint_server_url_input">URL do servidor</string>
     <string name="login_screen_login_input">Entrar</string>
@@ -59,7 +58,6 @@
         <item quantity="many">%d minutos</item>
         <item quantity="other">%d minutos</item>
     </plurals>
-    <string name="timer_option_disable_timer">Desativar temporizador</string>
     <string name="timer_title">Temporizador de dormir</string>
     <string name="player_screen_timer_navigation">Temporizador</string>
     <string name="chapter_search_hint">Pesquisar por título do capítulo</string>
@@ -92,7 +90,6 @@
     <string name="playing_item_details_narrator">Narrador</string>
     <string name="playing_item_details_duration">Duração</string>
     <string name="playing_item_details_year">Ano</string>
-    <string name="playing_item_details_series">Série</string>
     <string name="color_scheme_black">Preto</string>
     <string name="chapters_list_empty">Não há capítulos neste livro</string>
     <string name="episodes_list_empty">Não há episódios para este podcast</string>
@@ -207,7 +204,6 @@
         <item quantity="many">%d livros</item>
         <item quantity="other">%d livros</item>
     </plurals>
-    <string name="library_quick_settings_filters_title">Filtros</string>
     <string name="library_quick_settings_sort_title">Ordenar por</string>
     <plurals name="seek_interval_seconds">
         <item quantity="one">%d segundo</item>

@@ -7,7 +7,6 @@
     <string name="login_screen_show_password_hint">Näytä salasana</string>
     <string name="mini_player_action_close">Sulje</string>
     <string name="player_screen_playback_speed_navigation">Nopeus</string>
-    <string name="library_screen_preferences_menu_item">Asetukset</string>
     <string name="login_screen_title">Yhdistä palvelimeen</string>
     <string name="hint_server_url_input">Palvelimen URL-osoite</string>
     <string name="login_screen_login_input">Käyttäjätunnus</string>
@@ -87,7 +86,6 @@
     <string name="downloads_menu_download_option_entire_podcast">Koko podcast</string>
     <string name="app_crach_toast">Pahoittelut sovelluksen kaatumisesta\nVirheraportti lähetetty tutkittavaksi</string>
     <string name="settings_screen_custom_headers_title">Mukautetut otsakkeet</string>
-    <string name="timer_option_disable_timer">Poista ajastin käytöstä</string>
     <string name="widget_placeholder_text">Paina avataksesi sovelluksen</string>
     <string name="color_scheme_black">Musta</string>
     <string name="player_screen_timer_navigation">Ajastin</string>
@@ -95,7 +93,6 @@
     <string name="downloads_menu_download_option_clear_chapters">Tyhjennä ladatut luvut</string>
     <string name="downloads_menu_download_podcast">Lataa podcast</string>
     <string name="downloads_menu_download_option_entire_book">Koko kirja</string>
-    <string name="playing_item_details_series">Sarja</string>
     <string name="notification_content_caching_title">Sisältöä tallennetaan välimuistiin</string>
     <string name="login_error_lissen_auth_scheme_must_be_whitelisted">Skeema %1$s://%2$s ei ole sallittu palvelimen URI-uudelleenohjausasetuksissa</string>
     <string name="login_error_lissen_auth_failed">Tunnistautuminen ei onnistunut. Ole hyvä, ja tarkista palvelimen asetukset</string>

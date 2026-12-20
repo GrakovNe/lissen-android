@@ -2,7 +2,6 @@
 <resources>
     <string name="library_screen_library_title">Kütüphane</string>
     <string name="library_screen_continue_listening_title">Dinlemeye devam et</string>
-    <string name="library_screen_preferences_menu_item">Tercihler</string>
     <string name="login_screen_title">Sunucuya Bağlan</string>
     <string name="hint_server_url_input">Sunucu URL\'si</string>
     <string name="login_screen_login_input">Giriş</string>
@@ -51,7 +50,6 @@
         <item quantity="one">%d dakika</item>
         <item quantity="other">%d dakika</item>
     </plurals>
-    <string name="timer_option_disable_timer">Zamanlayıcıyı Devre Dışı Bırak</string>
     <string name="timer_title">Uyku Zamanlayıcısı</string>
     <string name="player_screen_timer_navigation">Zamanlayıcı</string>
     <string name="chapter_search_hint">Bölüm başlığına göre ara</string>
@@ -78,7 +76,6 @@
     <string name="playing_item_details_author">Yazar</string>
     <string name="playing_item_details_publisher">Yayıncı</string>
     <string name="playing_item_details_year">Yıl</string>
-    <string name="playing_item_details_series">Seri</string>
     <string name="color_scheme_black">Siyah</string>
     <string name="chapters_list_empty">Kitabın bölümleri yok</string>
     <string name="episodes_list_empty">Podcast\'in bölümleri yok</string>

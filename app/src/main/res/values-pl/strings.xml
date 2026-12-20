@@ -2,7 +2,6 @@
 <resources>
     <string name="library_screen_library_title">Biblioteka</string>
     <string name="library_screen_continue_listening_title">Kontynuuj słuchanie</string>
-    <string name="library_screen_preferences_menu_item">Ustawienia</string>
     <string name="login_screen_title">Połącz z serwerem</string>
     <string name="hint_server_url_input">Adres URL serwera</string>
     <string name="login_screen_login_input">Login</string>
@@ -57,7 +56,6 @@
         <item quantity="many">%d minut</item>
         <item quantity="other">%d minut</item>
     </plurals>
-    <string name="timer_option_disable_timer">Wyłącz uśpienie</string>
     <string name="timer_title">Uśpienie</string>
     <string name="player_screen_timer_navigation">Uśpienie</string>
     <string name="chapter_search_hint">Szukaj po tytule rozdziału</string>
@@ -84,7 +82,6 @@
     <string name="playing_item_details_narrator">Lektor</string>
     <string name="playing_item_details_duration">Długość</string>
     <string name="playing_item_details_year">Rok</string>
-    <string name="playing_item_details_series">Cykl</string>
     <string name="color_scheme_black">Czarny</string>
     <string name="chapters_list_empty">Książka nie ma żadnych rozdziałów</string>
     <string name="episodes_list_empty">Podcast nie ma żadnych odcinków</string>
@@ -181,7 +178,6 @@
     <string name="settings_screen_user_agent_restore_default">Przywróć domyślne</string>
     <string name="settings_screen_user_agent_hint">Dostosuj nagłówek User-Agent aplikacji</string>
     <string name="settings_screen_user_agent_title">Zmień nagłówek User-Agent</string>
-    <string name="library_quick_settings_filters_title">Filtry</string>
     <string name="library_quick_settings_sort_title">Sortuj</string>
     <plurals name="seek_interval_seconds">
         <item quantity="one">1 sekunda</item>

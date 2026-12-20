@@ -2,7 +2,6 @@
 <resources>
     <string name="library_screen_library_title">Knjižnica</string>
     <string name="library_screen_continue_listening_title">Nadaljuj s poslušanjem</string>
-    <string name="library_screen_preferences_menu_item">Nastavitve</string>
     <string name="login_screen_title">Poveži se s strežnikom</string>
     <string name="hint_server_url_input">URL strežnika</string>
     <string name="login_screen_login_input">Prijava</string>
@@ -53,7 +52,6 @@
         <item quantity="few">%d minute</item>
         <item quantity="other">%d minut</item>
     </plurals>
-    <string name="timer_option_disable_timer">Onemogoči časovnik</string>
     <string name="timer_title">Časovnik za spanje</string>
     <string name="player_screen_timer_navigation">Časovnik</string>
     <string name="chapter_search_hint">Iskanje po naslovu poglavja</string>
@@ -80,7 +78,6 @@
     <string name="playing_item_details_author">Avtor</string>
     <string name="playing_item_details_publisher">Založnik</string>
     <string name="playing_item_details_year">Leto</string>
-    <string name="playing_item_details_series">Serija</string>
     <string name="color_scheme_black">Črna</string>
     <string name="chapters_list_empty">Knjiga je brez poglavij</string>
     <string name="episodes_list_empty">Podcast nima epizod</string>
@@ -151,7 +148,6 @@
     <string name="appearance_preferences_description">Barvna shema, razvrščanje in tema</string>
     <string name="timer_option_disabled">Izklopljen</string>
     <string name="settings_screen_material_you_description">Uskladi barve aplikacije z barvami slike ozadja</string>
-    <string name="library_quick_settings_filters_title">Filtri</string>
     <string name="library_quick_settings_sort_title">Razvrsti po</string>
     <string name="settings_screen_default_sleep_timer_title">Privzeti časovnik med predvajanjem</string>
     <string name="settings_screen_software_codecs_enabled_title">Vsili programsko dekodiranje</string>

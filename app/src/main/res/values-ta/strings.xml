@@ -4,7 +4,6 @@
     <string name="library_screen_library_title">நூலகம்</string>
     <string name="show_downloaded_content_only">பதிவிறக்கப்பட்டவை மட்டும்</string>
     <string name="library_screen_continue_listening_title">தொடர்ந்து கேட்பது</string>
-    <string name="library_screen_preferences_menu_item">விருப்பத்தேர்வுகள்</string>
     <string name="login_screen_title">சேவையகத்துடன் இணைக்கவும்</string>
     <string name="hint_server_url_input">சேவையக முகவரி</string>
     <string name="login_screen_login_input">புகுபதிவு</string>
@@ -52,7 +51,6 @@
         <item quantity="one">%d மணித்துளி</item>
         <item quantity="other">%d நிமிடங்கள்</item>
     </plurals>
-    <string name="timer_option_disable_timer">டைமரை முடக்கு</string>
     <string name="timer_title">தூக்க நேரங்குறிகருவி</string>
     <string name="player_screen_timer_navigation">நேரங்குறிகருவி</string>
     <string name="chapter_search_hint">அத்தியாயம் தலைப்பு மூலம் தேடுங்கள்</string>
@@ -78,7 +76,6 @@
     <string name="playing_item_details_author">ஆசிரியர்</string>
     <string name="playing_item_details_publisher">பதிப்பாளர்</string>
     <string name="playing_item_details_year">ஆண்டு</string>
-    <string name="playing_item_details_series">தொடர்</string>
     <string name="color_scheme_black">கருப்பு</string>
     <string name="notification_content_caching_error_title">தற்காலிக சேமிப்பில் தோல்வி</string>
     <string name="notification_content_caching_error_description">சில கோப்புகள் தற்காலிகமாகச் சேமிக்கப்படவில்லை</string>

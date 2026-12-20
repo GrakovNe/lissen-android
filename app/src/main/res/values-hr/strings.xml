@@ -2,7 +2,6 @@
 <resources>
     <string name="library_screen_library_title">Knjižnica</string>
     <string name="library_screen_continue_listening_title">Nastavi slušati</string>
-    <string name="library_screen_preferences_menu_item">Korisničke postavke</string>
     <string name="login_screen_title">Poveži se na server</string>
     <string name="hint_server_url_input">URL poslužitelja</string>
     <string name="login_screen_login_input">Prijava</string>
@@ -52,7 +51,6 @@
         <item quantity="few">%d minute</item>
         <item quantity="other">%d minuta</item>
     </plurals>
-    <string name="timer_option_disable_timer">Onemogući automatsko isključivanje</string>
     <string name="timer_title">Automatsko isključivanje</string>
     <string name="player_screen_timer_navigation">Tajmer</string>
     <string name="chapter_search_hint">Pretraži po naslovu poglavlja</string>
@@ -87,7 +85,6 @@
     <string name="playing_item_details_narrator">Narator</string>
     <string name="playing_item_details_duration">Trajanje</string>
     <string name="playing_item_details_year">Godina</string>
-    <string name="playing_item_details_series">Serija</string>
     <string name="color_scheme_black">Crna</string>
     <string name="chapters_list_empty">Knjiga nema poglavlja</string>
     <string name="episodes_list_empty">Podcast nema epizoda</string>
@@ -190,7 +187,6 @@
     <string name="settings_screen_user_agent_title">Promjena korisničkog agenta</string>
     <string name="settings_screen_user_agent_hint">Prilagodite zaglavlje korisničkog agenta aplikacije</string>
     <string name="settings_screen_user_agent_restore_default">Vrati zadano</string>
-    <string name="library_quick_settings_filters_title">Filtri</string>
     <string name="library_quick_settings_sort_title">Poredaj po</string>
     <plurals name="seek_interval_seconds">
         <item quantity="one">%d sekunda</item>

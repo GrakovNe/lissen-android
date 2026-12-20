@@ -24,7 +24,6 @@
     <string name="player_screen_playback_speed_navigation">Snelheid</string>
     <string name="settings_screen_server_connection">Server verbinding</string>
     <string name="login_error_username_is_missing">Gebruikersnaam ontbreekt</string>
-    <string name="library_screen_preferences_menu_item">Voorkeuren</string>
     <string name="no_internet_connection">Geen internetverbinding</string>
     <string name="app_crach_toast">Excuses voor de crash van de applicatie\nLogboeken zijn verzonden voor analyse</string>
     <string name="downloads_menu_download_option_entire_book">Hele boek</string>
@@ -49,7 +48,6 @@
         <item quantity="one">%d minuut</item>
         <item quantity="other">%d minuten</item>
     </plurals>
-    <string name="timer_option_disable_timer">Schakel Timer uit</string>
     <string name="chapter_search_hint">Zoek op hoofdstuktitel</string>
     <string name="the_offline_podcasts_is_empty">Nog geen opgeslagen podcasts</string>
     <string name="downloads_menu_download_podcast">Download podcast</string>
@@ -78,7 +76,6 @@
     <string name="downloads_menu_download_option_next_chapters_label">Volgende hoofdstukken</string>
     <string name="downloads_menu_download_option_next_episodes_label">Volgende afleveringen</string>
     <string name="playing_item_details_year">Jaar</string>
-    <string name="playing_item_details_series">Serie</string>
     <string name="color_scheme_black">Zwart</string>
     <string name="chapters_list_empty">Het boek heeft geen hoofdstukken</string>
     <string name="episodes_list_empty">Geen enkele podcast heeft geen afleveringen</string>
@@ -124,7 +121,6 @@
     <string name="playback_preferences_description">Volume, zoekbediening en audio</string>
     <string name="appearance_preferences_title">Uiterlijk</string>
     <string name="appearance_preferences_description">Kleurenschema, sortering en thema</string>
-    <string name="library_quick_settings_filters_title">Filters</string>
     <string name="library_quick_settings_sort_title">Sorteren op</string>
     <string name="settings_screen_material_you_title">Material You-kleuren</string>
     <string name="settings_screen_material_you_description">Pas de kleuren van de app aan je achtergrond aan</string>
