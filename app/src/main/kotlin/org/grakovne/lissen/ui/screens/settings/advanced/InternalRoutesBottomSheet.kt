@@ -10,8 +10,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -38,7 +43,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.grakovne.lissen.R
@@ -61,7 +65,7 @@ fun InternalRoutesBottomSheet(
   val inputFocusRequester = remember { FocusRequester() }
 
   var isAdding by remember { mutableStateOf(false) }
-  var input by remember { mutableStateOf(TextFieldValue("")) }
+  val input = rememberTextFieldState("")
 
   LaunchedEffect(isAdding) {
     if (isAdding) {
@@ -72,20 +76,20 @@ fun InternalRoutesBottomSheet(
 
   fun stopAdding() {
     isAdding = false
-    input = TextFieldValue("")
+    input.clearText()
     keyboardController?.hide()
     focusManager.clearFocus()
   }
 
   fun submitRoute() {
-    val route = input.text.trim()
+    val route = input.text.toString().trim()
     if (route.isEmpty()) {
       stopAdding()
       return
     }
 
     onAddRoute(route)
-    input = TextFieldValue("")
+    input.clearText()
   }
 
   LissenModalBottomSheet(
@@ -115,7 +119,6 @@ fun InternalRoutesBottomSheet(
         isAdding = isAdding,
         input = input,
         focusRequester = inputFocusRequester,
-        onValueChanged = { input = it },
         onStartAdding = { isAdding = true },
         onSubmit = { submitRoute() },
       )
@@ -135,9 +138,8 @@ fun InternalRoutesBottomSheet(
 @Composable
 private fun AddRouteRow(
   isAdding: Boolean,
-  input: TextFieldValue,
+  input: TextFieldState,
   focusRequester: FocusRequester,
-  onValueChanged: (TextFieldValue) -> Unit,
   onStartAdding: () -> Unit,
   onSubmit: () -> Unit,
 ) {
@@ -161,9 +163,7 @@ private fun AddRouteRow(
 
       if (isAdding) {
         BasicTextField(
-          value = input,
-          onValueChange = onValueChanged,
-          singleLine = true,
+          state = input,
           textStyle = typography.bodySmall.copy(color = colorScheme.onSurface),
           cursorBrush = SolidColor(colorScheme.primary),
           keyboardOptions =
@@ -171,25 +171,29 @@ private fun AddRouteRow(
               keyboardType = KeyboardType.Uri,
               imeAction = ImeAction.Done,
             ),
-          keyboardActions = KeyboardActions(onDone = { onSubmit() }),
+          onKeyboardAction = KeyboardActionHandler { onSubmit() },
           modifier =
             Modifier
               .fillMaxWidth()
               .testTag("localRouteInput")
               .focusRequester(focusRequester),
-          decorationBox = { inner ->
-            Box {
-              if (input.text.isEmpty()) {
-                Text(
-                  text = stringResource(R.string.local_route_hint),
-                  style = typography.bodySmall,
-                  color = colorScheme.onSurfaceVariant.copy(alpha = PLACEHOLDER_ALPHA),
-                )
-              }
+          lineLimits = TextFieldLineLimits.SingleLine,
+          decorator =
+            object : TextFieldDecorator {
+              @Composable override fun Decoration(innerTextField: @Composable () -> Unit) {
+                Box {
+                  if (input.text.isEmpty()) {
+                    Text(
+                      text = stringResource(R.string.local_route_hint),
+                      style = typography.bodySmall,
+                      color = colorScheme.onSurfaceVariant.copy(alpha = PLACEHOLDER_ALPHA),
+                    )
+                  }
 
-              inner()
-            }
-          },
+                  innerTextField()
+                }
+              }
+            },
         )
       } else {
         Text(

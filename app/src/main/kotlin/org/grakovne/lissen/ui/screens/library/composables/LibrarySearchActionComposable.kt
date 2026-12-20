@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Clear
@@ -20,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -38,18 +43,24 @@ fun LibrarySearchActionComposable(
   autoFocus: Boolean = true,
 ) {
   val focusRequester = remember { FocusRequester() }
-  val searchText = remember { mutableStateOf(currentSearchToken) }
-
-  fun updateSearchText(text: String) {
-    searchText.value = text
-    onSearchRequested(searchText.value)
-  }
+  val searchState = rememberTextFieldState(currentSearchToken)
+  val lastReportedSearchText = remember { mutableStateOf(currentSearchToken) }
 
   // a linked search arrives pre-filled: it is read, not typed, so no focus and no keyboard
   LaunchedEffect(autoFocus) {
     if (autoFocus) {
       focusRequester.requestFocus()
     }
+  }
+
+  LaunchedEffect(searchState) {
+    snapshotFlow { searchState.text.toString() }
+      .collect { text ->
+        if (text != lastReportedSearchText.value) {
+          lastReportedSearchText.value = text
+          onSearchRequested(text)
+        }
+      }
   }
 
   Row(
@@ -80,35 +91,37 @@ fun LibrarySearchActionComposable(
           .padding(start = 16.dp, end = 4.dp),
     ) {
       BasicTextField(
-        value = searchText.value,
-        onValueChange = { updateSearchText(it) },
+        state = searchState,
         modifier =
           Modifier
             .testTag("librarySearchField")
             .weight(1f)
             .focusRequester(focusRequester),
         textStyle = typography.bodyLarge.copy(color = colorScheme.onBackground),
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
         keyboardOptions =
           KeyboardOptions.Default.copy(
             imeAction = ImeAction.Search,
           ),
-        decorationBox = { innerTextField ->
-          if (searchText.value.isEmpty()) {
-            Text(
-              text = stringResource(R.string.library_search_hint),
-              color = colorScheme.onSurfaceVariant,
-              style = typography.bodyLarge,
-            )
-          }
-          innerTextField()
-        },
+        decorator =
+          object : TextFieldDecorator {
+            @Composable override fun Decoration(innerTextField: @Composable () -> Unit) {
+              if (searchState.text.isEmpty()) {
+                Text(
+                  text = stringResource(R.string.library_search_hint),
+                  color = colorScheme.onSurfaceVariant,
+                  style = typography.bodyLarge,
+                )
+              }
+              innerTextField()
+            }
+          },
       )
 
-      if (searchText.value.isNotEmpty()) {
+      if (searchState.text.isNotEmpty()) {
         IconButton(
           modifier = Modifier.height(36.dp),
-          onClick = { updateSearchText("") },
+          onClick = { searchState.clearText() },
         ) {
           Icon(
             imageVector = Icons.Outlined.Clear,

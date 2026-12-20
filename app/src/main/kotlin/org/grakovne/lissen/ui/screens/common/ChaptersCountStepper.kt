@@ -7,8 +7,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldBuffer
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndSelectAll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
@@ -36,10 +42,8 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.grakovne.lissen.R
@@ -65,11 +69,10 @@ fun ChaptersCountStepper(
 
   var isEditing by remember { mutableStateOf(false) }
   var hasFocused by remember { mutableStateOf(false) }
-  var field by remember { mutableStateOf(TextFieldValue("")) }
+  val field = rememberTextFieldState("")
 
   fun startEditing() {
-    val text = count.toString()
-    field = TextFieldValue(text = text, selection = TextRange(0, text.length))
+    field.setTextAndSelectAll(count.toString())
     hasFocused = false
     isEditing = true
   }
@@ -77,7 +80,10 @@ fun ChaptersCountStepper(
   fun commit() {
     if (!isEditing) return
     // values above maxCount stay visible as typed; the caller limits the download itself
-    field.text.toIntOrNull()?.let { onCountChanged(it.coerceAtLeast(minCount)) }
+    field.text
+      .toString()
+      .toIntOrNull()
+      ?.let { onCountChanged(it.coerceAtLeast(minCount)) }
     isEditing = false
     keyboardController?.hide()
     focusManager.clearFocus()
@@ -115,8 +121,7 @@ fun ChaptersCountStepper(
 
     if (isEditing) {
       BasicTextField(
-        value = field,
-        onValueChange = { field = it.copy(text = it.text.filter(Char::isDigit)) },
+        state = field,
         modifier =
           Modifier
             .width(48.dp)
@@ -128,13 +133,26 @@ fun ChaptersCountStepper(
               }
             },
         textStyle = typography.titleMedium.copy(color = resolvedNumberColor, textAlign = TextAlign.Center),
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
+        inputTransformation =
+          object : InputTransformation {
+            override fun TextFieldBuffer.transformInput() {
+              val currentText = asCharSequence().toString()
+              val filtered = currentText.filter(Char::isDigit)
+              if (filtered != currentText) {
+                replace(0, length, filtered)
+              }
+            }
+          },
         cursorBrush = SolidColor(colorScheme.primary),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { commit() }),
-        decorationBox = { innerTextField ->
-          Box(contentAlignment = Alignment.Center) { innerTextField() }
-        },
+        onKeyboardAction = KeyboardActionHandler { commit() },
+        decorator =
+          object : TextFieldDecorator {
+            @Composable override fun Decoration(innerTextField: @Composable () -> Unit) {
+              Box(contentAlignment = Alignment.Center) { innerTextField() }
+            }
+          },
       )
     } else {
       Text(
