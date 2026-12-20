@@ -228,6 +228,77 @@ class LibraryAudiobookshelfChannelTest {
       }
     }
 
+  @Test
+  fun `searchBooks asks the batch endpoint only for series books not already matched by title`() =
+    runBlocking {
+      coEvery { repository.searchBooks(LIBRARY, "dune", 20) } returns
+        OperationResult.Success(
+          org.grakovne.lissen.channel.audiobookshelf.library.model.LibrarySearchResponse(
+            book =
+              listOf(
+                org.grakovne.lissen.channel.audiobookshelf.library.model
+                  .LibrarySearchItemResponse(item("b1")),
+              ),
+            authors =
+              listOf(
+                org.grakovne.lissen.channel.audiobookshelf.library.model
+                  .LibrarySearchAuthorResponse("a1", "Frank Herbert"),
+              ),
+            series =
+              listOf(
+                org.grakovne.lissen.channel.audiobookshelf.library.model.LibrarySearchSeriesResponse(
+                  books = listOf(item("b1"), item("b3")),
+                ),
+              ),
+          ),
+        )
+      coEvery { repository.fetchAuthorItems("a1") } returns
+        OperationResult.Success(
+          org.grakovne.lissen.channel.audiobookshelf.common.model.metadata.AuthorItemsResponse(
+            libraryItems = listOf(item("b1"), item("b2")),
+          ),
+        )
+      coEvery { repository.fetchLibraryItemsBatch(listOf("b3")) } returns
+        OperationResult.Success(
+          org.grakovne.lissen.channel.audiobookshelf.library.model.LibraryItemsBatchResponse(
+            libraryItems = listOf(item("b3")),
+          ),
+        )
+
+      val result = channel.searchBooks(LIBRARY, "dune", 20) as OperationResult.Success
+
+      assertEquals(setOf("b1", "b2", "b3"), result.data.map { it.id }.toSet())
+      coVerify(exactly = 1) { repository.fetchLibraryItemsBatch(listOf("b3")) }
+      coVerify(exactly = 0) { repository.fetchLibraryItemsBatch(listOf("b1", "b3")) }
+    }
+
+  @Test
+  fun `searchBooks skips the batch endpoint when every series book is already matched by title`() =
+    runBlocking {
+      coEvery { repository.searchBooks(LIBRARY, "dune", 20) } returns
+        OperationResult.Success(
+          org.grakovne.lissen.channel.audiobookshelf.library.model.LibrarySearchResponse(
+            book =
+              listOf(
+                org.grakovne.lissen.channel.audiobookshelf.library.model
+                  .LibrarySearchItemResponse(item("b1")),
+              ),
+            authors = emptyList(),
+            series =
+              listOf(
+                org.grakovne.lissen.channel.audiobookshelf.library.model.LibrarySearchSeriesResponse(
+                  books = listOf(item("b1")),
+                ),
+              ),
+          ),
+        )
+
+      val result = channel.searchBooks(LIBRARY, "dune", 20) as OperationResult.Success
+
+      assertEquals(listOf("b1"), result.data.map { it.id })
+      coVerify(exactly = 0) { repository.fetchLibraryItemsBatch(any()) }
+    }
+
   private fun page(
     ids: List<String>,
     total: Int,
