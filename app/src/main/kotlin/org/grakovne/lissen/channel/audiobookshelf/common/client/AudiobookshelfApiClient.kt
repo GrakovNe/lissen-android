@@ -59,6 +59,7 @@ interface AudiobookshelfApiClient {
   @GET("api/libraries/{libraryId}/personalized")
   suspend fun fetchPersonalizedFeed(
     @Path("libraryId") libraryId: String,
+    @Tag cacheable: Cacheable = Cacheable(),
   ): Response<List<PersonalizedFeedResponse>>
 
   @GET("api/me/progress/{itemId}")

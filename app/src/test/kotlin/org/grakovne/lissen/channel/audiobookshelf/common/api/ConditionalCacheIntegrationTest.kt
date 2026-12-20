@@ -282,6 +282,28 @@ class ConditionalCacheIntegrationTest {
       assertEquals("\"v1\"", server.takeRequest().headers["If-None-Match"])
     }
 
+  @Test
+  fun `personalized feed revalidates with If-None-Match and serves the cached shelves on 304`() =
+    runTest {
+      val feedJson =
+        """
+        [{"id":"continue-listening","labelStringKey":"LabelContinueListening",
+          "entities":[{"id":"item-1","libraryId":"lib1",
+            "media":{"id":"media-1","metadata":{"title":"Book","subtitle":null,"authorName":"Author","author":null}}}]}]
+        """.trimIndent()
+
+      server.enqueue(ok(feedJson, "\"v1\""))
+      val first = repository.fetchPersonalizedFeed("lib1")
+      assertTrue(first is OperationResult.Success)
+      assertNull(server.takeRequest().headers["If-None-Match"])
+
+      server.enqueue(notModified("\"v1\""))
+      val second = repository.fetchPersonalizedFeed("lib1")
+
+      assertEquals(first, second)
+      assertEquals("\"v1\"", server.takeRequest().headers["If-None-Match"])
+    }
+
   private val itemJson =
     """
     {"id":"item-1","ino":"1","libraryId":"library-1","media":{"metadata":{"title":"Item"}},"addedAt":0,"ctimeMs":0}
