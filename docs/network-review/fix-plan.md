@@ -95,12 +95,26 @@
 ## Журнал выполнения
 
 - 2026-12-20: план создан. Ветка `fix/network-report-items` — следующий шаг.
-- Пункт 1: сделан. Тесты: `AudioBookshelfRepositoryIntegrationTest` (путь
-  `/api/me/bookmarks/{id}`, 404 → пустой список), `ConditionalCacheIntegrationTest`
-  переработан. Полный набор: 1744 тестов, 0 failures. Коммит — ниже, после push.
-- Пункт 2: —
-- Пункт 3: —
-- Пункт 4: —
-- Пункт 5: —
-- Финальное ревью: —
-- MR: —
+- Пункт 1: сделан, `aa8fdcdc`. Тесты: `AudioBookshelfRepositoryIntegrationTest`
+  (путь `/api/me/bookmarks/{id}`, 404 → пустой список),
+  `ConditionalCacheIntegrationTest` переработан. Полный набор: 1744, 0 failures.
+- Пункт 2: сделан, `c3a40d13`. Тесты: `LibraryAudiobookshelfChannelTest`
+  (batch только для неизвестных id серий; пропуск batch, если все известны).
+  Честное ограничение: сами вызовы `fetchAuthorItems` не сокращаются —
+  сервер в поиске отдаёт только id/имя автора. Полный набор: 1746, 0 failures.
+- Пункт 3: сделан, `abee0550`. Тест в `ConditionalCacheIntegrationTest`:
+  200 + ETag, затем `If-None-Match` и 304. Полный набор: 1747, 0 failures.
+- Пункт 4: сделан, `97070583`. Тесты в `LissenDataSourceFactoryTest`
+  (существующие тесты того же файла восстановлены после случайной
+  перезаписи при создании файла). Полный набор: 1749, 0 failures.
+- Пункт 5: сделан, `5ce6d1ba`. Тесты: `ConnectionSettingsViewModelTest`
+  (версия из `/status`, ошибка не затирает сохранённую),
+  `AudioBookshelfRepositoryIntegrationTest` (путь `/status`).
+  Полный набор: 1747, 0 failures (минус 2 удалённых теста конвертера).
+- Финальное ревью: дифф `main...HEAD` просмотрен по каждому коммиту,
+  полный набор: 1747 тестов, 0 failures, `formatKotlin` чистый.
+  Окружение: тесты гоняются с `-x easylauncherDebug` — задача падает на
+  `ic_launcher_monochrome.webp` (webp-imageio 0.11.0 против JDK 25) и на
+  чистом `main` так же; это не связано с правками.
+- MR: открыть по https://github.com/GrakovNe/lissen-android/pull/new/fix/network-report-items
+  (в окружении нет `gh` и GitHub-токена, создать через API не удалось).
