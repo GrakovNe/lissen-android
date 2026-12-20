@@ -49,7 +49,6 @@ fun TrackControlPlaceholderComposable(
       modifier = Modifier.fillMaxWidth(),
     ) {
       val sliderState = remember { SliderState() }
-      sliderState.value = 0f
       val sliderColors =
         SliderDefaults.colors(
           thumbColor = colorScheme.primary,
