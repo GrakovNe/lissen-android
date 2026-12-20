@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.Slider
-import androidx.compose.material.SliderDefaults
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PauseCircleFilled
 import androidx.compose.material.icons.rounded.PlayCircleFilled
@@ -21,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.MaterialTheme.typography
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -103,11 +102,6 @@ fun TrackControlComposable(
           viewModel.seekTo(sliderPosition)
         },
         valueRange = 0f..safeSliderDuration(currentTrackDuration),
-        colors =
-          SliderDefaults.colors(
-            thumbColor = colorScheme.primary,
-            activeTrackColor = colorScheme.primary,
-          ),
         modifier =
           Modifier
             .fillMaxWidth()
