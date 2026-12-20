@@ -573,7 +573,7 @@ class LissenMediaProvider
 
     fun fetchConnectionHost() = providePreferredChannel().fetchConnectionHost()
 
-    suspend fun fetchConnectionInfo() = providePreferredChannel().fetchConnectionInfo()
+    suspend fun fetchServerVersion() = providePreferredChannel().fetchServerVersion()
 
     fun provideAuthService(): ChannelAuthService = channelProvider.provideChannelAuth()
 

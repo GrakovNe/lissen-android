@@ -126,6 +126,20 @@ class AudioBookshelfRepositoryIntegrationTest {
     }
 
   @Test
+  fun `fetchServerStatus reads the version from the unauthenticated status endpoint`() =
+    runBlocking {
+      server.enqueue(
+        json("""{"app":"audiobookshelf","serverVersion":"3.0.0","isInit":true,"language":"ru","authMethods":["local"]}"""),
+      )
+
+      val result = repository.fetchServerStatus()
+
+      assertEquals("/status", server.takeRequest().url.encodedPath)
+      val success = result as OperationResult.Success
+      assertEquals("3.0.0", success.data.serverVersion)
+    }
+
+  @Test
   fun `fetchBookCover stores the response body in a cache file`() =
     runBlocking {
       mockDisk(availableBytes = 10L * 1024 * 1024 * 1024)

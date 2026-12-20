@@ -14,7 +14,7 @@ import org.grakovne.lissen.channel.audiobookshelf.common.model.MediaProgressResp
 import org.grakovne.lissen.channel.audiobookshelf.common.model.bookmark.BookmarkRequest
 import org.grakovne.lissen.channel.audiobookshelf.common.model.bookmark.BookmarksItemResponse
 import org.grakovne.lissen.channel.audiobookshelf.common.model.bookmark.BookmarksResponse
-import org.grakovne.lissen.channel.audiobookshelf.common.model.connection.ConnectionInfoResponse
+import org.grakovne.lissen.channel.audiobookshelf.common.model.connection.ServerStatusResponse
 import org.grakovne.lissen.channel.audiobookshelf.common.model.metadata.AuthorItemsResponse
 import org.grakovne.lissen.channel.audiobookshelf.common.model.metadata.LibrariesResponse
 import org.grakovne.lissen.channel.audiobookshelf.common.model.metadata.LibraryResponse
@@ -251,9 +251,9 @@ class AudioBookshelfRepository
           )
         }
 
-    suspend fun fetchConnectionInfo(): OperationResult<ConnectionInfoResponse> =
+    suspend fun fetchServerStatus(): OperationResult<ServerStatusResponse> =
       audioBookShelfApiService.makeRequest {
-        it.fetchConnectionInfo()
+        it.fetchServerStatus()
       }
 
     suspend fun fetchPersonalizedFeed(libraryId: String): OperationResult<List<PersonalizedFeedResponse>> =

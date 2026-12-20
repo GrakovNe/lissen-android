@@ -44,7 +44,6 @@ class LibraryAudiobookshelfChannelTest {
       syncService = mockk(relaxed = true),
       sessionResponseConverter = mockk(relaxed = true),
       libraryResponseConverter = mockk(relaxed = true),
-      connectionInfoResponseConverter = mockk(relaxed = true),
       bookmarksResponseConverter = mockk(relaxed = true),
       bookmarkItemResponseConverter = mockk(relaxed = true),
       offlineSessionRequestConverter = mockk(relaxed = true),

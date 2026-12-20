@@ -114,7 +114,7 @@ interface MediaChannel {
 
   fun fetchConnectionHost(): OperationResult<Host>
 
-  suspend fun fetchConnectionInfo(): OperationResult<ConnectionInfo>
+  suspend fun fetchServerVersion(): OperationResult<String?>
 
   suspend fun fetchRecentListenedBooks(libraryId: String): OperationResult<List<RecentBook>>
 

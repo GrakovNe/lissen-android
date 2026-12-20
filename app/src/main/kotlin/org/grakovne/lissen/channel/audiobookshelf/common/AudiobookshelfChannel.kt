@@ -10,7 +10,6 @@ import org.grakovne.lissen.channel.audiobookshelf.common.api.AudioBookshelfRepos
 import org.grakovne.lissen.channel.audiobookshelf.common.api.AudioBookshelfSyncService
 import org.grakovne.lissen.channel.audiobookshelf.common.converter.BookmarkItemResponseConverter
 import org.grakovne.lissen.channel.audiobookshelf.common.converter.BookmarksResponseConverter
-import org.grakovne.lissen.channel.audiobookshelf.common.converter.ConnectionInfoResponseConverter
 import org.grakovne.lissen.channel.audiobookshelf.common.converter.LibraryListResponseConverter
 import org.grakovne.lissen.channel.audiobookshelf.common.converter.LibraryPlaylistsResponseConverter
 import org.grakovne.lissen.channel.audiobookshelf.common.converter.LibraryResponseConverter
@@ -21,7 +20,6 @@ import org.grakovne.lissen.channel.audiobookshelf.common.converter.RecentListeni
 import org.grakovne.lissen.channel.audiobookshelf.common.model.playback.DeviceInfo
 import org.grakovne.lissen.channel.audiobookshelf.common.model.playback.LocalSessionSyncRequest
 import org.grakovne.lissen.channel.audiobookshelf.common.model.playback.PlaybackStartRequest
-import org.grakovne.lissen.channel.common.ConnectionInfo
 import org.grakovne.lissen.channel.common.MediaChannel
 import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
@@ -48,7 +46,6 @@ abstract class AudiobookshelfChannel(
   private val libraryListResponseConverter: LibraryListResponseConverter,
   private val libraryResponseConverter: LibraryResponseConverter,
   private val recentBookResponseConverter: RecentListeningResponseConverter,
-  private val connectionInfoResponseConverter: ConnectionInfoResponseConverter,
   private val bookmarksResponseConverter: BookmarksResponseConverter,
   private val bookmarkItemResponseConverter: BookmarkItemResponseConverter,
   private val offlineSessionRequestConverter: OfflineSessionRequestConverter,
@@ -176,10 +173,10 @@ abstract class AudiobookshelfChannel(
       .createBookmarks(request = request)
       .map { bookmarkItemResponseConverter.apply(item = it, syncState = BookmarkSyncState.SYNCED) }
 
-  override suspend fun fetchConnectionInfo(): OperationResult<ConnectionInfo> =
+  override suspend fun fetchServerVersion(): OperationResult<String?> =
     dataRepository
-      .fetchConnectionInfo()
-      .map { connectionInfoResponseConverter.apply(it) }
+      .fetchServerStatus()
+      .map { it.serverVersion }
 
   protected fun getClientName() = "Lissen App ${BuildConfig.VERSION_NAME}"
 

@@ -6,7 +6,7 @@ import org.grakovne.lissen.channel.audiobookshelf.common.model.MediaProgressResp
 import org.grakovne.lissen.channel.audiobookshelf.common.model.bookmark.BookmarkRequest
 import org.grakovne.lissen.channel.audiobookshelf.common.model.bookmark.BookmarksItemResponse
 import org.grakovne.lissen.channel.audiobookshelf.common.model.bookmark.BookmarksResponse
-import org.grakovne.lissen.channel.audiobookshelf.common.model.connection.ConnectionInfoResponse
+import org.grakovne.lissen.channel.audiobookshelf.common.model.connection.ServerStatusResponse
 import org.grakovne.lissen.channel.audiobookshelf.common.model.metadata.AuthorItemsResponse
 import org.grakovne.lissen.channel.audiobookshelf.common.model.metadata.LibrariesResponse
 import org.grakovne.lissen.channel.audiobookshelf.common.model.metadata.LibraryResponse
@@ -67,8 +67,8 @@ interface AudiobookshelfApiClient {
     @Path("itemId") itemId: String,
   ): Response<MediaProgressResponse>
 
-  @POST("api/authorize")
-  suspend fun fetchConnectionInfo(): Response<ConnectionInfoResponse>
+  @GET("status")
+  suspend fun fetchServerStatus(): Response<ServerStatusResponse>
 
   @GET("api/me")
   suspend fun fetchUserState(
