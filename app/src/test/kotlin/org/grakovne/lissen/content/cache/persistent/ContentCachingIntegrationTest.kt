@@ -26,7 +26,6 @@ import org.grakovne.lissen.channel.audiobookshelf.common.api.library.AudioBooksh
 import org.grakovne.lissen.channel.audiobookshelf.common.client.AudiobookshelfApiClient
 import org.grakovne.lissen.channel.audiobookshelf.common.converter.BookmarkItemResponseConverter
 import org.grakovne.lissen.channel.audiobookshelf.common.converter.BookmarksResponseConverter
-import org.grakovne.lissen.channel.audiobookshelf.common.converter.ConnectionInfoResponseConverter
 import org.grakovne.lissen.channel.audiobookshelf.common.converter.LibraryAuthorsResponseConverter
 import org.grakovne.lissen.channel.audiobookshelf.common.converter.LibraryListResponseConverter
 import org.grakovne.lissen.channel.audiobookshelf.common.converter.LibraryNarratorsResponseConverter
@@ -179,7 +178,6 @@ class ContentCachingIntegrationTest {
         sessionResponseConverter = PlaybackSessionResponseConverter(),
         libraryListResponseConverter = LibraryListResponseConverter(),
         libraryResponseConverter = LibraryResponseConverter(),
-        connectionInfoResponseConverter = ConnectionInfoResponseConverter(),
         bookmarksResponseConverter = BookmarksResponseConverter(BookmarkItemResponseConverter()),
         bookmarkItemResponseConverter = BookmarkItemResponseConverter(),
         offlineSessionRequestConverter = OfflineSessionRequestConverter(),

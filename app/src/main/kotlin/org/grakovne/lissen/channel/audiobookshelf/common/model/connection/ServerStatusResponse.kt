@@ -1,12 +1,10 @@
-package org.grakovne.lissen.channel.common
+package org.grakovne.lissen.channel.audiobookshelf.common.model.connection
 
 import androidx.annotation.Keep
 import com.squareup.moshi.JsonClass
 
 @Keep
 @JsonClass(generateAdapter = true)
-data class ConnectionInfo(
-  val username: String,
+data class ServerStatusResponse(
   val serverVersion: String?,
-  val buildNumber: String?,
 )

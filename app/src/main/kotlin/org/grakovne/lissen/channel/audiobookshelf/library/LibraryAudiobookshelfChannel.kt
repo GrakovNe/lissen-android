@@ -13,7 +13,6 @@ import org.grakovne.lissen.channel.audiobookshelf.common.api.encodeLibraryFilter
 import org.grakovne.lissen.channel.audiobookshelf.common.api.library.AudioBookshelfLibrarySyncService
 import org.grakovne.lissen.channel.audiobookshelf.common.converter.BookmarkItemResponseConverter
 import org.grakovne.lissen.channel.audiobookshelf.common.converter.BookmarksResponseConverter
-import org.grakovne.lissen.channel.audiobookshelf.common.converter.ConnectionInfoResponseConverter
 import org.grakovne.lissen.channel.audiobookshelf.common.converter.LibraryAuthorsResponseConverter
 import org.grakovne.lissen.channel.audiobookshelf.common.converter.LibraryListResponseConverter
 import org.grakovne.lissen.channel.audiobookshelf.common.converter.LibraryNarratorsResponseConverter
@@ -57,7 +56,6 @@ class LibraryAudiobookshelfChannel
     sessionResponseConverter: PlaybackSessionResponseConverter,
     libraryListResponseConverter: LibraryListResponseConverter,
     libraryResponseConverter: LibraryResponseConverter,
-    connectionInfoResponseConverter: ConnectionInfoResponseConverter,
     bookmarksResponseConverter: BookmarksResponseConverter,
     bookmarkItemResponseConverter: BookmarkItemResponseConverter,
     offlineSessionRequestConverter: OfflineSessionRequestConverter,
@@ -79,7 +77,6 @@ class LibraryAudiobookshelfChannel
       preferences = preferences,
       syncService = syncService,
       libraryListResponseConverter = libraryListResponseConverter,
-      connectionInfoResponseConverter = connectionInfoResponseConverter,
       bookmarksResponseConverter = bookmarksResponseConverter,
       bookmarkItemResponseConverter = bookmarkItemResponseConverter,
       offlineSessionRequestConverter = offlineSessionRequestConverter,
@@ -255,62 +252,62 @@ class LibraryAudiobookshelfChannel
       query: String,
       limit: Int,
     ): OperationResult<List<Book>> =
-      coroutineScope {
-        val searchResult = dataRepository.searchBooks(libraryId, query, limit)
+      when (val searchResult = dataRepository.searchBooks(libraryId, query, limit)) {
+        is OperationResult.Error<*> -> {
+          OperationResult.Error(searchResult.code, searchResult.message)
+        }
 
-        val byTitle =
-          async {
-            searchResult
-              .map { it.book }
-              .map { it.map { response -> response.libraryItem } }
-              .map { librarySearchItemsConverter.apply(it) }
-          }
+        is OperationResult.Success -> {
+          coroutineScope {
+            val titleBooks =
+              librarySearchItemsConverter.apply(searchResult.data.book.map { it.libraryItem })
+            val knownIds = titleBooks.map { it.id }.toSet()
 
-        val byAuthor =
-          async {
-            searchResult
-              .map { it.authors }
-              .map { authors -> authors.map { it.id } }
-              .map { ids ->
-                ids.map { id ->
-                  async { concurrentFetchSemaphore.withPermit { dataRepository.fetchAuthorItems(id) } }
-                }
-              }.map { it.awaitAll() }
-              .map { result ->
-                result
+            val byAuthor =
+              async {
+                searchResult
+                  .data
+                  .authors
+                  .map { author -> async { concurrentFetchSemaphore.withPermit { dataRepository.fetchAuthorItems(author.id) } } }
+                  .awaitAll()
                   .flatMap { authorResponse ->
-                    authorResponse
-                      .fold(
-                        onSuccess = { it.libraryItems },
-                        onFailure = { emptyList() },
-                      )
-                  }
-              }.map { librarySearchItemsConverter.apply(it) }
-          }
+                    authorResponse.fold(
+                      onSuccess = { response -> response.libraryItems.filter { it.id !in knownIds } },
+                      onFailure = { emptyList() },
+                    )
+                  }.let { OperationResult.Success(librarySearchItemsConverter.apply(it)) }
+              }
 
-        val bySeries: Deferred<OperationResult<List<Book>>> =
-          async {
-            searchResult
-              .map { result -> result.series.flatMap { it.books }.map { book -> book.id } }
-              .map { ids ->
-                when {
-                  ids.isEmpty() -> {
-                    emptyList()
+            val bySeries =
+              async {
+                val ids =
+                  searchResult
+                    .data
+                    .series
+                    .flatMap { it.books }
+                    .map { it.id }
+                    .distinct()
+                    .filter { it !in knownIds }
+
+                when (ids.isEmpty()) {
+                  true -> {
+                    OperationResult.Success(emptyList<Book>())
                   }
 
                   else -> {
                     dataRepository
                       .fetchLibraryItemsBatch(ids)
                       .fold(
-                        onSuccess = { it.libraryItems },
-                        onFailure = { emptyList() },
+                        onSuccess = { OperationResult.Success(librarySearchItemsConverter.apply(it.libraryItems)) },
+                        onFailure = { OperationResult.Success(emptyList<Book>()) },
                       )
                   }
                 }
-              }.map { librarySearchItemsConverter.apply(it) }
-          }
+              }
 
-        mergeBooks(byTitle, byAuthor, bySeries)
+            mergeBooks(async { OperationResult.Success(titleBooks) }, byAuthor, bySeries)
+          }
+        }
       }
 
     private suspend fun mergeBooks(vararg queries: Deferred<OperationResult<List<Book>>>): OperationResult<List<Book>> =

@@ -233,7 +233,7 @@ class LibraryViewModel
     companion object {
       private const val EMPTY_SEARCH = ""
       private const val PAGE_SIZE = 20
-      private const val PAGE_SEARCH_SIZE = 50
+      private const val PAGE_SEARCH_SIZE = 20
       private const val SEARCH_DEBOUNCE_MILLIS = 300L
       private const val MAX_CONCURRENT_PREFETCH = 3
     }

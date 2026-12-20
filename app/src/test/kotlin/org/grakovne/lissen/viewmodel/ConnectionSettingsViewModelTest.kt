@@ -19,7 +19,6 @@ import org.grakovne.lissen.channel.audiobookshelf.AudiobookshelfHostProvider
 import org.grakovne.lissen.channel.audiobookshelf.Host
 import org.grakovne.lissen.channel.audiobookshelf.common.SchemeResolver
 import org.grakovne.lissen.channel.audiobookshelf.common.api.ConditionalCache
-import org.grakovne.lissen.channel.common.ConnectionInfo
 import org.grakovne.lissen.channel.common.DEFAULT_USER_AGENT
 import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
@@ -358,31 +357,20 @@ class ConnectionSettingsViewModelTest {
 
   @Nested
   inner class ConnectionInfoRefresh {
-    private val info = ConnectionInfo(username = "alice", serverVersion = "2.0.0", buildNumber = "42")
-
     @Test
-    fun `refreshConnectionInfo updates username and server version on success`() {
-      coEvery { mediaChannel.fetchConnectionInfo() } returns OperationResult.Success(info)
+    fun `refreshConnectionInfo updates server version on success and keeps the stored username`() {
+      coEvery { mediaChannel.fetchServerVersion() } returns OperationResult.Success("3.0.0")
 
       viewModel.refreshConnectionInfo()
 
-      assertEquals("alice", viewModel.username.value)
-      assertEquals("2.0.0", viewModel.serverVersion.value)
+      assertEquals("user", viewModel.username.value)
+      assertEquals("3.0.0", viewModel.serverVersion.value)
+      verify { session.saveServerVersion("3.0.0") }
     }
 
     @Test
-    fun `refreshConnectionInfo caches username and server version to preferences on success`() {
-      coEvery { mediaChannel.fetchConnectionInfo() } returns OperationResult.Success(info)
-
-      viewModel.refreshConnectionInfo()
-
-      verify { session.saveUsername("alice") }
-      verify { session.saveServerVersion("2.0.0") }
-    }
-
-    @Test
-    fun `refreshConnectionInfo leaves username and server version untouched on error`() {
-      coEvery { mediaChannel.fetchConnectionInfo() } returns OperationResult.Error(OperationError.NetworkError)
+    fun `refreshConnectionInfo leaves the server version untouched on error`() {
+      coEvery { mediaChannel.fetchServerVersion() } returns OperationResult.Error(OperationError.NetworkError)
 
       viewModel.refreshConnectionInfo()
 
@@ -394,7 +382,7 @@ class ConnectionSettingsViewModelTest {
     fun `refreshConnectionInfo updates host from the channel on success`() {
       val host = Host.internal("http://10.0.0.1")
       every { mediaChannel.fetchConnectionHost() } returns OperationResult.Success(host)
-      coEvery { mediaChannel.fetchConnectionInfo() } returns OperationResult.Error(OperationError.NetworkError)
+      coEvery { mediaChannel.fetchServerVersion() } returns OperationResult.Error(OperationError.NetworkError)
 
       viewModel.refreshConnectionInfo()
 
@@ -405,7 +393,7 @@ class ConnectionSettingsViewModelTest {
     fun `refreshConnectionInfo falls back to the cached host from preferences on error`() {
       every { mediaChannel.fetchConnectionHost() } returns OperationResult.Error(OperationError.NetworkError)
       every { session.getHost() } returns "http://cached.example.com"
-      coEvery { mediaChannel.fetchConnectionInfo() } returns OperationResult.Error(OperationError.NetworkError)
+      coEvery { mediaChannel.fetchServerVersion() } returns OperationResult.Error(OperationError.NetworkError)
 
       viewModel.refreshConnectionInfo()
 

@@ -79,14 +79,14 @@ class ConnectionSettingsViewModel
       fetchConnectionHost()
 
       viewModelScope.launch {
-        when (val response = mediaChannel.fetchConnectionInfo()) {
+        when (val response = mediaChannel.fetchServerVersion()) {
           is OperationResult.Error -> {}
 
           is OperationResult.Success -> {
-            _username.value = response.data.username
-            _serverVersion.value = response.data.serverVersion
-
-            cacheServerInfo()
+            response.data?.let { version ->
+              _serverVersion.value = version
+              session.saveServerVersion(version)
+            }
           }
         }
       }
@@ -170,11 +170,6 @@ class ConnectionSettingsViewModel
 
       // There is no account left to upload the offline rows to, so they are dropped too.
       offlineSessionSyncService.dropAllSessions()
-    }
-
-    private fun cacheServerInfo() {
-      serverVersion.value?.let { session.saveServerVersion(it) }
-      username.value?.let { session.saveUsername(it) }
     }
 
     private fun fetchConnectionHost() {

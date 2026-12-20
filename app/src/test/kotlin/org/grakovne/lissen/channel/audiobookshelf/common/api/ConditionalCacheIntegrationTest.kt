@@ -164,24 +164,39 @@ class ConditionalCacheIntegrationTest {
     }
 
   @Test
-  fun `the payload is downloaded once and only revalidated afterwards`() =
+  fun `the user state is downloaded once and only revalidated afterwards`() =
     runTest {
       server.enqueue(ok(json, "\"v1\""))
       server.enqueue(notModified("\"v1\""))
-      server.enqueue(notModified("\"v1\""))
 
       val user = repository.fetchUserInfoResponse()
-      val bookmarks = repository.fetchBookmarks()
       val again = fetchUserState()
 
       assertEquals(OperationResult.Success(UserResponse(listOf(progress))), user)
-      assertEquals(OperationResult.Success(BookmarksResponse(listOf(bookmark))), bookmarks)
       assertEquals(OperationResult.Success(state), again)
 
       // only the first read transfers the body
       assertNull(server.takeRequest().headers["If-None-Match"])
       assertEquals("\"v1\"", server.takeRequest().headers["If-None-Match"])
-      assertEquals("\"v1\"", server.takeRequest().headers["If-None-Match"])
+    }
+
+  @Test
+  fun `bookmarks come from the per-item endpoint, not the cached user state`() =
+    runTest {
+      server.enqueue(
+        ok(
+          """{"bookmarks":[{"libraryItemId":"book-1","time":42.0,"title":"My mark","createdAt":2000}]}""",
+          "\"v1\"",
+        ),
+      )
+
+      val bookmarks = repository.fetchBookmarks("book-1")
+
+      assertEquals(OperationResult.Success(BookmarksResponse(listOf(bookmark))), bookmarks)
+
+      val request = server.takeRequest()
+      assertEquals("/api/me/bookmarks/book-1", request.url.encodedPath)
+      assertNull(request.headers["If-None-Match"])
     }
 
   @Test
@@ -264,6 +279,28 @@ class ConditionalCacheIntegrationTest {
       assertInstanceOf(PodcastResponse::class.java, (podcastAgain as OperationResult.Success).data)
       assertInstanceOf(BookResponse::class.java, (bookAgain as OperationResult.Success).data)
       assertEquals("\"v1\"", server.takeRequest().headers["If-None-Match"])
+      assertEquals("\"v1\"", server.takeRequest().headers["If-None-Match"])
+    }
+
+  @Test
+  fun `personalized feed revalidates with If-None-Match and serves the cached shelves on 304`() =
+    runTest {
+      val feedJson =
+        """
+        [{"id":"continue-listening","labelStringKey":"LabelContinueListening",
+          "entities":[{"id":"item-1","libraryId":"lib1",
+            "media":{"id":"media-1","metadata":{"title":"Book","subtitle":null,"authorName":"Author","author":null}}}]}]
+        """.trimIndent()
+
+      server.enqueue(ok(feedJson, "\"v1\""))
+      val first = repository.fetchPersonalizedFeed("lib1")
+      assertTrue(first is OperationResult.Success)
+      assertNull(server.takeRequest().headers["If-None-Match"])
+
+      server.enqueue(notModified("\"v1\""))
+      val second = repository.fetchPersonalizedFeed("lib1")
+
+      assertEquals(first, second)
       assertEquals("\"v1\"", server.takeRequest().headers["If-None-Match"])
     }
 
