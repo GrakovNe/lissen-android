@@ -52,6 +52,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +64,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.grakovne.lissen.R
+import org.grakovne.lissen.common.withHaptic
 import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.ui.components.withScrollbar
 import org.grakovne.lissen.ui.screens.player.composable.common.provideNowPlayingTitle
@@ -82,6 +84,7 @@ fun PlayingQueueComposable(
 
   val book by viewModel.book.collectAsState()
   val searchToken by viewModel.searchToken.collectAsState()
+  val view = LocalView.current
 
   val showingChapters by remember {
     derivedStateOf {
@@ -343,7 +346,7 @@ fun PlayingQueueComposable(
     ) {
       FloatingActionButton(
         shape = CircleShape,
-        onClick = { viewModel.collapsePlayingQueue() },
+        onClick = { withHaptic(view) { viewModel.collapsePlayingQueue() } },
         containerColor = colorScheme.surfaceContainer,
         elevation = FloatingActionButtonDefaults.loweredElevation(0.dp),
       ) {
