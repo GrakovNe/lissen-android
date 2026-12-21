@@ -106,6 +106,8 @@ class LibraryGridScreenTest {
     coEvery { media.fetchSeriesItems("lib", "s") } returns OperationResult.Success(volumes)
     coEvery { media.searchBooks("lib", any(), any()) } returns
       OperationResult.Success(listOf(Book("result", null, null, "Match", "Writer")))
+    coEvery { media.searchBooksByAuthors("lib", any(), any(), any()) } returns
+      OperationResult.Success(emptyList())
 
     val session = mockk<SessionPreferences> { every { hasCredentials() } returns true }
     val viewModel = LibraryViewModel(media, preferences, session)
