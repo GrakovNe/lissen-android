@@ -47,6 +47,7 @@ class PlaybackSynchronizationService
     private var syncJob: Job? = null
     private var foregroundRefreshJob: Job? = null
     private var refreshSeekTarget: Pair<Int, Long>? = null
+    private var refreshAdoptedPosition: Pair<Int, Long>? = null
     private val syncRunner = CoalescingRunner<SyncSnapshot>()
 
     init {
@@ -69,12 +70,16 @@ class PlaybackSynchronizationService
             // a queue swap and the prepare seek's adjustment carry other reasons
             if (reason != Player.DISCONTINUITY_REASON_SEEK) return
             // the foreground refresh seeks to a position the server already has: reporting it
-            // back would open a session for nothing and could drop a finished mark
+            // back would open a session for nothing and could drop a finished mark. The
+            // position stays adopted until the player leaves it, so the events the seek
+            // itself raises do not sync it either
             if (refreshSeekTarget == newPosition.mediaItemIndex to newPosition.positionMs) {
+              refreshAdoptedPosition = refreshSeekTarget
               refreshSeekTarget = null
               return
             }
             refreshSeekTarget = null
+            refreshAdoptedPosition = null
             syncState.update { it.engage() }
             // a seek while buffering raises no other event
             handleSyncEvent()
@@ -168,6 +173,7 @@ class PlaybackSynchronizationService
       serviceScope.coroutineContext.cancelChildren()
       syncJob = null
       refreshSeekTarget = null
+      refreshAdoptedPosition = null
       syncState.update { it.start(item) }
       listeningMark = listeningMark.copy(playingSince = null)
     }
@@ -177,6 +183,7 @@ class PlaybackSynchronizationService
       serviceScope.coroutineContext.cancelChildren()
       syncJob = null
       refreshSeekTarget = null
+      refreshAdoptedPosition = null
       listeningMark = listeningMark.copy(playingSince = null)
       syncState.update { it.cancel() }
     }
@@ -242,6 +249,17 @@ class PlaybackSynchronizationService
       if (!syncState.value.engaged) {
         Timber.d("Skipping sync for ${currentItem.id}: the queue is still where it was prepared")
         return
+      }
+
+      // a refresh seek has not landed yet: reporting the position before it would write
+      // the stale one back over the server's newer progress
+      if (refreshSeekTarget != null) return
+
+      // parked on the position the refresh just adopted from the server: nothing to report
+      // until the player leaves it
+      if (refreshAdoptedPosition != null) {
+        if (currentPosition(currentItem)?.let { it.chapterIndex to it.positionMs } == refreshAdoptedPosition) return
+        refreshAdoptedPosition = null
       }
 
       val snapshot =
