@@ -17,6 +17,7 @@ import org.grakovne.lissen.domain.LibraryEntry
 import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.domain.PagedItems
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
+import org.grakovne.lissen.viewmodel.LibraryViewModel
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -136,6 +137,39 @@ class LibraryPagingSourceErrorTest {
       assertEquals(null, second.nextKey)
       coVerify { mediaChannel.searchBooksByAuthors(any(), any(), any(), setOf("b1")) }
     }
+
+  @Test
+  fun `search source loads author matches at once when the primary page is empty`() =
+    runTest {
+      val byAuthor = Book(id = "b2", subtitle = null, series = null, title = "By Author", author = null)
+      coEvery { mediaChannel.searchBooks(any(), any(), any()) } returns
+        OperationResult.Success(emptyList())
+      coEvery { mediaChannel.searchBooksByAuthors(any(), any(), any(), any()) } returns
+        OperationResult.Success(listOf(byAuthor))
+
+      var totalCount = -1
+      val source =
+        LibrarySearchPagingSource(
+          preferences = preferences,
+          mediaChannel = mediaChannel,
+          searchToken = "herbert",
+          limit = 50,
+        ) { totalCount = it }
+
+      val result = source.load(refreshParams) as LoadResult.Page
+
+      assertEquals(listOf("b2"), result.data.map { (it as LibraryEntry.BookEntry).book.id })
+      assertEquals(null, result.prevKey)
+      assertEquals(null, result.nextKey)
+      assertEquals(1, totalCount)
+      coVerify(exactly = 1) { mediaChannel.searchBooks(any(), any(), any()) }
+      coVerify { mediaChannel.searchBooksByAuthors(any(), any(), any(), emptySet()) }
+    }
+
+  @Test
+  fun `search pager config lets the author page load once the last result is shown`() {
+    assertTrue(LibraryViewModel.searchPagingConfig().prefetchDistance >= 1)
+  }
 
   @Test
   fun `search source returns empty page for a single-character query`() =

@@ -228,7 +228,7 @@ class LibraryAudiobookshelfChannelTest {
     }
 
   @Test
-  fun `searchBooks returns book and embedded series books without follow-up requests`() =
+  fun `searchBooks refetches series books not matched by title to get their metadata`() =
     runBlocking {
       coEvery { repository.searchBooks(LIBRARY, "dune", 20) } returns
         OperationResult.Success(
@@ -246,7 +246,44 @@ class LibraryAudiobookshelfChannelTest {
             series =
               listOf(
                 org.grakovne.lissen.channel.audiobookshelf.library.model.LibrarySearchSeriesResponse(
-                  books = listOf(item("b1"), item("b3")),
+                  books = listOf(item("b1"), bareItem("b3")),
+                ),
+              ),
+          ),
+        )
+      coEvery { repository.fetchLibraryItemsBatch(listOf("b3")) } returns
+        OperationResult.Success(
+          org.grakovne.lissen.channel.audiobookshelf.library.model.LibraryItemsBatchResponse(
+            libraryItems = listOf(item("b3")),
+          ),
+        )
+
+      val result = channel.searchBooks(LIBRARY, "dune", 20) as OperationResult.Success
+
+      assertEquals(setOf("b1", "b3"), result.data.map { it.id }.toSet())
+      val seriesBook = result.data.single { it.id == "b3" }
+      assertEquals("Frank Herbert", seriesBook.author)
+      assertEquals("Dune", seriesBook.series)
+      coVerify(exactly = 1) { repository.fetchLibraryItemsBatch(listOf("b3")) }
+      coVerify(exactly = 0) { repository.fetchAuthorItems(any()) }
+    }
+
+  @Test
+  fun `searchBooks skips the batch request when every series book is matched by title`() =
+    runBlocking {
+      coEvery { repository.searchBooks(LIBRARY, "dune", 20) } returns
+        OperationResult.Success(
+          org.grakovne.lissen.channel.audiobookshelf.library.model.LibrarySearchResponse(
+            book =
+              listOf(
+                org.grakovne.lissen.channel.audiobookshelf.library.model
+                  .LibrarySearchItemResponse(item("b1")),
+              ),
+            authors = emptyList(),
+            series =
+              listOf(
+                org.grakovne.lissen.channel.audiobookshelf.library.model.LibrarySearchSeriesResponse(
+                  books = listOf(bareItem("b1")),
                 ),
               ),
           ),
@@ -254,10 +291,33 @@ class LibraryAudiobookshelfChannelTest {
 
       val result = channel.searchBooks(LIBRARY, "dune", 20) as OperationResult.Success
 
-      assertEquals(setOf("b1", "b3"), result.data.map { it.id }.toSet())
-      coVerify(exactly = 1) { repository.searchBooks(LIBRARY, "dune", 20) }
-      coVerify(exactly = 0) { repository.fetchAuthorItems(any()) }
+      assertEquals(listOf("b1"), result.data.map { it.id })
+      assertEquals("Frank Herbert", result.data.single().author)
       coVerify(exactly = 0) { repository.fetchLibraryItemsBatch(any()) }
+    }
+
+  @Test
+  fun `searchBooks keeps embedded series books when the batch request fails`() =
+    runBlocking {
+      coEvery { repository.searchBooks(LIBRARY, "dune", 20) } returns
+        OperationResult.Success(
+          org.grakovne.lissen.channel.audiobookshelf.library.model.LibrarySearchResponse(
+            book = emptyList(),
+            authors = emptyList(),
+            series =
+              listOf(
+                org.grakovne.lissen.channel.audiobookshelf.library.model.LibrarySearchSeriesResponse(
+                  books = listOf(bareItem("b3")),
+                ),
+              ),
+          ),
+        )
+      coEvery { repository.fetchLibraryItemsBatch(listOf("b3")) } returns
+        OperationResult.Error(OperationError.NetworkError)
+
+      val result = channel.searchBooks(LIBRARY, "dune", 20) as OperationResult.Success
+
+      assertEquals(listOf("b3"), result.data.map { it.id })
     }
 
   @Test
@@ -373,6 +433,23 @@ class LibraryAudiobookshelfChannelTest {
         page = 0,
         total = total,
       ),
+    )
+
+  // A series book as the ABS search response embeds it: no author or series metadata.
+  private fun bareItem(id: String): LibraryItem =
+    LibraryItem(
+      id = id,
+      media =
+        Media(
+          numChapters = null,
+          metadata =
+            LibraryMetadata(
+              title = "Title $id",
+              subtitle = null,
+              seriesName = null,
+              authorName = null,
+            ),
+        ),
     )
 
   private fun item(id: String): LibraryItem =

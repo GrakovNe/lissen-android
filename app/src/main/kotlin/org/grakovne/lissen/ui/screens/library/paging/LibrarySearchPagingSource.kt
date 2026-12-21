@@ -34,28 +34,42 @@ class LibrarySearchPagingSource(
 
     return when (params.key ?: 0) {
       0 -> loadPrimary(libraryId)
-      else -> loadByAuthors(libraryId)
+      else -> loadByAuthors(libraryId, prevKey = 0)
     }
   }
 
+  // An empty primary page leaves nothing on screen to scroll to, so the author page would
+  // never be requested: load it right away instead.
   private suspend fun loadPrimary(libraryId: String): PagingSource.LoadResult<Int, LibraryEntry> =
     mediaChannel
       .searchBooks(libraryId, searchToken, limit)
-      .fold(
+      .foldAsync(
         onSuccess = { books ->
           primaryIds = books.map { it.id }.toSet()
-          onTotalCountChanged.invoke(books.size)
 
-          PagingSource.LoadResult.Page(
-            data = books.map { LibraryEntry.BookEntry(it) },
-            prevKey = null,
-            nextKey = 1,
-          )
+          when (books.isEmpty()) {
+            true -> {
+              loadByAuthors(libraryId, prevKey = null)
+            }
+
+            false -> {
+              onTotalCountChanged.invoke(books.size)
+
+              PagingSource.LoadResult.Page(
+                data = books.map { LibraryEntry.BookEntry(it) },
+                prevKey = null,
+                nextKey = 1,
+              )
+            }
+          }
         },
         onFailure = { PagingSource.LoadResult.Error(LibraryPagingException(it.code, it.message)) },
       )
 
-  private suspend fun loadByAuthors(libraryId: String): PagingSource.LoadResult<Int, LibraryEntry> {
+  private suspend fun loadByAuthors(
+    libraryId: String,
+    prevKey: Int?,
+  ): PagingSource.LoadResult<Int, LibraryEntry> {
     val exclude =
       primaryIds ?: run {
         mediaChannel
@@ -74,7 +88,7 @@ class LibrarySearchPagingSource(
 
           PagingSource.LoadResult.Page(
             data = books.map { LibraryEntry.BookEntry(it) },
-            prevKey = 0,
+            prevKey = prevKey,
             nextKey = null,
           )
         },

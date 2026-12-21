@@ -69,14 +69,7 @@ class LibraryViewModel
         prefetchDistance = PAGE_SIZE,
       )
 
-    // The author-expansion page must load on scroll, not on prefetch: it fans out to one
-    // request per author.
-    private val searchPageConfig =
-      PagingConfig(
-        pageSize = PAGE_SEARCH_SIZE,
-        initialLoadSize = PAGE_SEARCH_SIZE,
-        prefetchDistance = 0,
-      )
+    private val searchPageConfig = searchPagingConfig()
 
     fun getPager(isSearchRequested: Boolean) =
       when (isSearchRequested) {
@@ -245,6 +238,16 @@ class LibraryViewModel
       private const val PAGE_SEARCH_SIZE = 20
       private const val SEARCH_DEBOUNCE_MILLIS = 600L
       private const val MAX_CONCURRENT_PREFETCH = 3
+
+      // The author-expansion page fans out to one request per author, so it loads only once the
+      // last result is on screen. prefetchDistance must stay at least 1: Paging skips an append
+      // while presentedItemsBeyondAnchor >= prefetchDistance, so 0 would never load it.
+      internal fun searchPagingConfig() =
+        PagingConfig(
+          pageSize = PAGE_SEARCH_SIZE,
+          initialLoadSize = PAGE_SEARCH_SIZE,
+          prefetchDistance = 1,
+        )
     }
   }
 

@@ -259,8 +259,9 @@ class LibraryAudiobookshelfChannel
       val authors: List<org.grakovne.lissen.channel.audiobookshelf.library.model.LibrarySearchAuthorResponse>,
     )
 
-    // Only the book and series sections: both already carry full library items, so no
-    // follow-up requests are needed. Author matches are a second, deferred page.
+    // Only the book and series sections; author matches are a second, deferred page.
+    // Series books in the ABS search response come without author/series metadata, so the ones
+    // not already matched by title are refetched in one batch request.
     override suspend fun searchBooks(
       libraryId: String,
       query: String,
@@ -268,15 +269,40 @@ class LibraryAudiobookshelfChannel
     ): OperationResult<List<Book>> =
       dataRepository
         .searchBooks(libraryId, query, limit)
-        .map { response ->
+        .flatMap { response ->
           synchronized(searchCacheLock) {
             cachedSearchAuthors = CachedSearchAuthors(Triple(libraryId, query, limit), response.authors)
           }
 
-          librarySearchItemsConverter
-            .apply(
-              response.book.map { it.libraryItem } + response.series.flatMap { it.books },
-            ).sortedSearchResults()
+          val titleItems = response.book.map { it.libraryItem }
+          val titleIds = titleItems.map { it.id }.toSet()
+          val seriesItems =
+            response.series
+              .flatMap { it.books }
+              .distinctBy { it.id }
+              .filter { it.id !in titleIds }
+
+          val fullSeriesItems =
+            when (seriesItems.isEmpty()) {
+              true -> {
+                emptyList()
+              }
+
+              false -> {
+                dataRepository
+                  .fetchLibraryItemsBatch(seriesItems.map { it.id })
+                  .fold(
+                    onSuccess = { it.libraryItems },
+                    onFailure = { seriesItems },
+                  )
+              }
+            }
+
+          Success(
+            librarySearchItemsConverter
+              .apply(titleItems + fullSeriesItems)
+              .sortedSearchResults(),
+          )
         }
 
     override suspend fun searchBooksByAuthors(
