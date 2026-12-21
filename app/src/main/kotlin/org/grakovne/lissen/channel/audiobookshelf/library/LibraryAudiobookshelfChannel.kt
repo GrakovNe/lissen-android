@@ -246,16 +246,17 @@ class LibraryAudiobookshelfChannel
         .fetchAuthorItems(authorId)
         .map { librarySearchItemsConverter.apply(it.libraryItems) }
 
-    // The latest search response, kept only so the author page of the same search does not
-    // download it again. searchBooks always fetches fresh, so this never serves stale primaries.
+    // The author list of the latest search, kept only so the author page of the same search
+    // does not download the whole search response again. searchBooks always fetches fresh,
+    // so this never serves stale primaries; only the small author id/name list is retained.
     private val searchCacheLock = Any()
 
     @Volatile
-    private var cachedSearch: CachedSearch? = null
+    private var cachedSearchAuthors: CachedSearchAuthors? = null
 
-    private data class CachedSearch(
+    private data class CachedSearchAuthors(
       val key: Triple<String, String, Int>,
-      val response: org.grakovne.lissen.channel.audiobookshelf.library.model.LibrarySearchResponse,
+      val authors: List<org.grakovne.lissen.channel.audiobookshelf.library.model.LibrarySearchAuthorResponse>,
     )
 
     // Only the book and series sections: both already carry full library items, so no
@@ -269,7 +270,7 @@ class LibraryAudiobookshelfChannel
         .searchBooks(libraryId, query, limit)
         .map { response ->
           synchronized(searchCacheLock) {
-            cachedSearch = CachedSearch(Triple(libraryId, query, limit), response)
+            cachedSearchAuthors = CachedSearchAuthors(Triple(libraryId, query, limit), response.authors)
           }
 
           librarySearchItemsConverter
@@ -285,18 +286,20 @@ class LibraryAudiobookshelfChannel
       excludeIds: Set<String>,
     ): OperationResult<List<Book>> {
       val key = Triple(libraryId, query, limit)
-      val cached =
-        synchronized(searchCacheLock) { cachedSearch?.takeIf { it.key == key }?.response }
+      val cachedAuthors =
+        synchronized(searchCacheLock) { cachedSearchAuthors?.takeIf { it.key == key }?.authors }
 
-      val response =
-        cached
+      val authors =
+        cachedAuthors
           ?.let { OperationResult.Success(it) }
-          ?: dataRepository.searchBooks(libraryId, query, limit)
+          ?: dataRepository
+            .searchBooks(libraryId, query, limit)
+            .map { it.authors }
 
-      return response.flatMap { searchResponse ->
+      return authors.flatMap { authorList ->
         coroutineScope {
           val items =
-            searchResponse.authors
+            authorList
               .map { author ->
                 async {
                   concurrentFetchSemaphore.withPermit {
