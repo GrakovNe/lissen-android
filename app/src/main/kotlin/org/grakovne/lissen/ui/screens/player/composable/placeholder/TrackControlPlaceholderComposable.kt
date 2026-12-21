@@ -42,11 +42,13 @@ fun TrackControlPlaceholderComposable(
   Column(
     modifier =
       modifier
-        .fillMaxWidth()
-        .padding(horizontal = 12.dp),
+        .fillMaxWidth(),
   ) {
     Column(
-      modifier = Modifier.fillMaxWidth(),
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 10.dp),
     ) {
       val sliderState = remember { SliderState() }
       val sliderColors =
@@ -87,7 +89,10 @@ fun TrackControlPlaceholderComposable(
     }
 
     Box(
-      modifier = Modifier.fillMaxWidth(),
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 12.dp),
     ) {
       Column {
         Row(
