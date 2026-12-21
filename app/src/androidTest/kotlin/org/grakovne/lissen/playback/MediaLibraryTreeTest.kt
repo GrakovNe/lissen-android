@@ -547,9 +547,12 @@ class MediaLibraryTreeTest {
             makeBook("book-2", "Dune Messiah"),
           ),
         )
+      coEvery {
+        lissenMediaProvider.searchBooksByAuthors("lib-1", "dune", any(), setOf("book-1", "book-2"))
+      } returns OperationResult.Success(listOf(makeBook("book-3", "Children of Dune")))
       val result = tree.searchBooks("dune").get()
-      assertEquals(2, result.size)
-      val expectedIds = listOf("book-1", "book-2").map { MediaLibraryTree.bookPath(it, LibraryType.LIBRARY) }
+      assertEquals(3, result.size)
+      val expectedIds = listOf("book-1", "book-2", "book-3").map { MediaLibraryTree.bookPath(it, LibraryType.LIBRARY) }
       val ids = result.map { it.mediaId }
       assertEquals(expectedIds, ids)
     }

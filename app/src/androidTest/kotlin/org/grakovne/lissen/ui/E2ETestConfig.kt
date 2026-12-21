@@ -27,7 +27,7 @@ internal val E2E_PASSWORD: String
   get() = InstrumentationRegistry.getArguments().getString("e2ePassword") ?: "demo"
 
 internal val E2E_SEARCH_QUERY: String
-  get() = InstrumentationRegistry.getArguments().getString("e2eSearchQuery") ?: "a"
+  get() = InstrumentationRegistry.getArguments().getString("e2eSearchQuery") ?: "the"
 
 internal const val TIMEOUT_MS = 45_000L
 internal val bookItemMatcher =
