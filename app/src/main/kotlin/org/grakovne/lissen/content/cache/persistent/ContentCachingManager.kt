@@ -86,7 +86,7 @@ class ContentCachingManager
       cacheLibraries(channel)
 
       if (mediaCachingResult.status == CacheStatus.Completed) {
-        cacheBookInfo(mediaItem, requestedChapters)
+        cacheBookInfo(mediaItem, channel, requestedChapters)
         emit(CacheState(CacheStatus.Completed))
       } else {
         // keep files a cached chapter still needs; never write a zero-chapter book row
@@ -310,11 +310,21 @@ class ContentCachingManager
 
     private suspend fun cacheBookInfo(
       book: DetailedItem,
+      channel: MediaChannel,
       fetchedChapters: List<PlayingChapter>,
-    ): CacheState =
-      bookRepository
-        .cacheBook(book, fetchedChapters, emptyList())
+    ): CacheState {
+      // Playlists are only needed by the local cache (grouping); fetchBook deliberately
+      // skips them, so resolve them here, only for books actually being cached.
+      val withPlaylists =
+        book.libraryId
+          ?.let { channel.fetchItemPlaylists(it, book.id) }
+          ?.let { book.copy(playlists = it) }
+          ?: book
+
+      return bookRepository
+        .cacheBook(withPlaylists, fetchedChapters, emptyList())
         .let { CacheState(CacheStatus.Completed) }
+    }
 
     private suspend fun cacheLibraries(channel: MediaChannel): CacheState =
       channel

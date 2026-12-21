@@ -167,6 +167,24 @@ class LissenMediaProvider
       )
     }
 
+    suspend fun searchBooksByAuthors(
+      libraryId: String,
+      query: String,
+      limit: Int,
+      excludeIds: Set<String> = emptySet(),
+    ): OperationResult<List<Book>> =
+      when (preferences.isForceCache()) {
+        // The local search already covers authors; there is no second page to fetch.
+        true -> {
+          OperationResult.Success(emptyList())
+        }
+
+        false -> {
+          providePreferredChannel()
+            .searchBooksByAuthors(libraryId = libraryId, query = query, limit = limit, excludeIds = excludeIds)
+        }
+      }
+
     suspend fun fetchBooks(
       libraryId: String,
       pageSize: Int,

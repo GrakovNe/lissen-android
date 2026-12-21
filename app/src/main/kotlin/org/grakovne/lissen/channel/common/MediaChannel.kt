@@ -6,6 +6,7 @@ import org.grakovne.lissen.channel.audiobookshelf.Host
 import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.common.LibraryOrderingConfiguration
 import org.grakovne.lissen.domain.Book
+import org.grakovne.lissen.domain.BookPlaylist
 import org.grakovne.lissen.domain.Bookmark
 import org.grakovne.lissen.domain.CreateBookmarkRequest
 import org.grakovne.lissen.domain.DetailedItem
@@ -101,6 +102,14 @@ interface MediaChannel {
     limit: Int,
   ): OperationResult<List<Book>>
 
+  /** Books matched through authors, minus [excludeIds] already returned by [searchBooks]. */
+  suspend fun searchBooksByAuthors(
+    libraryId: String,
+    query: String,
+    limit: Int,
+    excludeIds: Set<String> = emptySet(),
+  ): OperationResult<List<Book>> = OperationResult.Success(emptyList())
+
   suspend fun fetchLibraries(): OperationResult<List<Library>>
 
   suspend fun fetchLibrary(libraryId: String): OperationResult<Library>
@@ -119,6 +128,11 @@ interface MediaChannel {
   suspend fun fetchRecentListenedBooks(libraryId: String): OperationResult<List<RecentBook>>
 
   suspend fun fetchBook(bookId: String): OperationResult<DetailedItem>
+
+  suspend fun fetchItemPlaylists(
+    libraryId: String,
+    itemId: String,
+  ): List<BookPlaylist>? = null
 
   suspend fun fetchBookmarks(libraryItemId: String): OperationResult<List<Bookmark>>
 

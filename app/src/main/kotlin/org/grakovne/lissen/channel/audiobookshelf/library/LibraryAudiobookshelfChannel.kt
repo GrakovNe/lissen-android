@@ -1,6 +1,5 @@
 package org.grakovne.lissen.channel.audiobookshelf.library
 
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -247,105 +246,66 @@ class LibraryAudiobookshelfChannel
         .fetchAuthorItems(authorId)
         .map { librarySearchItemsConverter.apply(it.libraryItems) }
 
+    // Only the book and series sections: both already carry full library items, so no
+    // follow-up requests are needed. Author matches are a second, deferred page.
     override suspend fun searchBooks(
       libraryId: String,
       query: String,
       limit: Int,
     ): OperationResult<List<Book>> =
-      when (val searchResult = dataRepository.searchBooks(libraryId, query, limit)) {
-        is OperationResult.Error<*> -> {
-          OperationResult.Error(searchResult.code, searchResult.message)
+      dataRepository
+        .searchBooks(libraryId, query, limit)
+        .map { response ->
+          librarySearchItemsConverter
+            .apply(
+              response.book.map { it.libraryItem } + response.series.flatMap { it.books },
+            ).sortedSearchResults()
         }
 
-        is OperationResult.Success -> {
+    override suspend fun searchBooksByAuthors(
+      libraryId: String,
+      query: String,
+      limit: Int,
+      excludeIds: Set<String>,
+    ): OperationResult<List<Book>> =
+      dataRepository
+        .searchBooks(libraryId, query, limit)
+        .flatMap { response ->
           coroutineScope {
-            val titleBooks =
-              librarySearchItemsConverter.apply(searchResult.data.book.map { it.libraryItem })
-            val knownIds = titleBooks.map { it.id }.toSet()
-
-            val byAuthor =
-              async {
-                searchResult
-                  .data
-                  .authors
-                  .map { author -> async { concurrentFetchSemaphore.withPermit { dataRepository.fetchAuthorItems(author.id) } } }
-                  .awaitAll()
-                  .flatMap { authorResponse ->
-                    authorResponse.fold(
-                      onSuccess = { response -> response.libraryItems.filter { it.id !in knownIds } },
-                      onFailure = { emptyList() },
-                    )
-                  }.let { OperationResult.Success(librarySearchItemsConverter.apply(it)) }
-              }
-
-            val bySeries =
-              async {
-                val ids =
-                  searchResult
-                    .data
-                    .series
-                    .flatMap { it.books }
-                    .map { it.id }
-                    .distinct()
-                    .filter { it !in knownIds }
-
-                when (ids.isEmpty()) {
-                  true -> {
-                    OperationResult.Success(emptyList<Book>())
+            val items =
+              response.authors
+                .map { author ->
+                  async {
+                    concurrentFetchSemaphore.withPermit {
+                      dataRepository.fetchAuthorItems(author.id)
+                    }
                   }
-
-                  else -> {
-                    dataRepository
-                      .fetchLibraryItemsBatch(ids)
-                      .fold(
-                        onSuccess = { OperationResult.Success(librarySearchItemsConverter.apply(it.libraryItems)) },
-                        onFailure = { OperationResult.Success(emptyList<Book>()) },
-                      )
-                  }
+                }.awaitAll()
+                .flatMap { authorResponse ->
+                  authorResponse.fold(
+                    onSuccess = { response -> response.libraryItems.filter { it.id !in excludeIds } },
+                    onFailure = { emptyList() },
+                  )
                 }
-              }
 
-            mergeBooks(async { OperationResult.Success(titleBooks) }, byAuthor, bySeries)
+            OperationResult.Success(
+              librarySearchItemsConverter
+                .apply(items)
+                .sortedSearchResults(),
+            )
           }
         }
-      }
 
-    private suspend fun mergeBooks(vararg queries: Deferred<OperationResult<List<Book>>>): OperationResult<List<Book>> =
-      coroutineScope {
-        val results: List<OperationResult<List<Book>>> = awaitAll(*queries)
-
-        val merged: OperationResult<List<Book>> =
-          results
-            .fold<OperationResult<List<Book>>, OperationResult<List<Book>>>(Success(emptyList())) { acc, res ->
-              when {
-                acc is OperationResult.Error -> {
-                  acc
-                }
-
-                res is OperationResult.Error -> {
-                  res
-                }
-
-                else -> {
-                  val combined = (acc as Success).data + (res as Success).data
-                  Success(combined)
-                }
-              }
-            }
-
-        merged.map { list ->
-          list
-            .distinctBy { it.id }
-            .sortedWith(
-              compareBy(
-                { it.series?.substringBefore("#") },
-                { it.series?.substringAfterLast("#")?.toIntOrNull() },
-                { it.author },
-                { it.title },
-              ),
-            )
-        }
-      }
+    private fun List<Book>.sortedSearchResults(): List<Book> =
+      distinctBy { it.id }
+        .sortedWith(
+          compareBy(
+            { it.series?.substringBefore("#") },
+            { it.series?.substringAfterLast("#")?.toIntOrNull() },
+            { it.author },
+            { it.title },
+          ),
+        )
 
     override suspend fun startPlayback(
       bookId: String,
@@ -367,9 +327,8 @@ class LibraryAudiobookshelfChannel
         book.await().foldAsync(
           onSuccess = { item ->
             val progress = bookProgress.await().fold(onSuccess = { it }, onFailure = { null })
-            val playlists = fetchItemPlaylists(libraryId = item.libraryId, itemId = item.id)
 
-            Success(bookResponseConverter.apply(item, progress).copy(playlists = playlists))
+            Success(bookResponseConverter.apply(item, progress))
           },
           onFailure = { OperationResult.Error(it.code) },
         )
