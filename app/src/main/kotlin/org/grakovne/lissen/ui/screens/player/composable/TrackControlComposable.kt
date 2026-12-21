@@ -82,8 +82,7 @@ fun TrackControlComposable(
     modifier =
       modifier
         .testTag("trackControls")
-        .fillMaxWidth()
-        .padding(horizontal = 12.dp),
+        .fillMaxWidth(),
   ) {
     val positionLabel = stringResource(R.string.a11y_playback_position)
     val spokenPosition =
@@ -94,7 +93,10 @@ fun TrackControlComposable(
       )
 
     Column(
-      modifier = Modifier.fillMaxWidth(),
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 10.dp),
     ) {
       val sliderRange = 0f..safeSliderDuration(currentTrackDuration)
       val sliderState = remember(sliderRange) { SliderState(trackRange = sliderRange) }
@@ -149,7 +151,10 @@ fun TrackControlComposable(
     }
 
     Box(
-      modifier = Modifier.fillMaxWidth(),
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 12.dp),
     ) {
       Column {
         Row(
