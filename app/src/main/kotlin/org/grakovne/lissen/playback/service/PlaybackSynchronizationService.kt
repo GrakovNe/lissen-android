@@ -29,7 +29,6 @@ import org.grakovne.lissen.playback.service.PlaybackService.Companion.CHAPTER_ST
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.math.abs
 
 @Singleton
 class PlaybackSynchronizationService
@@ -47,6 +46,7 @@ class PlaybackSynchronizationService
     internal var ioDispatcher: CoroutineDispatcher = Dispatchers.IO
     private var syncJob: Job? = null
     private var foregroundRefreshJob: Job? = null
+    private var refreshSeekTarget: Pair<Int, Long>? = null
     private val syncRunner = CoalescingRunner<SyncSnapshot>()
 
     init {
@@ -68,6 +68,13 @@ class PlaybackSynchronizationService
           ) {
             // a queue swap and the prepare seek's adjustment carry other reasons
             if (reason != Player.DISCONTINUITY_REASON_SEEK) return
+            // the foreground refresh seeks to a position the server already has: reporting it
+            // back would open a session for nothing and could drop a finished mark
+            if (refreshSeekTarget == newPosition.mediaItemIndex to newPosition.positionMs) {
+              refreshSeekTarget = null
+              return
+            }
+            refreshSeekTarget = null
             syncState.update { it.engage() }
             // a seek while buffering raises no other event
             handleSyncEvent()
@@ -110,42 +117,57 @@ class PlaybackSynchronizationService
 
     // The loaded queue stays in place while the process lives, so a book listened to on
     // another device in the meantime would otherwise resume from this stale position and
-    // sync it back. Only a paused queue is pulled forward; the fetch itself never blocks
-    // playback, and a seek made while it runs leaves the position alone.
+    // sync it back. Only a paused queue is pulled forward, and only to a position the
+    // server reports ahead of the player's: a cached or stale answer must never rewind
+    // the player. The fetch itself never blocks playback, and a seek made while it runs
+    // leaves the position alone.
     private suspend fun refreshPausedProgress() {
       val item = syncState.value.item ?: return
       if (exoPlayer.isPlaying || exoPlayer.playWhenReady) return
-      val snapshot = currentTotalPosition(item) ?: return
+      val snapshot = currentPosition(item) ?: return
 
       val refreshed =
-        withContext(ioDispatcher) { mediaProvider.fetchBook(item.id, item.libraryType) }.fold(
+        withContext(ioDispatcher) { mediaProvider.fetchBookFromServer(item.id, item.libraryType) }.fold(
           onSuccess = { it },
           onFailure = { null },
         ) ?: return
       val position = refreshed.progress?.currentTime?.takeIf { refreshed.id == item.id } ?: return
-      if (abs(position - snapshot) < PROGRESS_REFRESH_THRESHOLD_S) return
+      if (position - snapshot.totalPosition <= PROGRESS_REFRESH_THRESHOLD_S) return
 
       if (syncState.value.item?.id != item.id || exoPlayer.isPlaying || exoPlayer.playWhenReady) return
-      if (currentTotalPosition(item) != snapshot) return
+      if (currentPosition(item) != snapshot) return
 
-      val target = PlaybackGeometry.resolveSeek(item, from = snapshot, to = position) ?: return
+      val target = PlaybackGeometry.resolveSeek(item, from = snapshot.totalPosition, to = position) ?: return
 
-      Timber.d("Foreground refresh: seeking ${item.id} from ${snapshot.toInt()}s to ${position.toInt()}s")
+      Timber.d("Foreground refresh: seeking ${item.id} from ${snapshot.totalPosition.toInt()}s to ${position.toInt()}s")
       syncState.update { state -> state.copy(item = state.item?.copy(progress = refreshed.progress)) }
+      refreshSeekTarget = target.chapterIndex to target.chapterPositionMs
       exoPlayer.seekTo(target.chapterIndex, target.chapterPositionMs)
     }
 
-    // From the queue itself, not the item metadata: a media source may drop the extras
-    // the queue was built with, while the index and the file position always stay.
-    private fun currentTotalPosition(item: DetailedItem): Double? =
+    // The queue index and the file position in milliseconds, compared exactly: both are
+    // integers and stay put while paused. The total position is derived from the queue
+    // itself, not from item metadata, whose extras a media source may drop.
+    private data class PositionSnapshot(
+      val chapterIndex: Int,
+      val positionMs: Long,
+      val totalPosition: Double,
+    )
+
+    private fun currentPosition(item: DetailedItem): PositionSnapshot? =
       exoPlayer.currentMediaItem?.let {
-        PlaybackGeometry.totalPosition(item, exoPlayer.currentMediaItemIndex, exoPlayer.currentPosition / 1000.0)
+        PositionSnapshot(
+          chapterIndex = exoPlayer.currentMediaItemIndex,
+          positionMs = exoPlayer.currentPosition,
+          totalPosition = PlaybackGeometry.totalPosition(item, exoPlayer.currentMediaItemIndex, exoPlayer.currentPosition / 1000.0),
+        )
       }
 
     fun startPlaybackSynchronization(item: DetailedItem) {
       Timber.d("Starting playback synchronization for ${item.id}")
       serviceScope.coroutineContext.cancelChildren()
       syncJob = null
+      refreshSeekTarget = null
       syncState.update { it.start(item) }
       listeningMark = listeningMark.copy(playingSince = null)
     }
@@ -154,6 +176,7 @@ class PlaybackSynchronizationService
       Timber.d("Cancelling playback synchronization for ${syncState.value.item?.id}")
       serviceScope.coroutineContext.cancelChildren()
       syncJob = null
+      refreshSeekTarget = null
       listeningMark = listeningMark.copy(playingSince = null)
       syncState.update { it.cancel() }
     }

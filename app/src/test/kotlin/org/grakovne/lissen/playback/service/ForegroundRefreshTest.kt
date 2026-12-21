@@ -1,13 +1,20 @@
 package org.grakovne.lissen.playback.service
 
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.slot
+import io.mockk.unmockkStatic
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +29,9 @@ import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.domain.DetailedItem
+import org.grakovne.lissen.domain.PlaybackProgress
+import org.grakovne.lissen.domain.PlaybackSession
+import org.grakovne.lissen.domain.PlaybackSessionSource
 import org.grakovne.lissen.persistence.preferences.SessionPreferences
 import org.grakovne.lissen.playback.PlaybackFixtures.chapter
 import org.grakovne.lissen.playback.PlaybackFixtures.podcast
@@ -30,6 +40,7 @@ import org.grakovne.lissen.playback.service.PlaybackService.Companion.CHAPTER_ST
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -45,11 +56,18 @@ class ForegroundRefreshTest {
   private var playing = false
   private var playWhenReady = false
 
+  private val listener = slot<Player.Listener>()
+  private val item = podcast()
+  private val session =
+    PlaybackSession(sessionId = "s1", itemId = item.id, sessionSource = PlaybackSessionSource.REMOTE)
+
   private lateinit var service: PlaybackSynchronizationService
 
   @BeforeEach
   fun setUp() {
     Dispatchers.setMain(StandardTestDispatcher(scheduler))
+    mockkStatic(SystemClock::class)
+    every { SystemClock.elapsedRealtime() } returns 0L
 
     val extras = mockk<Bundle>()
     every { extras.getLong(CHAPTER_START_MS, -1) } returns 0L
@@ -59,11 +77,16 @@ class ForegroundRefreshTest {
         .setMediaMetadata(MediaMetadata.Builder().setExtras(extras).build())
         .build()
 
+    every { player.addListener(capture(listener)) } just Runs
     every { player.currentMediaItem } returns chapterItem
     every { player.currentMediaItemIndex } returns 0
     every { player.currentPosition } answers { positionMs }
     every { player.isPlaying } answers { playing }
     every { player.playWhenReady } answers { playWhenReady }
+
+    every { sessionPreferences.getDeviceId() } returns "device"
+    coEvery { mediaProvider.syncProgress(any(), any(), any(), any(), any()) } returns OperationResult.Success(Unit)
+    coEvery { mediaProvider.startPlayback(any(), any(), any(), any(), any()) } returns OperationResult.Success(session)
 
     service =
       PlaybackSynchronizationService(player, mediaProvider, sessionPreferences, syncState).apply {
@@ -75,12 +98,13 @@ class ForegroundRefreshTest {
   @AfterEach
   fun tearDown() {
     service.cancelSynchronization()
+    unmockkStatic(SystemClock::class)
     Dispatchers.resetMain()
   }
 
   @Test
   fun `a paused book moves to the newer server position`() {
-    coEvery { mediaProvider.fetchBook("podcast", any()) } returns
+    coEvery { mediaProvider.fetchBookFromServer("podcast", any()) } returns
       OperationResult.Success(podcast(progress = progress(100.0)))
 
     service.onForeground()
@@ -102,7 +126,7 @@ class ForegroundRefreshTest {
     service.onForeground()
     scheduler.advanceUntilIdle()
 
-    coVerify(exactly = 0) { mediaProvider.fetchBook(any(), any()) }
+    coVerify(exactly = 0) { mediaProvider.fetchBookFromServer(any(), any()) }
     verify(exactly = 0) { player.seekTo(any(), any()) }
   }
 
@@ -113,12 +137,12 @@ class ForegroundRefreshTest {
     service.onForeground()
     scheduler.advanceUntilIdle()
 
-    coVerify(exactly = 0) { mediaProvider.fetchBook(any(), any()) }
+    coVerify(exactly = 0) { mediaProvider.fetchBookFromServer(any(), any()) }
   }
 
   @Test
   fun `a position within the threshold does not seek`() {
-    coEvery { mediaProvider.fetchBook("podcast", any()) } returns
+    coEvery { mediaProvider.fetchBookFromServer("podcast", any()) } returns
       OperationResult.Success(podcast(progress = progress(11.0)))
 
     service.onForeground()
@@ -130,7 +154,7 @@ class ForegroundRefreshTest {
 
   @Test
   fun `a failed fetch keeps the current position`() {
-    coEvery { mediaProvider.fetchBook("podcast", any()) } returns
+    coEvery { mediaProvider.fetchBookFromServer("podcast", any()) } returns
       OperationResult.Error(OperationError.NetworkError)
 
     service.onForeground()
@@ -141,7 +165,7 @@ class ForegroundRefreshTest {
 
   @Test
   fun `a book without a server progress does not seek`() {
-    coEvery { mediaProvider.fetchBook("podcast", any()) } returns
+    coEvery { mediaProvider.fetchBookFromServer("podcast", any()) } returns
       OperationResult.Success(podcast(progress = null))
 
     service.onForeground()
@@ -153,18 +177,18 @@ class ForegroundRefreshTest {
   @Test
   fun `no queue means nothing to refresh`() {
     service.cancelSynchronization()
-    coEvery { mediaProvider.fetchBook(any(), any()) } returns
+    coEvery { mediaProvider.fetchBookFromServer(any(), any()) } returns
       OperationResult.Success(podcast(progress = progress(100.0)))
 
     service.onForeground()
     scheduler.advanceUntilIdle()
 
-    coVerify(exactly = 0) { mediaProvider.fetchBook(any(), any()) }
+    coVerify(exactly = 0) { mediaProvider.fetchBookFromServer(any(), any()) }
   }
 
   @Test
   fun `a seek during the fetch is not overwritten`() {
-    coEvery { mediaProvider.fetchBook("podcast", any()) } coAnswers {
+    coEvery { mediaProvider.fetchBookFromServer("podcast", any()) } coAnswers {
       positionMs = 42_000L
       OperationResult.Success(podcast(progress = progress(100.0)))
     }
@@ -178,7 +202,7 @@ class ForegroundRefreshTest {
   @Test
   fun `an item that changed during the fetch is not sought`() {
     val other: DetailedItem = podcast(id = "other")
-    coEvery { mediaProvider.fetchBook("podcast", any()) } coAnswers {
+    coEvery { mediaProvider.fetchBookFromServer("podcast", any()) } coAnswers {
       syncState.update { it.start(other) }
       OperationResult.Success(podcast(progress = progress(100.0)))
     }
@@ -192,7 +216,7 @@ class ForegroundRefreshTest {
   @Test
   fun `a second foreground while a refresh is in flight does not fetch twice`() {
     val gate = CompletableDeferred<Unit>()
-    coEvery { mediaProvider.fetchBook("podcast", any()) } coAnswers {
+    coEvery { mediaProvider.fetchBookFromServer("podcast", any()) } coAnswers {
       gate.await()
       OperationResult.Success(podcast(progress = progress(100.0)))
     }
@@ -201,7 +225,7 @@ class ForegroundRefreshTest {
     service.onForeground()
     scheduler.runCurrent()
 
-    coVerify(exactly = 1) { mediaProvider.fetchBook(any(), any()) }
+    coVerify(exactly = 1) { mediaProvider.fetchBookFromServer(any(), any()) }
 
     gate.complete(Unit)
     scheduler.advanceUntilIdle()
@@ -212,7 +236,7 @@ class ForegroundRefreshTest {
   @Test
   fun `going to the background cancels an in-flight refresh`() {
     val gate = CompletableDeferred<Unit>()
-    coEvery { mediaProvider.fetchBook("podcast", any()) } coAnswers {
+    coEvery { mediaProvider.fetchBookFromServer("podcast", any()) } coAnswers {
       gate.await()
       OperationResult.Success(podcast(progress = progress(100.0)))
     }
@@ -238,7 +262,7 @@ class ForegroundRefreshTest {
           ),
       )
     service.startPlaybackSynchronization(item)
-    coEvery { mediaProvider.fetchBook("podcast", any()) } returns
+    coEvery { mediaProvider.fetchBookFromServer("podcast", any()) } returns
       OperationResult.Success(podcast(progress = progress(50.0)))
 
     service.onForeground()
@@ -249,7 +273,7 @@ class ForegroundRefreshTest {
 
   @Test
   fun `a refreshed position is only adopted from a fetch of the same book`() {
-    coEvery { mediaProvider.fetchBook("podcast", any()) } returns
+    coEvery { mediaProvider.fetchBookFromServer("podcast", any()) } returns
       OperationResult.Success(podcast(id = "other", progress = progress(100.0)))
 
     service.onForeground()
@@ -258,4 +282,64 @@ class ForegroundRefreshTest {
     verify(exactly = 0) { player.seekTo(any(), any()) }
     assertNull(syncState.value.item?.progress)
   }
+
+  @Test
+  fun `a server position behind the player never rewinds it`() {
+    coEvery { mediaProvider.fetchBookFromServer("podcast", any()) } returns
+      OperationResult.Success(podcast(progress = progress(5.0)))
+
+    service.onForeground()
+    scheduler.advanceUntilIdle()
+
+    verify(exactly = 0) { player.seekTo(any(), any()) }
+    assertNull(syncState.value.item?.progress)
+  }
+
+  @Test
+  fun `the seek made by the refresh itself is not synced back`() {
+    coEvery { mediaProvider.fetchBookFromServer("podcast", any()) } returns
+      OperationResult.Success(podcast(progress = progress(100.0)))
+
+    service.onForeground()
+    scheduler.advanceUntilIdle()
+
+    verify(exactly = 1) { player.seekTo(2, 30_000L) }
+
+    discontinuity(toIndex = 2, toMs = 30_000L)
+    scheduler.advanceUntilIdle()
+
+    coVerify(exactly = 0) { mediaProvider.startPlayback(any(), any(), any(), any(), any()) }
+    coVerify(exactly = 0) { mediaProvider.syncProgress(any(), any(), any(), any(), any()) }
+  }
+
+  @Test
+  fun `a seek to another place after the refresh still engages the sync`() {
+    coEvery { mediaProvider.fetchBookFromServer("podcast", any()) } returns
+      OperationResult.Success(podcast(progress = progress(100.0)))
+
+    service.onForeground()
+    scheduler.advanceUntilIdle()
+
+    discontinuity(toIndex = 1, toMs = 5_000L)
+    scheduler.advanceUntilIdle()
+
+    check(syncState.value.engaged) { "engaged after a user seek: ${syncState.value}" }
+    coVerify(exactly = 1) {
+      mediaProvider.syncProgress(session, any(), 0, PlaybackProgress(5.0, 5.0), any())
+    }
+  }
+
+  private fun discontinuity(
+    toIndex: Int,
+    toMs: Long,
+  ) {
+    val from = position(index = 0, positionMs = positionMs)
+    positionMs = toMs
+    listener.captured.onPositionDiscontinuity(from, position(index = toIndex, positionMs = toMs), Player.DISCONTINUITY_REASON_SEEK)
+  }
+
+  private fun position(
+    index: Int,
+    positionMs: Long,
+  ) = Player.PositionInfo(null, index, null, null, index, positionMs, positionMs, -1, -1)
 }

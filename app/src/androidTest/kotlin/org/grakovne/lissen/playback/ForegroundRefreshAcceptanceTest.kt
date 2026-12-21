@@ -52,7 +52,7 @@ class ForegroundRefreshAcceptanceTest : RealPlayerTest() {
 
   override fun attachServices() {
     val mediaProvider = mockk<LissenMediaProvider>()
-    coEvery { mediaProvider.fetchBook(item.id, any()) } coAnswers {
+    coEvery { mediaProvider.fetchBookFromServer(item.id, any()) } coAnswers {
       fetched.set(true)
       OperationResult.Success(item.copy(progress = MediaProgress(currentTime = 35.0, isFinished = false, lastUpdate = 1L)))
     }

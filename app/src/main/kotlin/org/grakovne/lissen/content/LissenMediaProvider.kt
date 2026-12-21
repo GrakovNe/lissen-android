@@ -372,6 +372,17 @@ class LissenMediaProvider
       return fetched.flatMap { prepareForPlayback(it) }
     }
 
+    /** Server-only fetch for the foreground refresh: no force-cache short-circuit, no cached fallback. */
+    suspend fun fetchBookFromServer(
+      bookId: String,
+      libraryType: LibraryType? = null,
+    ): OperationResult<DetailedItem> =
+      provideChannelFor(libraryType)
+        .fetchBook(bookId)
+        .map { ChapterOrdering.canonical(it) }
+        .map { mergeLocalItemProgress(it) }
+        .flatMap { prepareForPlayback(it) }
+
     private suspend fun fetchCachedBook(bookId: String): OperationResult<DetailedItem>? =
       localCacheRepository.fetchBook(bookId)?.let { OperationResult.Success(it) }
 
