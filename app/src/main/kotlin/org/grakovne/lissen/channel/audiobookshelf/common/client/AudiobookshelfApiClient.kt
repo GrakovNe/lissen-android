@@ -65,6 +65,7 @@ interface AudiobookshelfApiClient {
   @GET("api/me/progress/{itemId}")
   suspend fun fetchLibraryItemProgress(
     @Path("itemId") itemId: String,
+    @Tag cacheable: Cacheable = Cacheable(),
   ): Response<MediaProgressResponse>
 
   @GET("status")

@@ -316,8 +316,16 @@ class MediaLibraryTree
           libraryPreferences.getPreferredLibrary()?.id?.let { libraryId ->
             lissenMediaProvider
               .searchBooks(libraryId, query, limit = 20)
-              .fold(
-                onSuccess = { books -> books.map { bookItem(it, libraryPreferences.getPreferredLibraryType()) } },
+              .foldAsync(
+                onSuccess = { books ->
+                  // Voice search has no second page, so author matches are merged here.
+                  val byAuthors =
+                    lissenMediaProvider
+                      .searchBooksByAuthors(libraryId, query, limit = 20, excludeIds = books.map { it.id }.toSet())
+                      .fold(onSuccess = { it }, onFailure = { emptyList() })
+
+                  (books + byAuthors).map { bookItem(it, libraryPreferences.getPreferredLibraryType()) }
+                },
                 onFailure = { emptyList() },
               )
           } ?: emptyList()

@@ -157,9 +157,7 @@ class PodcastAudiobookshelfChannel
         async { dataRepository.fetchPodcastItem(bookId) }
           .await()
           .map { item ->
-            podcastResponseConverter
-              .apply(item, mediaProgress.await() ?: emptyList())
-              .copy(playlists = fetchItemPlaylists(libraryId = item.libraryId, itemId = item.id))
+            podcastResponseConverter.apply(item, mediaProgress.await() ?: emptyList())
           }
       }
   }

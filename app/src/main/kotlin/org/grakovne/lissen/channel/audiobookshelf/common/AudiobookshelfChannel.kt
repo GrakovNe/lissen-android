@@ -2,6 +2,8 @@ package org.grakovne.lissen.channel.audiobookshelf.common
 
 import android.net.Uri
 import androidx.core.net.toUri
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import okhttp3.OkHttpClient
 import org.grakovne.lissen.BuildConfig
 import org.grakovne.lissen.channel.audiobookshelf.AudiobookshelfHostProvider
@@ -123,7 +125,7 @@ abstract class AudiobookshelfChannel(
       .fetchLibraryPlaylists(libraryId)
       .map { libraryPlaylistsResponseConverter.apply(it, pageSize, pageNumber) }
 
-  protected suspend fun fetchItemPlaylists(
+  override suspend fun fetchItemPlaylists(
     libraryId: String,
     itemId: String,
   ): List<BookPlaylist>? =
@@ -140,26 +142,29 @@ abstract class AudiobookshelfChannel(
       ?.let { OperationResult.Success(it) }
       ?: OperationResult.Error(OperationError.InternalError)
 
-  override suspend fun fetchRecentListenedBooks(libraryId: String): OperationResult<List<RecentBook>> {
-    val progress: Map<String, Pair<Long, Double>> =
-      dataRepository
-        .fetchUserInfoResponse()
-        .fold(
-          onSuccess = {
-            it
-              .mediaProgress
-              ?.groupBy { item -> item.libraryItemId }
-              ?.map { (item, value) -> item to value.maxBy { progress -> progress.lastUpdate } }
-              ?.associate { (item, progress) -> item to (progress.lastUpdate to progress.progress) }
-              ?: emptyMap()
-          },
-          onFailure = { emptyMap() },
-        )
+  override suspend fun fetchRecentListenedBooks(libraryId: String): OperationResult<List<RecentBook>> =
+    coroutineScope {
+      val progress =
+        async {
+          dataRepository
+            .fetchUserInfoResponse()
+            .fold(
+              onSuccess = {
+                it
+                  .mediaProgress
+                  ?.groupBy { item -> item.libraryItemId }
+                  ?.map { (item, value) -> item to value.maxBy { progress -> progress.lastUpdate } }
+                  ?.associate { (item, progress) -> item to (progress.lastUpdate to progress.progress) }
+                  ?: emptyMap()
+              },
+              onFailure = { emptyMap<String, Pair<Long, Double>>() },
+            )
+        }
 
-    return dataRepository
-      .fetchPersonalizedFeed(libraryId)
-      .map { recentBookResponseConverter.apply(it, progress) }
-  }
+      dataRepository
+        .fetchPersonalizedFeed(libraryId)
+        .map { recentBookResponseConverter.apply(it, progress.await()) }
+    }
 
   override suspend fun fetchBookmarks(libraryItemId: String): OperationResult<List<Bookmark>> =
     dataRepository

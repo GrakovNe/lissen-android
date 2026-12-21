@@ -228,7 +228,7 @@ class LibraryAudiobookshelfChannelTest {
     }
 
   @Test
-  fun `searchBooks asks the batch endpoint only for series books not already matched by title`() =
+  fun `searchBooks refetches series books not matched by title to get their metadata`() =
     runBlocking {
       coEvery { repository.searchBooks(LIBRARY, "dune", 20) } returns
         OperationResult.Success(
@@ -246,15 +246,9 @@ class LibraryAudiobookshelfChannelTest {
             series =
               listOf(
                 org.grakovne.lissen.channel.audiobookshelf.library.model.LibrarySearchSeriesResponse(
-                  books = listOf(item("b1"), item("b3")),
+                  books = listOf(item("b1"), bareItem("b3")),
                 ),
               ),
-          ),
-        )
-      coEvery { repository.fetchAuthorItems("a1") } returns
-        OperationResult.Success(
-          org.grakovne.lissen.channel.audiobookshelf.common.model.metadata.AuthorItemsResponse(
-            libraryItems = listOf(item("b1"), item("b2")),
           ),
         )
       coEvery { repository.fetchLibraryItemsBatch(listOf("b3")) } returns
@@ -266,13 +260,16 @@ class LibraryAudiobookshelfChannelTest {
 
       val result = channel.searchBooks(LIBRARY, "dune", 20) as OperationResult.Success
 
-      assertEquals(setOf("b1", "b2", "b3"), result.data.map { it.id }.toSet())
+      assertEquals(setOf("b1", "b3"), result.data.map { it.id }.toSet())
+      val seriesBook = result.data.single { it.id == "b3" }
+      assertEquals("Frank Herbert", seriesBook.author)
+      assertEquals("Dune", seriesBook.series)
       coVerify(exactly = 1) { repository.fetchLibraryItemsBatch(listOf("b3")) }
-      coVerify(exactly = 0) { repository.fetchLibraryItemsBatch(listOf("b1", "b3")) }
+      coVerify(exactly = 0) { repository.fetchAuthorItems(any()) }
     }
 
   @Test
-  fun `searchBooks skips the batch endpoint when every series book is already matched by title`() =
+  fun `searchBooks skips the batch request when every series book is matched by title`() =
     runBlocking {
       coEvery { repository.searchBooks(LIBRARY, "dune", 20) } returns
         OperationResult.Success(
@@ -286,7 +283,7 @@ class LibraryAudiobookshelfChannelTest {
             series =
               listOf(
                 org.grakovne.lissen.channel.audiobookshelf.library.model.LibrarySearchSeriesResponse(
-                  books = listOf(item("b1")),
+                  books = listOf(bareItem("b1")),
                 ),
               ),
           ),
@@ -295,7 +292,135 @@ class LibraryAudiobookshelfChannelTest {
       val result = channel.searchBooks(LIBRARY, "dune", 20) as OperationResult.Success
 
       assertEquals(listOf("b1"), result.data.map { it.id })
+      assertEquals("Frank Herbert", result.data.single().author)
       coVerify(exactly = 0) { repository.fetchLibraryItemsBatch(any()) }
+    }
+
+  @Test
+  fun `searchBooks keeps embedded series books when the batch request fails`() =
+    runBlocking {
+      coEvery { repository.searchBooks(LIBRARY, "dune", 20) } returns
+        OperationResult.Success(
+          org.grakovne.lissen.channel.audiobookshelf.library.model.LibrarySearchResponse(
+            book = emptyList(),
+            authors = emptyList(),
+            series =
+              listOf(
+                org.grakovne.lissen.channel.audiobookshelf.library.model.LibrarySearchSeriesResponse(
+                  books = listOf(bareItem("b3")),
+                ),
+              ),
+          ),
+        )
+      coEvery { repository.fetchLibraryItemsBatch(listOf("b3")) } returns
+        OperationResult.Error(OperationError.NetworkError)
+
+      val result = channel.searchBooks(LIBRARY, "dune", 20) as OperationResult.Success
+
+      assertEquals(listOf("b3"), result.data.map { it.id })
+    }
+
+  @Test
+  fun `searchBooksByAuthors fetches author items and excludes known ids`() =
+    runBlocking {
+      coEvery { repository.searchBooks(LIBRARY, "dune", 20) } returns
+        OperationResult.Success(
+          org.grakovne.lissen.channel.audiobookshelf.library.model.LibrarySearchResponse(
+            book = emptyList(),
+            authors =
+              listOf(
+                org.grakovne.lissen.channel.audiobookshelf.library.model
+                  .LibrarySearchAuthorResponse("a1", "Frank Herbert"),
+              ),
+            series = emptyList(),
+          ),
+        )
+      coEvery { repository.fetchAuthorItems("a1") } returns
+        OperationResult.Success(
+          org.grakovne.lissen.channel.audiobookshelf.common.model.metadata.AuthorItemsResponse(
+            libraryItems = listOf(item("b1"), item("b2")),
+          ),
+        )
+
+      val result =
+        channel.searchBooksByAuthors(LIBRARY, "dune", 20, excludeIds = setOf("b1")) as OperationResult.Success
+
+      assertEquals(listOf("b2"), result.data.map { it.id })
+    }
+
+  @Test
+  fun `searchBooksByAuthors tolerates a failing author`() =
+    runBlocking {
+      coEvery { repository.searchBooks(LIBRARY, "dune", 20) } returns
+        OperationResult.Success(
+          org.grakovne.lissen.channel.audiobookshelf.library.model.LibrarySearchResponse(
+            book = emptyList(),
+            authors =
+              listOf(
+                org.grakovne.lissen.channel.audiobookshelf.library.model
+                  .LibrarySearchAuthorResponse("a1", "Frank Herbert"),
+                org.grakovne.lissen.channel.audiobookshelf.library.model
+                  .LibrarySearchAuthorResponse("a2", "Other Author"),
+              ),
+            series = emptyList(),
+          ),
+        )
+      coEvery { repository.fetchAuthorItems("a1") } returns OperationResult.Error(OperationError.NetworkError)
+      coEvery { repository.fetchAuthorItems("a2") } returns
+        OperationResult.Success(
+          org.grakovne.lissen.channel.audiobookshelf.common.model.metadata.AuthorItemsResponse(
+            libraryItems = listOf(item("b9")),
+          ),
+        )
+
+      val result =
+        channel.searchBooksByAuthors(LIBRARY, "dune", 20, excludeIds = emptySet()) as OperationResult.Success
+
+      assertEquals(listOf("b9"), result.data.map { it.id })
+    }
+
+  @Test
+  fun `searchBooksByAuthors reuses the response from searchBooks`() =
+    runBlocking {
+      coEvery { repository.searchBooks(LIBRARY, "dune", 20) } returns
+        OperationResult.Success(
+          org.grakovne.lissen.channel.audiobookshelf.library.model.LibrarySearchResponse(
+            book = emptyList(),
+            authors =
+              listOf(
+                org.grakovne.lissen.channel.audiobookshelf.library.model
+                  .LibrarySearchAuthorResponse("a1", "Frank Herbert"),
+              ),
+            series = emptyList(),
+          ),
+        )
+      coEvery { repository.fetchAuthorItems("a1") } returns
+        OperationResult.Success(
+          org.grakovne.lissen.channel.audiobookshelf.common.model.metadata.AuthorItemsResponse(
+            libraryItems = listOf(item("b2")),
+          ),
+        )
+
+      channel.searchBooks(LIBRARY, "dune", 20)
+      val result =
+        channel.searchBooksByAuthors(LIBRARY, "dune", 20, excludeIds = emptySet()) as OperationResult.Success
+
+      assertEquals(listOf("b2"), result.data.map { it.id })
+      coVerify(exactly = 1) { repository.searchBooks(LIBRARY, "dune", 20) }
+    }
+
+  @Test
+  fun `fetchBook does not fetch library playlists`() =
+    runBlocking {
+      coEvery { repository.fetchBook("b1") } returns
+        OperationResult.Success(mockk<org.grakovne.lissen.channel.audiobookshelf.library.model.BookResponse>(relaxed = true))
+      coEvery { repository.fetchLibraryItemProgress("b1") } returns
+        OperationResult.Error(OperationError.NetworkError)
+
+      val result = channel.fetchBook("b1")
+
+      assertInstanceOf(OperationResult.Success::class.java, result)
+      coVerify(exactly = 0) { repository.fetchLibraryPlaylists(any()) }
     }
 
   private fun page(
@@ -308,6 +433,23 @@ class LibraryAudiobookshelfChannelTest {
         page = 0,
         total = total,
       ),
+    )
+
+  // A series book as the ABS search response embeds it: no author or series metadata.
+  private fun bareItem(id: String): LibraryItem =
+    LibraryItem(
+      id = id,
+      media =
+        Media(
+          numChapters = null,
+          metadata =
+            LibraryMetadata(
+              title = "Title $id",
+              subtitle = null,
+              seriesName = null,
+              authorName = null,
+            ),
+        ),
     )
 
   private fun item(id: String): LibraryItem =

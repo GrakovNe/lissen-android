@@ -247,11 +247,12 @@ class ContentCachingIntegrationTest {
       server.enqueue(audio("bytes-f1"))
       server.enqueue(notFound())
       server.enqueue(libraries())
+      server.enqueue(playlists())
 
       val states = manager.cacheMediaItem(book, AllItemsDownloadOption, channel, 0.0).toList()
 
       assertEquals(CacheState(CacheStatus.Completed), states.last())
-      assertEquals(3, server.requestCount)
+      assertEquals(4, server.requestCount)
       assertFalse(properties.provideMediaCachePatch("book", "f0").exists())
       assertEquals("bytes-f1", properties.provideMediaCachePatch("book", "f1").readText())
     }
@@ -264,6 +265,7 @@ class ContentCachingIntegrationTest {
       server.enqueue(audio("bytes-f1"))
       server.enqueue(notFound())
       server.enqueue(libraries())
+      server.enqueue(playlists())
 
       val reordered =
         book.copy(
@@ -278,7 +280,7 @@ class ContentCachingIntegrationTest {
       val states = manager.cacheMediaItem(reordered, AllItemsDownloadOption, channel, 0.0).toList()
 
       assertEquals(CacheState(CacheStatus.Completed), states.last())
-      assertEquals(3, server.requestCount)
+      assertEquals(4, server.requestCount)
       assertFalse(properties.provideMediaCachePatch("book", "f0").exists())
       assertEquals("bytes-f1", properties.provideMediaCachePatch("book", "f1").readText())
     }
@@ -347,6 +349,14 @@ class ContentCachingIntegrationTest {
       .Builder()
       .code(200)
       .body("""{"libraries":[{"id":"lib1","name":"Audio","mediaType":"book","displayOrder":1}]}""")
+      .addHeader("Content-Type", "application/json")
+      .build()
+
+  private fun playlists() =
+    MockResponse
+      .Builder()
+      .code(200)
+      .body("""{"results":[]}""")
       .addHeader("Content-Type", "application/json")
       .build()
 
