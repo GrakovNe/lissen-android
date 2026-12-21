@@ -16,7 +16,8 @@ class LibrarySearchPagingSource(
   onTotalCountChanged: (Int) -> Unit,
 ) : LibraryPagingSource<LibraryEntry>(onTotalCountChanged) {
   // Set by the first load, so the author page can drop books already shown.
-  private var primaryIds: Set<String> = emptySet()
+  // Null means the first load has not run yet; an empty set is a loaded, empty page.
+  private var primaryIds: Set<String>? = null
 
   override fun getRefreshKey(state: PagingState<Int, LibraryEntry>) = null
 
@@ -56,7 +57,7 @@ class LibrarySearchPagingSource(
 
   private suspend fun loadByAuthors(libraryId: String): PagingSource.LoadResult<Int, LibraryEntry> {
     val exclude =
-      primaryIds.ifEmpty {
+      primaryIds ?: run {
         mediaChannel
           .searchBooks(libraryId, searchToken, limit)
           .fold(

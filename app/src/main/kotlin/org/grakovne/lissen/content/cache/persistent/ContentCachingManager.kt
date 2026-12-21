@@ -2,6 +2,7 @@ package org.grakovne.lissen.content.cache.persistent
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
@@ -14,6 +15,7 @@ import org.grakovne.lissen.content.cache.common.withBlur
 import org.grakovne.lissen.content.cache.persistent.api.CachedBookRepository
 import org.grakovne.lissen.content.cache.persistent.api.CachedLibraryRepository
 import org.grakovne.lissen.domain.BookFile
+import org.grakovne.lissen.domain.BookPlaylist
 import org.grakovne.lissen.domain.CacheStatus
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.DownloadOption
@@ -315,9 +317,10 @@ class ContentCachingManager
     ): CacheState {
       // Playlists are only needed by the local cache (grouping); fetchBook deliberately
       // skips them, so resolve them here, only for books actually being cached.
+      // Incidental like the cover: a failure here must not lose the downloaded audio.
       val withPlaylists =
         book.libraryId
-          ?.let { channel.fetchItemPlaylists(it, book.id) }
+          ?.let { fetchItemPlaylists(channel, it, book.id) }
           ?.let { book.copy(playlists = it) }
           ?: book
 
@@ -325,6 +328,20 @@ class ContentCachingManager
         .cacheBook(withPlaylists, fetchedChapters, emptyList())
         .let { CacheState(CacheStatus.Completed) }
     }
+
+    private suspend fun fetchItemPlaylists(
+      channel: MediaChannel,
+      libraryId: String,
+      itemId: String,
+    ): List<BookPlaylist>? =
+      try {
+        channel.fetchItemPlaylists(libraryId, itemId)
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        Timber.w("Unable to fetch playlists for $itemId: ${e.message}")
+        null
+      }
 
     private suspend fun cacheLibraries(channel: MediaChannel): CacheState =
       channel

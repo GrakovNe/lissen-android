@@ -246,6 +246,18 @@ class LibraryAudiobookshelfChannel
         .fetchAuthorItems(authorId)
         .map { librarySearchItemsConverter.apply(it.libraryItems) }
 
+    // The latest search response, kept only so the author page of the same search does not
+    // download it again. searchBooks always fetches fresh, so this never serves stale primaries.
+    private val searchCacheLock = Any()
+
+    @Volatile
+    private var cachedSearch: CachedSearch? = null
+
+    private data class CachedSearch(
+      val key: Triple<String, String, Int>,
+      val response: org.grakovne.lissen.channel.audiobookshelf.library.model.LibrarySearchResponse,
+    )
+
     // Only the book and series sections: both already carry full library items, so no
     // follow-up requests are needed. Author matches are a second, deferred page.
     override suspend fun searchBooks(
@@ -256,6 +268,10 @@ class LibraryAudiobookshelfChannel
       dataRepository
         .searchBooks(libraryId, query, limit)
         .map { response ->
+          synchronized(searchCacheLock) {
+            cachedSearch = CachedSearch(Triple(libraryId, query, limit), response)
+          }
+
           librarySearchItemsConverter
             .apply(
               response.book.map { it.libraryItem } + response.series.flatMap { it.books },
@@ -267,34 +283,42 @@ class LibraryAudiobookshelfChannel
       query: String,
       limit: Int,
       excludeIds: Set<String>,
-    ): OperationResult<List<Book>> =
-      dataRepository
-        .searchBooks(libraryId, query, limit)
-        .flatMap { response ->
-          coroutineScope {
-            val items =
-              response.authors
-                .map { author ->
-                  async {
-                    concurrentFetchSemaphore.withPermit {
-                      dataRepository.fetchAuthorItems(author.id)
-                    }
-                  }
-                }.awaitAll()
-                .flatMap { authorResponse ->
-                  authorResponse.fold(
-                    onSuccess = { response -> response.libraryItems.filter { it.id !in excludeIds } },
-                    onFailure = { emptyList() },
-                  )
-                }
+    ): OperationResult<List<Book>> {
+      val key = Triple(libraryId, query, limit)
+      val cached =
+        synchronized(searchCacheLock) { cachedSearch?.takeIf { it.key == key }?.response }
 
-            OperationResult.Success(
-              librarySearchItemsConverter
-                .apply(items)
-                .sortedSearchResults(),
-            )
-          }
+      val response =
+        cached
+          ?.let { OperationResult.Success(it) }
+          ?: dataRepository.searchBooks(libraryId, query, limit)
+
+      return response.flatMap { searchResponse ->
+        coroutineScope {
+          val items =
+            searchResponse.authors
+              .map { author ->
+                async {
+                  concurrentFetchSemaphore.withPermit {
+                    dataRepository.fetchAuthorItems(author.id)
+                  }
+                }
+              }.awaitAll()
+              .flatMap { authorResponse ->
+                authorResponse.fold(
+                  onSuccess = { response -> response.libraryItems.filter { it.id !in excludeIds } },
+                  onFailure = { emptyList() },
+                )
+              }
+
+          OperationResult.Success(
+            librarySearchItemsConverter
+              .apply(items)
+              .sortedSearchResults(),
+          )
         }
+      }
+    }
 
     private fun List<Book>.sortedSearchResults(): List<Book> =
       distinctBy { it.id }

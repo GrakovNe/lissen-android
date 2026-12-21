@@ -320,6 +320,36 @@ class LibraryAudiobookshelfChannelTest {
     }
 
   @Test
+  fun `searchBooksByAuthors reuses the response from searchBooks`() =
+    runBlocking {
+      coEvery { repository.searchBooks(LIBRARY, "dune", 20) } returns
+        OperationResult.Success(
+          org.grakovne.lissen.channel.audiobookshelf.library.model.LibrarySearchResponse(
+            book = emptyList(),
+            authors =
+              listOf(
+                org.grakovne.lissen.channel.audiobookshelf.library.model
+                  .LibrarySearchAuthorResponse("a1", "Frank Herbert"),
+              ),
+            series = emptyList(),
+          ),
+        )
+      coEvery { repository.fetchAuthorItems("a1") } returns
+        OperationResult.Success(
+          org.grakovne.lissen.channel.audiobookshelf.common.model.metadata.AuthorItemsResponse(
+            libraryItems = listOf(item("b2")),
+          ),
+        )
+
+      channel.searchBooks(LIBRARY, "dune", 20)
+      val result =
+        channel.searchBooksByAuthors(LIBRARY, "dune", 20, excludeIds = emptySet()) as OperationResult.Success
+
+      assertEquals(listOf("b2"), result.data.map { it.id })
+      coVerify(exactly = 1) { repository.searchBooks(LIBRARY, "dune", 20) }
+    }
+
+  @Test
   fun `fetchBook does not fetch library playlists`() =
     runBlocking {
       coEvery { repository.fetchBook("b1") } returns

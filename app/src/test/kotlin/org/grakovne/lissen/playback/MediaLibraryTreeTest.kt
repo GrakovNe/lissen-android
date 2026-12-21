@@ -354,6 +354,8 @@ class MediaLibraryTreeTest {
       every { libraryPreferences.getPreferredLibrary() } returns library("lib1")
       coEvery { mediaProvider.searchBooks("lib1", "the", limit = 20) } returns
         OperationResult.Success(listOf(book("b1")))
+      coEvery { mediaProvider.searchBooksByAuthors(any(), any(), any(), any()) } returns
+        OperationResult.Success(emptyList())
 
       val result = tree.searchBooks("the").get()
 
