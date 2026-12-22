@@ -722,6 +722,33 @@ class MediaRepositoryTest {
       }
 
     @Test
+    fun `picking the last chapter clamps a chapter timer to one`() =
+      runTest {
+        playing(fourChapterBook(at = 35.0))
+        repository.updateTimer(ChaptersTimerOption(3))
+        assertEquals(PlaybackCommand.SetTimer(145.0, ChaptersTimerOption(3)), eventBus.commands.first())
+
+        repository.setChapter(3)
+
+        assertEquals(PlaybackCommand.SetTimer(60.0, ChaptersTimerOption(1)), eventBus.commands.first())
+        assertEquals(ChaptersTimerOption(1), repository.timerOption.value)
+      }
+
+    @Test
+    fun `reordering the book counts a chapter timer again from the current position`() =
+      runTest {
+        playing(podcast(progress = progress(35.0)))
+        repository.updateTimer(ChaptersTimerOption(2))
+        assertEquals(PlaybackCommand.SetTimer(85.0, ChaptersTimerOption(2)), eventBus.commands.first())
+
+        assertTrue(repository.reorderPlayingItem("podcast", descending()))
+
+        // the rebuilt queue is prepared first, then the timer is counted from the new position
+        assertEquals(PlaybackCommand.PreparePlayback(repository.playingBook.value!!), eventBus.commands.first())
+        assertEquals(PlaybackCommand.SetTimer(65.0, ChaptersTimerOption(2)), eventBus.commands.first())
+      }
+
+    @Test
     fun `a chapter that plays through shrinks the visible option without re-arming`() =
       runTest {
         playing(fourChapterBook(at = 35.0))

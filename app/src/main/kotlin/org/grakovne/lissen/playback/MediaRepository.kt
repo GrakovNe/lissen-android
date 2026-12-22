@@ -231,9 +231,7 @@ class MediaRepository
         is ChaptersTimerOption -> {
           val book = playingBook.value ?: return
           val position = position ?: totalPosition.value
-          // a count past the chapters left would leave the timer believing the target
-          // chapter is still ahead, so the outro of the last chapter would not be held
-          val effective = timerOption.chapters.coerceIn(1, book.chapters.size - calculateChapterIndex(book, position))
+          val effective = effectiveChapters(book, position, timerOption.chapters)
           if (effective != timerOption.chapters) _timerOption.value = ChaptersTimerOption(effective)
 
           timerTargetChapterId = targetChapterId(book, position, effective)
@@ -428,6 +426,11 @@ class MediaRepository
       plan.item.progress?.let { _totalPosition.value = it.currentTime }
       updateCurrentTrackData()
 
+      // the chapters are in a new order now, so a chapters timer is counted again from here
+      if (_timerOption.value is ChaptersTimerOption) {
+        adjustTimer(totalPosition.value, retarget = true)
+      }
+
       return true
     }
 
@@ -479,6 +482,11 @@ class MediaRepository
         queueBuildingItemId = null
         _isPlaybackReady.value = true
         playingBookmarks.refreshFromServerAsync()
+
+        // a re-registration of the same book in a new order invalidates the timer's target
+        if (current?.id == book.id && _timerOption.value is ChaptersTimerOption) {
+          adjustTimer(totalPosition.value, retarget = true)
+        }
       }
     }
 
@@ -623,8 +631,11 @@ class MediaRepository
         }
 
       if (targetIndex == null) {
-        timerTargetChapterId = targetChapterId(book, position, option.chapters)
-        scheduleChaptersTimer(book, position, option.chapters)
+        val effective = effectiveChapters(book, position, option.chapters)
+        if (effective != option.chapters) _timerOption.value = ChaptersTimerOption(effective)
+
+        timerTargetChapterId = targetChapterId(book, position, effective)
+        scheduleChaptersTimer(book, position, effective)
         return
       }
 
@@ -633,6 +644,14 @@ class MediaRepository
 
       scheduleChaptersTimer(book, position, remaining)
     }
+
+    // a count past the chapters left would leave the timer believing the target chapter
+    // is still ahead, so the outro of the last chapter would not be held
+    private fun effectiveChapters(
+      book: DetailedItem,
+      position: Double,
+      chapters: Int,
+    ): Int = chapters.coerceIn(1, book.chapters.size - calculateChapterIndex(book, position))
 
     private fun targetChapterId(
       book: DetailedItem,

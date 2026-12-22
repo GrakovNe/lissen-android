@@ -89,11 +89,11 @@ class SleepTimerSliderTest {
 
     // finger left in short steps: the value rises into the minutes half
     var reachedMinutes = false
-    repeat(3) {
+    for (_ in 1..3) {
       drag(right, step = -5f)
       reachedMinutes =
         runCatching { composeRule.waitUntil(timeoutMillis = WAIT_MS) { selected.any { it is DurationTimerOption } } }.isSuccess
-      if (reachedMinutes) return@repeat
+      if (reachedMinutes) break
     }
     if (!reachedMinutes) {
       throw AssertionError("expected a minutes emission, got $selected")
@@ -102,12 +102,12 @@ class SleepTimerSliderTest {
     // finger right back to zero in short steps, repeatedly if it overshot into chapters;
     // wait for the decay to settle before reading the last emission (zero is passed through)
     var reachedZero = false
-    repeat(8) {
+    for (_ in 1..8) {
       drag(left, step = 5f)
       composeRule.waitForIdle()
       if (selected.lastOrNull() == null) {
         reachedZero = true
-        return@repeat
+        break
       }
     }
     if (!reachedZero) {
