@@ -53,7 +53,7 @@ fun SleepTimerSlider(
     },
     formatIndex = { index -> SleepTimerSliderMapping.labelFor(index, chapterSelected, atZero = currentIndex == 0).toAny() },
     modifier = modifier.testTag("sleepTimerSlider"),
-    labeledIndexes = SleepTimerSliderMapping.labeledIndexes(maxChapters, chapterSelected),
+    labeledIndexes = SleepTimerSliderMapping.labeledIndexes(maxChapters, chapterSelected, atZero = currentIndex == 0),
     onUpdate = { value ->
       sliderValue = value.coerceIn(floatRange)
       // CommonSlider re-emits its current value on entry; forwarding it would re-arm the

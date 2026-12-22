@@ -53,8 +53,16 @@ internal object SleepTimerSliderMapping {
   fun labeledIndexes(
     maxChapters: Int,
     chapterSelected: Boolean,
+    atZero: Boolean = false,
   ): List<Int> =
-    (if (chapterSelected) (-maxChapters.coerceAtLeast(1)..-1).toList() else listOf(-1)) + 0 +
+    (
+      if (chapterSelected) {
+        (-maxChapters.coerceAtLeast(1)..-1).filter { it % FIRST_LABELED_MINUTE == 0 }
+      } else {
+        listOf(-1)
+      }
+    ) + 0 +
+      (if (chapterSelected || atZero) listOf(1) else emptyList()) +
       (FIRST_LABELED_MINUTE..MAX_MINUTES step FIRST_LABELED_MINUTE)
 
   fun labelFor(
@@ -66,7 +74,7 @@ internal object SleepTimerSliderMapping {
       index == 0 -> Label.Close
       index < 0 && chapterSelected -> Label.Number(-index)
       index < 0 -> Label.MusicNote
-      index == FIRST_LABELED_MINUTE && (chapterSelected || atZero) -> Label.Clock
+      index == 1 && (chapterSelected || atZero) -> Label.Clock
       else -> Label.Number(index)
     }
 }

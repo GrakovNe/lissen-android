@@ -49,10 +49,23 @@ class SleepTimerSliderMappingTest {
   }
 
   @Test
-  fun `labeled indexes in the chapter half list every chapter and minutes by five`() {
+  fun `labeled indexes in the chapter half list every fifth chapter and the first minute tick`() {
     assertEquals(
-      listOf(-3, -2, -1, 0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120),
+      listOf(-15, -10, -5, 0, 1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120),
+      SleepTimerSliderMapping.labeledIndexes(18, chapterSelected = true),
+    )
+    // fewer than five chapters left: no chapter number is labeled at all
+    assertEquals(
+      listOf(0, 1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120),
       SleepTimerSliderMapping.labeledIndexes(3, chapterSelected = true),
+    )
+  }
+
+  @Test
+  fun `labeled indexes at zero include the first minute tick for the clock icon`() {
+    assertEquals(
+      listOf(-1, 0, 1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120),
+      SleepTimerSliderMapping.labeledIndexes(18, chapterSelected = false, atZero = true),
     )
   }
 
@@ -65,19 +78,19 @@ class SleepTimerSliderMappingTest {
   }
 
   @Test
-  fun `labels in the chapter half are numbers, first minute is a clock`() {
-    assertEquals(SleepTimerSliderMapping.Label.Number(1), SleepTimerSliderMapping.labelFor(-1, chapterSelected = true))
-    assertEquals(SleepTimerSliderMapping.Label.Number(4), SleepTimerSliderMapping.labelFor(-4, chapterSelected = true))
-    assertEquals(SleepTimerSliderMapping.Label.Clock, SleepTimerSliderMapping.labelFor(5, chapterSelected = true))
-    assertEquals(SleepTimerSliderMapping.Label.Number(10), SleepTimerSliderMapping.labelFor(10, chapterSelected = true))
+  fun `labels in the chapter half number every fifth chapter and clock the first minute tick`() {
+    assertEquals(SleepTimerSliderMapping.Label.Number(5), SleepTimerSliderMapping.labelFor(-5, chapterSelected = true))
+    assertEquals(SleepTimerSliderMapping.Label.Number(10), SleepTimerSliderMapping.labelFor(-10, chapterSelected = true))
+    assertEquals(SleepTimerSliderMapping.Label.Clock, SleepTimerSliderMapping.labelFor(1, chapterSelected = true))
+    assertEquals(SleepTimerSliderMapping.Label.Number(5), SleepTimerSliderMapping.labelFor(5, chapterSelected = true))
     assertEquals(SleepTimerSliderMapping.Label.Close, SleepTimerSliderMapping.labelFor(0, chapterSelected = true))
   }
 
   @Test
-  fun `labels at zero show both the note icon and the clock icon`() {
+  fun `labels at zero show both the note icon and the clock icon on the first ticks`() {
     assertEquals(SleepTimerSliderMapping.Label.MusicNote, SleepTimerSliderMapping.labelFor(-1, chapterSelected = false, atZero = true))
-    assertEquals(SleepTimerSliderMapping.Label.Clock, SleepTimerSliderMapping.labelFor(5, chapterSelected = false, atZero = true))
-    assertEquals(SleepTimerSliderMapping.Label.Number(10), SleepTimerSliderMapping.labelFor(10, chapterSelected = false, atZero = true))
+    assertEquals(SleepTimerSliderMapping.Label.Clock, SleepTimerSliderMapping.labelFor(1, chapterSelected = false, atZero = true))
+    assertEquals(SleepTimerSliderMapping.Label.Number(5), SleepTimerSliderMapping.labelFor(5, chapterSelected = false, atZero = true))
   }
 
   @Test

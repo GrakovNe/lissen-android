@@ -116,14 +116,15 @@ remainingInChapters(book, totalPosition, chapters, speed, autoSkip):
 
 | Условие | Метки левой половины (`v<0`) | Метки правой (`v>0`) |
 |---|---|---|
-| `chapterSelected` | **все** видимые индексы: `-1 → "1"`, `-2 → "2"`, … до `-maxChapters` | step 5 как сейчас, **кроме первой метки `5` → иконка часов** (`Icons.Outlined.Timer`, уже используется в навигации; не плодить зависимости) |
+| `chapterSelected` | только **каждую пятую**: `-5 → "5"`, `-10 → "10"` … (как справа) | step 5 цифрами, **кроме первой метки `1` → иконка часов** (`Icons.Outlined.Timer`, уже используется в навигации; не плодить зависимости) |
 | не `chapterSelected`, `current > 0` | только `-1 → иконка нотки` (`MusicNote`); остальные `v<0` без меток | step 5 цифрами, как сейчас |
-| `current == 0` (правка после ревью) | `-1 → иконка нотки` | step 5 цифрами, **кроме первой метки `5` → иконка часов** (обе иконки одновременно) |
+| `current == 0` (правка после ревью) | `-1 → иконка нотки` | step 5 цифрами, **кроме первой метки `1` → иконка часов** (обе иконки одновременно) |
 
-- `labeledIndexes` динамический: `chapterSelected` → `(-maxChapters..-1) + (5..120 step 5)`;
-  иначе `[-1, 0] + (5..120 step 5)`. Ноль (`Close`) — всегда.
-- `formatIndex` по D4/D6: `v<0 && chapterSelected` → `-v` (Int); `v==5 && chapterSelected` → иконка часов;
-  `v==-1 && !chapterSelected` → нотка; `v==0` → `Close`; иначе `v`.
+- `labeledIndexes` динамический: `chapterSelected` → кратные `5` из `(-maxChapters..-1)` + `0, 1`
+  + `(5..120 step 5)`; при нуле `[-1, 0, 1] + (5..120 step 5)`; иначе `[-1, 0] + (5..120 step 5)`.
+  Ноль (`Close`) — всегда.
+- `formatIndex` по D4/D6: `v<0 && chapterSelected` → `-v` (Int); `v==1 && (chapterSelected || atZero)`
+  → иконка часов; `v==-1 && !chapterSelected` → нотка; `v==0` → `Close`; иначе `v`.
 - Изменение `chapterSelected` при перетаскивании через 0 — переключение иконок/цифр без анимаций
   состояния; `CommonSlider`/`SpeedSliderSegment` не меняются (только параметры от `SleepTimerSlider`).
 - Сохранение `rememberSaveable` в `SliderState` — без изменений; при смене `maxChapters`
