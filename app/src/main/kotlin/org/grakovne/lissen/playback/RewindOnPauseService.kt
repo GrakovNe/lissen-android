@@ -71,7 +71,7 @@ class RewindOnPauseService
 
       val settings = preferences.getRewindOnPause()
       if (!settings.enabled) return
-      if (playbackTimer.isEpisodeTimerExpiring) return
+      if (playbackTimer.isChaptersTimerExpiring) return
       if (player.playbackState == Player.STATE_ENDED || player.playbackState == Player.STATE_IDLE) return
 
       val position = player.currentPosition

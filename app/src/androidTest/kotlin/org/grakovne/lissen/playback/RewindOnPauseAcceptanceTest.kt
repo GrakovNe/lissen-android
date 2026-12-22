@@ -8,7 +8,7 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.mockk.every
 import io.mockk.mockk
-import org.grakovne.lissen.domain.CurrentEpisodeTimerOption
+import org.grakovne.lissen.domain.ChaptersTimerOption
 import org.grakovne.lissen.domain.DurationTimerOption
 import org.grakovne.lissen.domain.RewindOnPauseSettings
 import org.grakovne.lissen.persistence.preferences.PlaybackPreferences
@@ -98,13 +98,13 @@ class RewindOnPauseAcceptanceTest : RealPlayerTest() {
   fun anEpisodeTimerEndsTheEpisodeWithoutARewindAndTheResumeMovesOn() {
     awaitOnMain("chapter 1, well before its outro") {
       inChapterBeforeOutro(1) {
-        timer.startTimer(remainingInChapter(), CurrentEpisodeTimerOption)
+        timer.startTimer(remainingInChapter(), ChaptersTimerOption(1))
       }
     }
     awaitOnMain("the pause of the timer") { !player.playWhenReady }
 
     assertTrue("no rewind inside chapter 1: $discontinuities", seeksInside(1).isEmpty())
-    onMain { assertFalse("the expiry has reached every listener", timer.isEpisodeTimerExpiring) }
+    onMain { assertFalse("the expiry has reached every listener", timer.isChaptersTimerExpiring) }
 
     onMain { player.play() }
     awaitOnMain("chapter 2 after the resume") { player.currentMediaItemIndex == 2 }
@@ -122,14 +122,14 @@ class RewindOnPauseAcceptanceTest : RealPlayerTest() {
     awaitOnMain("chapter 1, well before its outro") {
       inChapterBeforeOutro(1) {
         // the countdown is late, so the chapter runs out first and the timer expires inside that callback
-        timer.startTimer(remainingInChapter() + 10.0, CurrentEpisodeTimerOption)
+        timer.startTimer(remainingInChapter() + 10.0, ChaptersTimerOption(1))
       }
     }
     awaitOnMain("the pause of the timer") { !player.playWhenReady }
 
     onMain {
       assertEquals("paused in the next chapter", 2, player.currentMediaItemIndex)
-      assertFalse("the expiry made inside a player callback has reached every listener", timer.isEpisodeTimerExpiring)
+      assertFalse("the expiry made inside a player callback has reached every listener", timer.isChaptersTimerExpiring)
     }
     assertTrue("nothing moved inside chapter 2: $discontinuities", seeksInside(2).isEmpty())
 

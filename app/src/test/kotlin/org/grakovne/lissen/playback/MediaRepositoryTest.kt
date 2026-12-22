@@ -16,7 +16,7 @@ import kotlinx.coroutines.test.setMain
 import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.content.LissenMediaProvider
-import org.grakovne.lissen.domain.CurrentEpisodeTimerOption
+import org.grakovne.lissen.domain.ChaptersTimerOption
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.DurationTimerOption
 import org.grakovne.lissen.domain.SeekTime
@@ -555,12 +555,12 @@ class MediaRepositoryTest {
     fun `an episode timer follows the seek`() =
       runTest {
         playing(podcast(progress = progress(35.0)))
-        repository.updateTimer(CurrentEpisodeTimerOption)
-        assertEquals(PlaybackCommand.SetTimer(35.0, CurrentEpisodeTimerOption), eventBus.commands.first())
+        repository.updateTimer(ChaptersTimerOption(1))
+        assertEquals(PlaybackCommand.SetTimer(35.0, ChaptersTimerOption(1)), eventBus.commands.first())
 
         repository.setTotalPosition(60.0)
 
-        assertEquals(PlaybackCommand.SetTimer(10.0, CurrentEpisodeTimerOption), eventBus.commands.first())
+        assertEquals(PlaybackCommand.SetTimer(10.0, ChaptersTimerOption(1)), eventBus.commands.first())
       }
 
     @Test
@@ -569,9 +569,9 @@ class MediaRepositoryTest {
         every { autoSkipPreferences.get("podcast") } returns AutoSkipConfiguration(introSeconds = 0, outroSeconds = 10)
         playing(podcast(progress = progress(35.0)))
 
-        repository.updateTimer(CurrentEpisodeTimerOption)
+        repository.updateTimer(ChaptersTimerOption(1))
 
-        assertEquals(PlaybackCommand.SetTimer(25.0, CurrentEpisodeTimerOption), eventBus.commands.first())
+        assertEquals(PlaybackCommand.SetTimer(25.0, ChaptersTimerOption(1)), eventBus.commands.first())
       }
 
     @Test
@@ -593,22 +593,22 @@ class MediaRepositoryTest {
     fun `a seek discontinuity re-arms an episode timer from the new position`() =
       runTest {
         playing(podcast(progress = progress(35.0)))
-        repository.updateTimer(CurrentEpisodeTimerOption)
-        assertEquals(PlaybackCommand.SetTimer(35.0, CurrentEpisodeTimerOption), eventBus.commands.first())
+        repository.updateTimer(ChaptersTimerOption(1))
+        assertEquals(PlaybackCommand.SetTimer(35.0, ChaptersTimerOption(1)), eventBus.commands.first())
 
         player.currentMediaItemIndex = 2
         player.currentPositionMs = 5_000L
         player.listener.onPositionDiscontinuity(byPlayback = false)
 
-        assertEquals(PlaybackCommand.SetTimer(45.0, CurrentEpisodeTimerOption), eventBus.commands.first())
+        assertEquals(PlaybackCommand.SetTimer(45.0, ChaptersTimerOption(1)), eventBus.commands.first())
       }
 
     @Test
     fun `playback running on into the next chapter leaves the episode timer to expire there`() =
       runTest {
         playing(podcast(progress = progress(35.0)))
-        repository.updateTimer(CurrentEpisodeTimerOption)
-        assertEquals(PlaybackCommand.SetTimer(35.0, CurrentEpisodeTimerOption), eventBus.commands.first())
+        repository.updateTimer(ChaptersTimerOption(1))
+        assertEquals(PlaybackCommand.SetTimer(35.0, ChaptersTimerOption(1)), eventBus.commands.first())
 
         player.currentMediaItemIndex = 2
         player.currentPositionMs = 0L
@@ -636,13 +636,56 @@ class MediaRepositoryTest {
     fun `changing the outro re-arms an episode timer`() =
       runTest {
         playing(podcast(progress = progress(35.0)))
-        repository.updateTimer(CurrentEpisodeTimerOption)
-        assertEquals(PlaybackCommand.SetTimer(35.0, CurrentEpisodeTimerOption), eventBus.commands.first())
+        repository.updateTimer(ChaptersTimerOption(1))
+        assertEquals(PlaybackCommand.SetTimer(35.0, ChaptersTimerOption(1)), eventBus.commands.first())
 
         every { autoSkipPreferences.get("podcast") } returns AutoSkipConfiguration(introSeconds = 0, outroSeconds = 15)
         repository.refreshTimer()
 
-        assertEquals(PlaybackCommand.SetTimer(20.0, CurrentEpisodeTimerOption), eventBus.commands.first())
+        assertEquals(PlaybackCommand.SetTimer(20.0, ChaptersTimerOption(1)), eventBus.commands.first())
+      }
+
+    @Test
+    fun `a two-chapter timer waits through the rest of the current chapter and the next one`() =
+      runTest {
+        playing(podcast(progress = progress(35.0)))
+
+        repository.updateTimer(ChaptersTimerOption(2))
+
+        assertEquals(PlaybackCommand.SetTimer(85.0, ChaptersTimerOption(2)), eventBus.commands.first())
+      }
+
+    @Test
+    fun `a chapter count past the chapters left waits until the end of the book`() =
+      runTest {
+        playing(podcast(progress = progress(35.0)))
+
+        repository.updateTimer(ChaptersTimerOption(5))
+
+        assertEquals(PlaybackCommand.SetTimer(85.0, ChaptersTimerOption(5)), eventBus.commands.first())
+      }
+
+    @Test
+    fun `a two-chapter timer follows the seek`() =
+      runTest {
+        playing(podcast(progress = progress(35.0)))
+        repository.updateTimer(ChaptersTimerOption(2))
+        assertEquals(PlaybackCommand.SetTimer(85.0, ChaptersTimerOption(2)), eventBus.commands.first())
+
+        repository.setTotalPosition(60.0)
+
+        assertEquals(PlaybackCommand.SetTimer(60.0, ChaptersTimerOption(2)), eventBus.commands.first())
+      }
+
+    @Test
+    fun `changing the outro re-arms a two-chapter timer`() =
+      runTest {
+        every { autoSkipPreferences.get("podcast") } returns AutoSkipConfiguration(introSeconds = 0, outroSeconds = 10)
+        playing(podcast(progress = progress(35.0)))
+
+        repository.updateTimer(ChaptersTimerOption(2))
+
+        assertEquals(PlaybackCommand.SetTimer(65.0, ChaptersTimerOption(2)), eventBus.commands.first())
       }
   }
 }

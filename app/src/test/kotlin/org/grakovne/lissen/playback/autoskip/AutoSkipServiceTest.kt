@@ -116,7 +116,7 @@ class AutoSkipServiceTest {
 
     every { preferences.flow } returns configurations
     every { preferences.get(any()) } answers { configurations.value[firstArg()] ?: AutoSkipConfiguration.disabled }
-    every { playbackTimer.isEpisodeTimerRunning } returns false
+    every { playbackTimer.isChaptersTimerRunning } returns false
 
     configure(AutoSkipConfiguration(introSeconds = 10, outroSeconds = 10))
 
@@ -599,12 +599,12 @@ class AutoSkipServiceTest {
 
     @Test
     fun `an armed episode timer takes the end of the chapter and the resume moves on`() {
-      every { playbackTimer.isEpisodeTimerRunning } returns true
+      every { playbackTimer.isChaptersTimerRunning } returns true
       reachOutroOf(1)
       assertTrue(seeks.isEmpty())
       verify(exactly = 0) { synchronization.reportChapterEnd(any()) }
 
-      every { playbackTimer.isEpisodeTimerRunning } returns false
+      every { playbackTimer.isChaptersTimerRunning } returns false
       timerPauses()
       playbackRuns()
 
@@ -629,7 +629,7 @@ class AutoSkipServiceTest {
 
     @Test
     fun `a stall while the timer holds the outro does not move on under it`() {
-      every { playbackTimer.isEpisodeTimerRunning } returns true
+      every { playbackTimer.isChaptersTimerRunning } returns true
       reachOutroOf(1)
       listener.captured.onIsPlayingChanged(false)
       playbackRuns()
@@ -640,7 +640,7 @@ class AutoSkipServiceTest {
 
     @Test
     fun `a seek by the listener drops the skip the timer held back`() {
-      every { playbackTimer.isEpisodeTimerRunning } returns true
+      every { playbackTimer.isChaptersTimerRunning } returns true
       reachOutroOf(1)
       userSeeks(to = 1, at = 35_000L)
       timerPauses()

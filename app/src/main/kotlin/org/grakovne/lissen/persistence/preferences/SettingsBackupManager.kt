@@ -46,6 +46,7 @@ class SettingsBackupManager
         downloadChaptersCount = download.getDownloadChaptersCount(),
         defaultSleepTimerType = timerDto?.type,
         defaultSleepTimerMinutes = timerDto?.minutes,
+        defaultSleepTimerCount = timerDto?.count,
         sleepTimerSettings = playback.getSleepTimerSettings(),
         crashReportingEnabled = diagnostics.getAcraEnabled(),
         activityLoggingEnabled = diagnostics.isActivityLoggingEnabled(),
@@ -107,7 +108,12 @@ class SettingsBackupManager
       backup.downloadChaptersCount?.let { download.saveDownloadChaptersCount(it) }
 
       if (backup.defaultSleepTimerType != null) {
-        val option = TimerOptionDto(type = backup.defaultSleepTimerType, minutes = backup.defaultSleepTimerMinutes).toTimerOption()
+        val option =
+          TimerOptionDto(
+            type = backup.defaultSleepTimerType,
+            minutes = backup.defaultSleepTimerMinutes,
+            count = backup.defaultSleepTimerCount,
+          ).toTimerOption()
         playback.saveDefaultTimerOption(option)
       }
 
@@ -131,14 +137,23 @@ class SettingsBackupManager
 
     private fun org.grakovne.lissen.domain.TimerOption.toDto() =
       when (this) {
-        org.grakovne.lissen.domain.CurrentEpisodeTimerOption -> TimerOptionDto(type = "episode")
+        is org.grakovne.lissen.domain.ChaptersTimerOption -> TimerOptionDto(type = "chapters", count = chapters)
         is org.grakovne.lissen.domain.DurationTimerOption -> TimerOptionDto(type = "duration", minutes = duration)
       }
 
     private fun TimerOptionDto.toTimerOption(): org.grakovne.lissen.domain.TimerOption? =
       when (type) {
+        "chapters" -> {
+          count?.takeIf { it >= 1 }?.let {
+            org.grakovne.lissen.domain
+              .ChaptersTimerOption(it)
+          }
+        }
+
+        // stored before chapter counts existed
         "episode" -> {
-          org.grakovne.lissen.domain.CurrentEpisodeTimerOption
+          org.grakovne.lissen.domain
+            .ChaptersTimerOption(1)
         }
 
         "duration" -> {

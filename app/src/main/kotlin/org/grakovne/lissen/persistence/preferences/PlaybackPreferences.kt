@@ -4,7 +4,7 @@ import com.squareup.moshi.Types
 import kotlinx.coroutines.flow.Flow
 import org.grakovne.lissen.common.AudioFocusLossPolicy
 import org.grakovne.lissen.common.moshi
-import org.grakovne.lissen.domain.CurrentEpisodeTimerOption
+import org.grakovne.lissen.domain.ChaptersTimerOption
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.DurationTimerOption
 import org.grakovne.lissen.domain.EqualizerSettings
@@ -225,14 +225,19 @@ class PlaybackPreferences
 
     private fun TimerOption.toDto() =
       when (this) {
-        CurrentEpisodeTimerOption -> TimerOptionDto(type = "episode")
+        is ChaptersTimerOption -> TimerOptionDto(type = "chapters", count = chapters)
         is DurationTimerOption -> TimerOptionDto(type = "duration", minutes = duration)
       }
 
     private fun TimerOptionDto.toTimerOption(): TimerOption? =
       when (type) {
-        "episode" -> CurrentEpisodeTimerOption
+        "chapters" -> count?.takeIf { it >= 1 }?.let { ChaptersTimerOption(it) }
+
+        // stored before chapter counts existed
+        "episode" -> ChaptersTimerOption(1)
+
         "duration" -> minutes?.let { DurationTimerOption(it) }
+
         else -> null
       }
 

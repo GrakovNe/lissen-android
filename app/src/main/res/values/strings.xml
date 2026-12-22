@@ -95,8 +95,18 @@
     <string name="library_screen_podcast_title">Podcasts</string>
     <string name="settings_screen_server_version">Server Version</string>
     <string name="timer_option_disabled">Disabled</string>
-    <string name="timer_option_after_current_chapter">When the chapter ends</string>
-    <string name="timer_option_after_current_episode">When the episode ends</string>
+    <string name="timer_option_after_current_chapter">At the end of the chapter</string>
+    <string name="timer_option_after_current_episode">At the end of the episode</string>
+    <string name="timer_option_after_next_chapter">At the end of the next chapter</string>
+    <string name="timer_option_after_next_episode">At the end of the next episode</string>
+    <plurals name="timer_option_after_chapters">
+        <item quantity="one">After %d chapter</item>
+        <item quantity="other">After %d chapters</item>
+    </plurals>
+    <plurals name="timer_option_after_episodes">
+        <item quantity="one">After %d episode</item>
+        <item quantity="other">After %d episodes</item>
+    </plurals>
     <plurals name="timer_option_after_time">
         <item quantity="one">%d minute</item>
         <item quantity="other">%d minutes</item>

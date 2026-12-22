@@ -12,7 +12,7 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.mockk.verify
 import org.grakovne.lissen.domain.BookFile
-import org.grakovne.lissen.domain.CurrentEpisodeTimerOption
+import org.grakovne.lissen.domain.ChaptersTimerOption
 import org.grakovne.lissen.playback.RealPlayerTest
 import org.grakovne.lissen.playback.service.LissenMediaSourceFactory
 import org.grakovne.lissen.playback.service.PlaybackService
@@ -113,7 +113,7 @@ class AutoSkipTopologyAcceptanceTest : RealPlayerTest() {
     awaitOnMain("chapter 1, well before its outro") {
       inChapterBeforeOutro(1) {
         // a countdown behind the player, like one armed from a stale poll
-        timer.startTimer(remainingInChapter() + 3.0, CurrentEpisodeTimerOption)
+        timer.startTimer(remainingInChapter() + 3.0, ChaptersTimerOption(1))
       }
     }
 
@@ -122,7 +122,7 @@ class AutoSkipTopologyAcceptanceTest : RealPlayerTest() {
     onMain {
       assertEquals("paused in the chapter playback ran into, not a count over all of it", 2, player.currentMediaItemIndex)
       assertTrue("paused at its start: ${player.currentPosition}", player.currentPosition < 1_000L)
-      assertFalse("the timer is spent", timer.isEpisodeTimerRunning)
+      assertFalse("the timer is spent", timer.isChaptersTimerRunning)
     }
     verify(exactly = 0) { synchronization.reportChapterEnd(1) }
 

@@ -19,7 +19,7 @@ import org.grakovne.lissen.common.EpisodeOrderingConfiguration
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.content.ordering.ReorderPlanner
 import org.grakovne.lissen.domain.Bookmark
-import org.grakovne.lissen.domain.CurrentEpisodeTimerOption
+import org.grakovne.lissen.domain.ChaptersTimerOption
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.DetailedItem.Companion.same
 import org.grakovne.lissen.domain.DurationTimerOption
@@ -217,12 +217,13 @@ class MediaRepository
           scheduleServiceTimer(timerOption.duration * 60.0, timerOption)
         }
 
-        is CurrentEpisodeTimerOption -> {
+        is ChaptersTimerOption -> {
           val book = playingBook.value ?: return
           val delay =
-            PlaybackGeometry.remainingInChapter(
+            PlaybackGeometry.remainingInChapters(
               book = book,
               totalPosition = position ?: totalPosition.value,
+              chapters = timerOption.chapters,
               speed = preferences.getPlaybackSpeed(),
               autoSkip = autoSkipPreferences.get(book.id),
             ) ?: return
@@ -580,7 +581,7 @@ class MediaRepository
 
     private fun adjustTimer(position: Double) {
       when (val option = _timerOption.value) {
-        is CurrentEpisodeTimerOption -> {
+        is ChaptersTimerOption -> {
           updateTimer(timerOption = option, position = position)
         }
 

@@ -7,7 +7,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.mockk.verify
-import org.grakovne.lissen.domain.CurrentEpisodeTimerOption
+import org.grakovne.lissen.domain.ChaptersTimerOption
 import org.grakovne.lissen.playback.RealPlayerTest
 import org.grakovne.lissen.playback.SilenceFactory
 import org.junit.Assert.assertEquals
@@ -75,7 +75,7 @@ class AutoSkipAcceptanceTest : RealPlayerTest() {
   fun anEpisodeTimerTakesTheOutroAndTheResumeMovesOn() {
     awaitOnMain("chapter 1, well before its outro") {
       inChapterBeforeOutro(1) {
-        timer.startTimer(remainingInChapter(), CurrentEpisodeTimerOption)
+        timer.startTimer(remainingInChapter(), ChaptersTimerOption(1))
       }
     }
 

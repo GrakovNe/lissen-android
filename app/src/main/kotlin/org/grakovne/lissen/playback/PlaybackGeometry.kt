@@ -141,11 +141,24 @@ object PlaybackGeometry {
     totalPosition: Double,
     speed: Float,
     autoSkip: AutoSkipConfiguration = AutoSkipConfiguration.disabled,
+  ): Double? = remainingInChapters(book, totalPosition, chapters = 1, speed, autoSkip)
+
+  fun remainingInChapters(
+    book: DetailedItem,
+    totalPosition: Double,
+    chapters: Int,
+    speed: Float,
+    autoSkip: AutoSkipConfiguration = AutoSkipConfiguration.disabled,
   ): Double? {
     val (index, position) = calculateChapterIndexAndPosition(book, totalPosition)
     val chapter = book.chapters.getOrNull(index) ?: return null
 
-    return (autoSkip.chapterEndSeconds(chapter, position) - position).coerceAtLeast(0.0) / speed
+    val effective = chapters.coerceIn(1, book.chapters.size - index)
+    var total = (autoSkip.chapterEndSeconds(chapter, position) - position).coerceAtLeast(0.0)
+    for (next in index + 1 until index + effective) {
+      total += autoSkip.chapterEndSeconds(book.chapters[next], 0.0)
+    }
+    return total / speed
   }
 
   fun clampPlaybackSpeed(factor: Float): Float = factor.coerceIn(MIN_PLAYBACK_SPEED, MAX_PLAYBACK_SPEED)

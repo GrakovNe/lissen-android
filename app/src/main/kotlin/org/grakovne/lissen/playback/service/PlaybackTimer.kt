@@ -5,7 +5,7 @@ import androidx.annotation.VisibleForTesting
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
-import org.grakovne.lissen.domain.CurrentEpisodeTimerOption
+import org.grakovne.lissen.domain.ChaptersTimerOption
 import org.grakovne.lissen.domain.TimerOption
 import org.grakovne.lissen.playback.PlaybackEvent
 import org.grakovne.lissen.playback.PlaybackEventBus
@@ -22,6 +22,7 @@ class PlaybackTimer
   ) {
     private var option: TimerOption? = null
     private var timer: Countdown? = null
+    private var boundariesPassed = 0
 
     @VisibleForTesting
     internal var countdownFactory =
@@ -34,7 +35,7 @@ class PlaybackTimer
         override fun onIsPlayingChanged(isPlaying: Boolean) {
           val currentTimer = timer ?: return
 
-          if (option == CurrentEpisodeTimerOption) {
+          if (option is ChaptersTimerOption) {
             when (isPlaying) {
               true -> timer = currentTimer.resume()
               false -> currentTimer.pause()
@@ -48,11 +49,13 @@ class PlaybackTimer
           newPosition: Player.PositionInfo,
           reason: Int,
         ) {
-          if (timer == null || option != CurrentEpisodeTimerOption) return
+          val chaptersOption = option as? ChaptersTimerOption ?: return
+          if (timer == null) return
           if (reason != Player.DISCONTINUITY_REASON_AUTO_TRANSITION) return
           if (newPosition.mediaItemIndex == oldPosition.mediaItemIndex) return
 
-          expire()
+          boundariesPassed++
+          if (boundariesPassed >= chaptersOption.chapters) expire()
         }
       }
 
@@ -65,6 +68,7 @@ class PlaybackTimer
       stopTimer()
       // before the expiry below, which reads it
       this.option = option
+      boundariesPassed = 0
 
       val totalMillis = (delayInSeconds * 1000).toLong()
       if (totalMillis <= 0L) {
@@ -79,16 +83,16 @@ class PlaybackTimer
       exoPlayer.removeListener(playerListener)
       exoPlayer.addListener(playerListener)
 
-      if (exoPlayer.isPlaying.not() && option == CurrentEpisodeTimerOption) {
+      if (exoPlayer.isPlaying.not() && option is ChaptersTimerOption) {
         timer?.pause()
       }
     }
 
-    val isEpisodeTimerRunning: Boolean
-      get() = timer != null && option == CurrentEpisodeTimerOption
+    val isChaptersTimerRunning: Boolean
+      get() = timer != null && option is ChaptersTimerOption
 
-    /** True from the pause of an expiring "end of episode" timer until every listener has seen that pause. */
-    var isEpisodeTimerExpiring: Boolean = false
+    /** True from the pause of an expiring chapter timer until every listener has seen that pause. */
+    var isChaptersTimerExpiring: Boolean = false
       private set
 
     // cleared on onEvents, which comes after every listener saw onPlayWhenReadyChanged: a pause
@@ -101,7 +105,7 @@ class PlaybackTimer
         ) {
           if (!events.contains(Player.EVENT_PLAY_WHEN_READY_CHANGED)) return
 
-          isEpisodeTimerExpiring = false
+          isChaptersTimerExpiring = false
           exoPlayer.removeListener(this)
         }
       }
@@ -113,8 +117,8 @@ class PlaybackTimer
       timer = null
 
       // only a player that is going to deliver the pause, or nothing would clear the flag
-      if (option == CurrentEpisodeTimerOption && exoPlayer.playWhenReady) {
-        isEpisodeTimerExpiring = true
+      if (option is ChaptersTimerOption && exoPlayer.playWhenReady) {
+        isChaptersTimerExpiring = true
         exoPlayer.addListener(expiryListener)
       }
 

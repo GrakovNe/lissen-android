@@ -13,6 +13,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.grakovne.lissen.domain.ChaptersTimerOption
 import org.grakovne.lissen.domain.DurationTimerOption
 import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.domain.TimerOption
@@ -61,6 +62,58 @@ class SleepTimerSettingsScreenTest {
 
     composeRule.onNodeWithText("Default sleep timer while playing").assertIsDisplayed()
     composeRule.onNodeWithText("45 minutes").assertIsDisplayed()
+  }
+
+  @Test
+  fun timerSettingsScreen_defaultTimerRowShowsSingleChapterDescription() {
+    composeRule.setContent {
+      SleepTimerSettingsScreenContent(
+        viewModel = viewModelWith(ChaptersTimerOption(1)),
+        libraryType = LibraryType.LIBRARY,
+        onBack = {},
+      )
+    }
+
+    composeRule.onNodeWithText("At the end of the chapter").assertIsDisplayed()
+  }
+
+  @Test
+  fun timerSettingsScreen_defaultTimerRowShowsNextChapterDescription() {
+    composeRule.setContent {
+      SleepTimerSettingsScreenContent(
+        viewModel = viewModelWith(ChaptersTimerOption(2)),
+        libraryType = LibraryType.LIBRARY,
+        onBack = {},
+      )
+    }
+
+    composeRule.onNodeWithText("At the end of the next chapter").assertIsDisplayed()
+  }
+
+  @Test
+  fun timerSettingsScreen_defaultTimerRowShowsChapterCountDescription() {
+    composeRule.setContent {
+      SleepTimerSettingsScreenContent(
+        viewModel = viewModelWith(ChaptersTimerOption(3)),
+        libraryType = LibraryType.LIBRARY,
+        onBack = {},
+      )
+    }
+
+    composeRule.onNodeWithText("After 3 chapters").assertIsDisplayed()
+  }
+
+  @Test
+  fun timerSettingsScreen_defaultTimerRowShowsEpisodeDescriptionsForPodcasts() {
+    composeRule.setContent {
+      SleepTimerSettingsScreenContent(
+        viewModel = viewModelWith(ChaptersTimerOption(3)),
+        libraryType = LibraryType.PODCAST,
+        onBack = {},
+      )
+    }
+
+    composeRule.onNodeWithText("After 3 episodes").assertIsDisplayed()
   }
 
   @Test

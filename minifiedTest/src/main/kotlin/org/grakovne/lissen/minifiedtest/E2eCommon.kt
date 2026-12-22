@@ -474,3 +474,29 @@ fun UiAutomatorTestScope.tapButtonLeftOf(referenceText: String) {
   }
   throw AssertionError("no icon-only button found left of '$referenceText'")
 }
+
+/**
+ * Drags the sleep-timer slider rightwards (the thumb then moves left, toward the chapter
+ * half) until [expected] — usually a chapter header — appears. The slider track sits above
+ * the preset-button row; the exact offset varies with density, so a few heights are tried.
+ */
+fun UiAutomatorTestScope.dragSleepTimerRightUntil(
+  expected: BySelector,
+  maxAttempts: Int = 9,
+) {
+  repeat(maxAttempts) {
+    if (elementExists(expected, 1_500)) return
+    val buttons = device.findObjects(By.clazz("android.widget.Button"))
+    val rowTop = buttons.minOfOrNull { it.visibleBounds.top }
+      ?: throw AssertionError("no preset button row found while dragging the sleep timer slider")
+    val startX = device.displayWidth * 2 / 5
+    val endX = device.displayWidth * 3 / 5
+    val offsetPx = listOf(120, 80, 170)[it % 3]
+    device.swipe(startX, rowTop - offsetPx, endX, rowTop - offsetPx, 12)
+    Thread.sleep(700)
+  }
+  if (!elementExists(expected, 5_000)) {
+    dumpScreen("e2e-slider-drag-miss")
+    throw AssertionError("sleep timer slider never reached $expected")
+  }
+}
