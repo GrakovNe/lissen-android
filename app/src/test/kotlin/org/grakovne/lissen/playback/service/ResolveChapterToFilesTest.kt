@@ -11,6 +11,7 @@ class ResolveChapterToFilesTest {
     val fileId: String,
     val clipStart: Number,
     val clipEnd: Number,
+    val toFileEnd: Boolean = false,
   )
 
   @Test
@@ -20,8 +21,8 @@ class ResolveChapterToFilesTest {
       fileDurations = listOf(10, 15),
       expected =
         listOf(
-          listOf(Clip("F0", 0, 10)),
-          listOf(Clip("F1", 0, 15)),
+          listOf(Clip("F0", 0, 10, toFileEnd = true)),
+          listOf(Clip("F1", 0, 15, toFileEnd = true)),
         ),
     )
 
@@ -33,9 +34,9 @@ class ResolveChapterToFilesTest {
       expected =
         listOf(
           listOf(
-            Clip("F0", 0, 10),
-            Clip("F1", 0, 10),
-            Clip("F2", 0, 10),
+            Clip("F0", 0, 10, toFileEnd = true),
+            Clip("F1", 0, 10, toFileEnd = true),
+            Clip("F2", 0, 10, toFileEnd = true),
           ),
         ),
     )
@@ -49,7 +50,7 @@ class ResolveChapterToFilesTest {
         listOf(
           listOf(Clip("F0", 0, 5)),
           listOf(Clip("F0", 5, 10)),
-          listOf(Clip("F0", 10, 20)),
+          listOf(Clip("F0", 10, 20, toFileEnd = true)),
         ),
     )
 
@@ -61,7 +62,7 @@ class ResolveChapterToFilesTest {
       expected =
         listOf(
           listOf(Clip("F0", 0, 10)),
-          listOf(Clip("F0", 10, 15)),
+          listOf(Clip("F0", 10, 15, toFileEnd = true)),
         ),
     )
 
@@ -72,7 +73,7 @@ class ResolveChapterToFilesTest {
       fileDurations = listOf(10, 10),
       expected =
         listOf(
-          listOf(Clip("F0", 0, 10)),
+          listOf(Clip("F0", 0, 10, toFileEnd = true)),
         ),
     )
 
@@ -83,8 +84,8 @@ class ResolveChapterToFilesTest {
       fileDurations = listOf(10.0001, 9.9999),
       expected =
         listOf(
-          listOf(Clip("F0", 0, 10)),
-          listOf(Clip("F1", 0, 9.9999)),
+          listOf(Clip("F0", 0, 10, toFileEnd = true)),
+          listOf(Clip("F1", 0, 9.9999, toFileEnd = true)),
         ),
     )
 
@@ -95,15 +96,15 @@ class ResolveChapterToFilesTest {
       fileDurations = listOf(50, 50, 50, 50, 50, 50, 50),
       expected =
         listOf(
-          listOf(Clip("F0", clipStart = 0, clipEnd = 50), Clip("F1", clipStart = 0, clipEnd = 20)),
-          listOf(Clip("F1", clipStart = 20, clipEnd = 50), Clip("F2", clipStart = 0, clipEnd = 40)),
+          listOf(Clip("F0", clipStart = 0, clipEnd = 50, toFileEnd = true), Clip("F1", clipStart = 0, clipEnd = 20)),
+          listOf(Clip("F1", clipStart = 20, clipEnd = 50, toFileEnd = true), Clip("F2", clipStart = 0, clipEnd = 40)),
           listOf(
-            Clip("F2", clipStart = 40, clipEnd = 50),
-            Clip("F3", clipStart = 0, clipEnd = 50),
+            Clip("F2", clipStart = 40, clipEnd = 50, toFileEnd = true),
+            Clip("F3", clipStart = 0, clipEnd = 50, toFileEnd = true),
             Clip("F4", clipStart = 0, clipEnd = 10),
           ),
-          listOf(Clip("F4", clipStart = 10, clipEnd = 50), Clip("F5", clipStart = 0, clipEnd = 30)),
-          listOf(Clip("F5", clipStart = 30, clipEnd = 50), Clip("F6", clipStart = 0, clipEnd = 50)),
+          listOf(Clip("F4", clipStart = 10, clipEnd = 50, toFileEnd = true), Clip("F5", clipStart = 0, clipEnd = 30)),
+          listOf(Clip("F5", clipStart = 30, clipEnd = 50, toFileEnd = true), Clip("F6", clipStart = 0, clipEnd = 50, toFileEnd = true)),
         ),
     )
 
@@ -115,15 +116,15 @@ class ResolveChapterToFilesTest {
       expected =
         listOf(
           listOf(Clip("F0", clipStart = 0, clipEnd = 50)),
-          listOf(Clip("F0", clipStart = 50, clipEnd = 70), Clip("F1", clipStart = 0, clipEnd = 30)),
+          listOf(Clip("F0", clipStart = 50, clipEnd = 70, toFileEnd = true), Clip("F1", clipStart = 0, clipEnd = 30)),
           listOf(
-            Clip("F1", clipStart = 30, clipEnd = 70),
+            Clip("F1", clipStart = 30, clipEnd = 70, toFileEnd = true),
             Clip("F2", clipStart = 0, clipEnd = 10),
           ),
           listOf(Clip("F2", clipStart = 10, clipEnd = 60)),
-          listOf(Clip("F2", clipStart = 60, clipEnd = 70), Clip("F3", clipStart = 0, clipEnd = 40)),
-          listOf(Clip("F3", clipStart = 40, clipEnd = 70), Clip("F4", clipStart = 0, clipEnd = 20)),
-          listOf(Clip("F4", clipStart = 20, clipEnd = 70)),
+          listOf(Clip("F2", clipStart = 60, clipEnd = 70, toFileEnd = true), Clip("F3", clipStart = 0, clipEnd = 40)),
+          listOf(Clip("F3", clipStart = 40, clipEnd = 70, toFileEnd = true), Clip("F4", clipStart = 0, clipEnd = 20)),
+          listOf(Clip("F4", clipStart = 20, clipEnd = 70, toFileEnd = true)),
         ),
     )
 
@@ -146,6 +147,7 @@ class ResolveChapterToFilesTest {
         assertEquals(expectedClip.fileId, actual.fileId)
         assertEquals(expectedClip.clipStart.toDouble(), actual.clipStart, 0.00001)
         assertEquals(expectedClip.clipEnd.toDouble(), actual.clipEnd, 0.00001)
+        assertEquals(expectedClip.toFileEnd, actual.toFileEnd)
       }
     }
   }

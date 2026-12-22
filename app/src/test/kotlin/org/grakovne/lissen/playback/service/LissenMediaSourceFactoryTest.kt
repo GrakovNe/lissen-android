@@ -68,6 +68,21 @@ class LissenMediaSourceFactoryTest {
   }
 
   @Test
+  fun `a clip to the file end is unbounded, so playback runs to the real end of the audio`() {
+    assertEquals(0L to C.TIME_UNSET, LissenMediaSourceFactory.clipBoundsUs(0.0, 3203.37, toFileEnd = true))
+  }
+
+  @Test
+  fun `a clip to the file end keeps its start and drops only the end`() {
+    assertEquals(2_500_000L to C.TIME_UNSET, LissenMediaSourceFactory.clipBoundsUs(2.5, 60.0, toFileEnd = true))
+  }
+
+  @Test
+  fun `a clip inside a file keeps its server end`() {
+    assertEquals(2_500_000L to 60_000_000L, LissenMediaSourceFactory.clipBoundsUs(2.5, 60.0, toFileEnd = false))
+  }
+
+  @Test
   fun `computes segment duration in milliseconds`() {
     assertEquals(5_750L, LissenMediaSourceFactory.segmentDurationMs(2.25, 8.0))
   }

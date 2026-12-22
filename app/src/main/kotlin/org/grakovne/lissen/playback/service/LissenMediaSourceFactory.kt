@@ -21,6 +21,9 @@ data class FileClip(
   val fileId: String,
   val clipStart: Double,
   val clipEnd: Double,
+  // the clip runs to the end of its file: the server's clipEnd is only an estimate of where the
+  // audio ends, so such a clip plays to the real end of the file instead of being cut at it
+  val toFileEnd: Boolean = false,
 ) : Parcelable
 
 @UnstableApi
@@ -75,7 +78,7 @@ class LissenMediaSourceFactory(
               .build(),
           )
 
-      val (startUs, endUs) = clipBoundsUs(clipStart, clipEnd)
+      val (startUs, endUs) = clipBoundsUs(clipStart, clipEnd, toFileEnd)
 
       return when {
         startUs == 0L && endUs == C.TIME_UNSET -> {
@@ -129,10 +132,12 @@ class LissenMediaSourceFactory(
     internal fun clipBoundsUs(
       clipStart: Double,
       clipEnd: Double,
+      toFileEnd: Boolean = false,
     ): Pair<Long, Long> {
       val startUs = if (clipStart.isFinite() && clipStart > 0) (clipStart * 1_000_000).toLong() else 0L
       val endUs =
         when {
+          toFileEnd -> C.TIME_UNSET
           !clipEnd.isFinite() || clipEnd <= 0 -> C.TIME_UNSET
           clipEnd * 1_000_000 <= startUs -> C.TIME_UNSET
           else -> (clipEnd * 1_000_000).toLong()
