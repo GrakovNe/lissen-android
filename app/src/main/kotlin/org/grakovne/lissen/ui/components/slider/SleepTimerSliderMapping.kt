@@ -62,12 +62,13 @@ internal object SleepTimerSliderMapping {
   fun labelFor(
     index: Int,
     chapterSelected: Boolean,
+    atZero: Boolean = false,
   ): Label =
     when {
       index == 0 -> Label.Close
       index < 0 && chapterSelected -> Label.Number(-index)
       index < 0 -> Label.MusicNote
-      index == FIRST_LABELED_MINUTE && chapterSelected -> Label.Clock
+      index == FIRST_LABELED_MINUTE && (chapterSelected || atZero) -> Label.Clock
       else -> Label.Number(index)
     }
 }

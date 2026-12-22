@@ -74,6 +74,13 @@ class SleepTimerSliderMappingTest {
   }
 
   @Test
+  fun `labels at zero show both the note icon and the clock icon`() {
+    assertEquals(SleepTimerSliderMapping.Label.MusicNote, SleepTimerSliderMapping.labelFor(-1, chapterSelected = false, atZero = true))
+    assertEquals(SleepTimerSliderMapping.Label.Clock, SleepTimerSliderMapping.labelFor(5, chapterSelected = false, atZero = true))
+    assertEquals(SleepTimerSliderMapping.Label.Number(10), SleepTimerSliderMapping.labelFor(10, chapterSelected = false, atZero = true))
+  }
+
+  @Test
   fun `labels in the duration half keep the note icon and minute numbers`() {
     assertEquals(SleepTimerSliderMapping.Label.MusicNote, SleepTimerSliderMapping.labelFor(-1, chapterSelected = false))
     assertEquals(SleepTimerSliderMapping.Label.MusicNote, SleepTimerSliderMapping.labelFor(-4, chapterSelected = false))

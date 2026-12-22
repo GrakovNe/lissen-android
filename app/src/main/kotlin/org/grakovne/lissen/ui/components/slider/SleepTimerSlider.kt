@@ -35,6 +35,7 @@ fun SleepTimerSlider(
   var sliderValue by remember { mutableFloatStateOf(internalValue.toFloat()) }
   LaunchedEffect(option, maxChapters) { sliderValue = internalValue.toFloat() }
 
+  val currentIndex = sliderValue.roundToInt()
   val chapterSelected = SleepTimerSliderMapping.chapterSelected(sliderValue)
 
   CommonSlider(
@@ -45,7 +46,7 @@ fun SleepTimerSlider(
         .toTimerOption(value.coerceIn(floatRange), maxChapters)
         .timerOptionText(context, libraryType)
     },
-    formatIndex = { index -> SleepTimerSliderMapping.labelFor(index, chapterSelected).toAny() },
+    formatIndex = { index -> SleepTimerSliderMapping.labelFor(index, chapterSelected, atZero = currentIndex == 0).toAny() },
     modifier = modifier,
     labeledIndexes = SleepTimerSliderMapping.labeledIndexes(maxChapters, chapterSelected),
     onUpdate = { value ->
