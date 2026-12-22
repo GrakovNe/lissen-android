@@ -5,10 +5,8 @@ import org.grakovne.lissen.domain.DurationTimerOption
 import org.grakovne.lissen.domain.TimerOption
 import kotlin.math.roundToInt
 
-/**
- * Pure mapping between [TimerOption] and the slider's internal value: negative values count
- * chapters (`-1` is the current chapter), `0` disables the timer, positive values are minutes.
- */
+// Pure mapping between TimerOption and the slider's internal value: negative values count
+// chapters (-1 is the current chapter), 0 disables the timer, positive values are minutes.
 internal object SleepTimerSliderMapping {
   const val MAX_MINUTES = 120
   const val FIRST_LABELED_MINUTE = 5

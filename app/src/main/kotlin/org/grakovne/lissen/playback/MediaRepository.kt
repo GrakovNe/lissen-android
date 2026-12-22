@@ -258,13 +258,8 @@ class MediaRepository
       val chapter = book.chapters.getOrNull(index)
 
       when (chapter) {
-        null -> {
-          Timber.w("Unable to set chapter index=$index for ${book.id}: no such chapter")
-        }
-
-        else -> {
-          seekTo(chapter.start, retarget = true)
-        }
+        null -> Timber.w("Unable to set chapter index=$index for ${book.id}: no such chapter")
+        else -> seekTo(chapter.start, retarget = true)
       }
     }
 
@@ -609,10 +604,7 @@ class MediaRepository
     // visible count shrinks to the chapters left to the target
     private fun shrinkChaptersOption(position: Double) {
       val option = _timerOption.value as? ChaptersTimerOption ?: return
-      val book = playingBook.value ?: return
-      val targetIndex = book.chapters.indexOfFirst { it.id == timerTargetChapterId }.takeIf { it >= 0 } ?: return
-
-      val remaining = (targetIndex - calculateChapterIndex(book, position) + 1).coerceAtLeast(1)
+      val remaining = remainingToTarget(position) ?: return
       if (remaining != option.chapters) _timerOption.value = ChaptersTimerOption(remaining)
     }
 
@@ -623,14 +615,14 @@ class MediaRepository
       val option = _timerOption.value as? ChaptersTimerOption ?: return
       val book = playingBook.value ?: return
 
-      val targetIndex =
+      val remaining =
         if (retarget) {
           null
         } else {
-          book.chapters.indexOfFirst { it.id == timerTargetChapterId }.takeIf { it >= 0 }
+          remainingToTarget(position)
         }
 
-      if (targetIndex == null) {
+      if (remaining == null) {
         val effective = effectiveChapters(book, position, option.chapters)
         if (effective != option.chapters) _timerOption.value = ChaptersTimerOption(effective)
 
@@ -639,10 +631,16 @@ class MediaRepository
         return
       }
 
-      val remaining = (targetIndex - calculateChapterIndex(book, position) + 1).coerceAtLeast(1)
       if (remaining != option.chapters) _timerOption.value = ChaptersTimerOption(remaining)
 
       scheduleChaptersTimer(book, position, remaining)
+    }
+
+    private fun remainingToTarget(position: Double): Int? {
+      val book = playingBook.value ?: return null
+      val targetIndex = book.chapters.indexOfFirst { it.id == timerTargetChapterId }.takeIf { it >= 0 } ?: return null
+
+      return (targetIndex - calculateChapterIndex(book, position) + 1).coerceAtLeast(1)
     }
 
     // a count past the chapters left would leave the timer believing the target chapter
