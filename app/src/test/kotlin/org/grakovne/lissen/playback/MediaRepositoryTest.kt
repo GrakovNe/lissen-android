@@ -13,6 +13,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeoutOrNull
 import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.content.LissenMediaProvider
@@ -675,7 +676,7 @@ class MediaRepositoryTest {
 
         repository.updateTimer(ChaptersTimerOption(5))
 
-        assertEquals(PlaybackCommand.SetTimer(85.0, ChaptersTimerOption(5)), eventBus.commands.first())
+        assertEquals(PlaybackCommand.SetTimer(85.0, ChaptersTimerOption(2)), eventBus.commands.first())
       }
 
     @Test
@@ -718,6 +719,33 @@ class MediaRepositoryTest {
         // 45 s left of c2 plus all of c3, one boundary to go
         assertEquals(PlaybackCommand.SetTimer(105.0, ChaptersTimerOption(2)), eventBus.commands.first())
         assertEquals(ChaptersTimerOption(2), repository.timerOption.value, "the visible option shrinks to the chapters left")
+      }
+
+    @Test
+    fun `a chapter that plays through shrinks the visible option without re-arming`() =
+      runTest {
+        playing(fourChapterBook(at = 35.0))
+        repository.updateTimer(ChaptersTimerOption(3))
+        assertEquals(PlaybackCommand.SetTimer(145.0, ChaptersTimerOption(3)), eventBus.commands.first())
+
+        // playback crosses into chapter c2 on its own
+        player.currentMediaItemIndex = 2
+        player.currentPositionMs = 5_000L
+        player.listener.onPositionDiscontinuity(byPlayback = true)
+
+        assertEquals(ChaptersTimerOption(2), repository.timerOption.value)
+        assertEquals(null, withTimeoutOrNull(100L) { eventBus.commands.first() }, "the countdown is not restarted")
+      }
+
+    @Test
+    fun `arming a count past the chapters left clamps it to the chapters left`() =
+      runTest {
+        playing(podcast(progress = progress(90.0)))
+
+        repository.updateTimer(ChaptersTimerOption(3))
+
+        assertEquals(PlaybackCommand.SetTimer(30.0, ChaptersTimerOption(1)), eventBus.commands.first())
+        assertEquals(ChaptersTimerOption(1), repository.timerOption.value)
       }
 
     @Test

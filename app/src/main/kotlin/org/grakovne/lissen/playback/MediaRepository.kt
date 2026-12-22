@@ -144,9 +144,11 @@ class MediaRepository
 
           updateProgressWhenReady()
 
-          val retarget = retargetChaptersTimer
+          when (byPlayback) {
+            true -> shrinkChaptersOption(totalPosition.value)
+            false -> adjustTimer(totalPosition.value, retarget = retargetChaptersTimer)
+          }
           retargetChaptersTimer = false
-          if (byPlayback.not()) adjustTimer(totalPosition.value, retarget = retarget)
         }
 
         override fun onEnded() {
@@ -229,9 +231,13 @@ class MediaRepository
         is ChaptersTimerOption -> {
           val book = playingBook.value ?: return
           val position = position ?: totalPosition.value
-          timerTargetChapterId = targetChapterId(book, position, timerOption.chapters)
+          // a count past the chapters left would leave the timer believing the target
+          // chapter is still ahead, so the outro of the last chapter would not be held
+          val effective = timerOption.chapters.coerceIn(1, book.chapters.size - calculateChapterIndex(book, position))
+          if (effective != timerOption.chapters) _timerOption.value = ChaptersTimerOption(effective)
 
-          scheduleChaptersTimer(book, position, timerOption.chapters)
+          timerTargetChapterId = targetChapterId(book, position, effective)
+          scheduleChaptersTimer(book, position, effective)
         }
 
         null -> {
@@ -259,8 +265,7 @@ class MediaRepository
         }
 
         else -> {
-          retargetChaptersTimer = true
-          seekTo(chapter.start)
+          seekTo(chapter.start, retarget = true)
         }
       }
     }
@@ -566,6 +571,7 @@ class MediaRepository
     private fun seekTo(
       position: Double,
       step: Boolean = false,
+      retarget: Boolean = false,
     ) {
       val book = playingBook.value ?: return
 
@@ -580,6 +586,8 @@ class MediaRepository
         return
       }
 
+      // set only once the seek is accepted, so a refused seek cannot poison the next one
+      if (retarget) retargetChaptersTimer = true
       mainThread.run {
         if (step) steps.expect(target.chapterIndex, target.chapterPositionMs)
         player.seekTo(target.chapterIndex, target.chapterPositionMs)
@@ -588,6 +596,17 @@ class MediaRepository
     }
 
     fun refreshTimer() = adjustTimer(totalPosition.value)
+
+    // a chapter that simply played through: the countdown keeps running, only the
+    // visible count shrinks to the chapters left to the target
+    private fun shrinkChaptersOption(position: Double) {
+      val option = _timerOption.value as? ChaptersTimerOption ?: return
+      val book = playingBook.value ?: return
+      val targetIndex = book.chapters.indexOfFirst { it.id == timerTargetChapterId }.takeIf { it >= 0 } ?: return
+
+      val remaining = (targetIndex - calculateChapterIndex(book, position) + 1).coerceAtLeast(1)
+      if (remaining != option.chapters) _timerOption.value = ChaptersTimerOption(remaining)
+    }
 
     private fun adjustTimer(
       position: Double,
