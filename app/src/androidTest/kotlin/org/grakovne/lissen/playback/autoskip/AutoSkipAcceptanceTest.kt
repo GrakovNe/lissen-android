@@ -105,8 +105,12 @@ class AutoSkipAcceptanceTest : RealPlayerTest() {
       }
     }
 
-    // the first boundary must not pause playback
+    // the first boundary must not pause playback; the outro is skipped, which is a seek,
+    // so the repository re-arms the timer for the chapter left (no MediaRepository here)
     awaitOnMain("chapter 2 after the first boundary") { player.currentMediaItemIndex == 2 && player.playWhenReady }
+    awaitOnMain("the seek into chapter 2") { discontinuities.any { it.fromIndex == 1 && it.toIndex == 2 } }
+    onMain { timer.startTimer(remainingInChapters(1), ChaptersTimerOption(1)) }
+
     awaitOnMain("the pause of the timer") { !player.playWhenReady }
 
     onMain {
