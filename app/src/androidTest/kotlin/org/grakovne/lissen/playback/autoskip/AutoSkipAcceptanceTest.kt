@@ -98,6 +98,25 @@ class AutoSkipAcceptanceTest : RealPlayerTest() {
   }
 
   @Test
+  fun aTwoChapterTimerSurvivesTheFirstBoundaryAndPausesInTheSecondChapter() {
+    awaitOnMain("chapter 1, well before its outro") {
+      inChapterBeforeOutro(1) {
+        timer.startTimer(remainingInChapters(2), ChaptersTimerOption(2))
+      }
+    }
+
+    // the first boundary must not pause playback
+    awaitOnMain("chapter 2 after the first boundary") { player.currentMediaItemIndex == 2 && player.playWhenReady }
+    awaitOnMain("the pause of the timer") { !player.playWhenReady }
+
+    onMain {
+      assertEquals("paused inside chapter 2, not moved on", 2, player.currentMediaItemIndex)
+      assertTrue("paused where the outro begins: ${player.currentPosition}", player.currentPosition >= 17_500L)
+    }
+    verify(exactly = 0) { synchronization.reportChapterEnd(2) }
+  }
+
+  @Test
   fun theOutroOfTheLastChapterEndsTheItem() {
     awaitOnMain("the end of the item", timeoutMs = 40_000L) { player.playbackState == Player.STATE_ENDED }
 

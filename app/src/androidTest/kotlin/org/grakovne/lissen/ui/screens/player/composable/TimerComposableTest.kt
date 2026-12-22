@@ -57,14 +57,21 @@ class TimerComposableTest {
 
     composeRule.onNodeWithText("At the end of the next chapter").assertIsDisplayed()
 
-    selected.clear() // opening the sheet re-emits the current option once
-
     listOf("2", "3", "5", "7").forEach { button(it).assertIsDisplayed() }
     listOf("10", "15", "30", "60").forEach { assertButtonAbsent(it) }
 
     button("3").performClick()
 
     assertEquals(listOf(ChaptersTimerOption(3)), selected)
+  }
+
+  @Test
+  fun openingTheSheetDoesNotReEmitAClampedChaptersOption() {
+    val selected = mutableListOf<TimerOption?>()
+    showSheet(ChaptersTimerOption(3), maxChapters = 2) { selected += it }
+
+    composeRule.onNodeWithText("At the end of the next chapter").assertIsDisplayed()
+    assertTrue("opening the sheet must not rewrite the stored option", selected.isEmpty())
   }
 
   @Test
@@ -93,7 +100,7 @@ class TimerComposableTest {
 
     button("30").performClick()
 
-    assertTrue(selected.last() is DurationTimerOption && (selected.last() as DurationTimerOption).duration == 30)
+    assertTrue(selected.single() is DurationTimerOption && (selected.single() as DurationTimerOption).duration == 30)
   }
 
   @Test

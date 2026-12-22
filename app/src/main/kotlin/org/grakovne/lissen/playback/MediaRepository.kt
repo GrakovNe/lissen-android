@@ -30,6 +30,7 @@ import org.grakovne.lissen.persistence.preferences.PlaybackPreferences
 import org.grakovne.lissen.playback.autoskip.AutoSkipPreferences
 import org.grakovne.lissen.playback.autoskip.PlaybackSteps
 import org.grakovne.lissen.playback.service.DefaultTimerActivator
+import org.grakovne.lissen.playback.service.calculateChapterIndex
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -55,6 +56,9 @@ class MediaRepository
 
     private val _timerOption = MutableStateFlow<TimerOption?>(null)
     val timerOption: StateFlow<TimerOption?> = _timerOption.asStateFlow()
+
+    // the chapter a chapters timer must reach; re-arms keep it, only a fresh choice moves it
+    private var timerTargetChapterIndex: Int? = null
 
     private val _timerRemaining = MutableStateFlow<Long?>(null)
     val timerRemaining: StateFlow<Long?> = _timerRemaining.asStateFlow()
@@ -214,24 +218,21 @@ class MediaRepository
 
       when (timerOption) {
         is DurationTimerOption -> {
+          timerTargetChapterIndex = null
           scheduleServiceTimer(timerOption.duration * 60.0, timerOption)
         }
 
         is ChaptersTimerOption -> {
           val book = playingBook.value ?: return
-          val delay =
-            PlaybackGeometry.remainingInChapters(
-              book = book,
-              totalPosition = position ?: totalPosition.value,
-              chapters = timerOption.chapters,
-              speed = preferences.getPlaybackSpeed(),
-              autoSkip = autoSkipPreferences.get(book.id),
-            ) ?: return
+          val position = position ?: totalPosition.value
+          timerTargetChapterIndex =
+            (calculateChapterIndex(book, position) + timerOption.chapters - 1).coerceAtMost(book.chapters.lastIndex)
 
-          scheduleServiceTimer(delay, timerOption)
+          scheduleChaptersTimer(book, position, timerOption.chapters)
         }
 
         null -> {
+          timerTargetChapterIndex = null
           cancelServiceTimer()
         }
       }
@@ -580,13 +581,34 @@ class MediaRepository
     fun refreshTimer() = adjustTimer(totalPosition.value)
 
     private fun adjustTimer(position: Double) {
-      when (val option = _timerOption.value) {
+      when (_timerOption.value) {
         is ChaptersTimerOption -> {
-          updateTimer(timerOption = option, position = position)
+          val book = playingBook.value ?: return
+          val target = timerTargetChapterIndex ?: return
+          val remaining = (target - calculateChapterIndex(book, position) + 1).coerceAtLeast(1)
+
+          scheduleChaptersTimer(book, position, remaining)
         }
 
         is DurationTimerOption, null -> {}
       }
+    }
+
+    private fun scheduleChaptersTimer(
+      book: DetailedItem,
+      position: Double,
+      chapters: Int,
+    ) {
+      val delay =
+        PlaybackGeometry.remainingInChapters(
+          book = book,
+          totalPosition = position,
+          chapters = chapters,
+          speed = preferences.getPlaybackSpeed(),
+          autoSkip = autoSkipPreferences.get(book.id),
+        ) ?: return
+
+      scheduleServiceTimer(delay, ChaptersTimerOption(chapters))
     }
 
     private companion object {

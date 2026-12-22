@@ -22,6 +22,7 @@ import org.grakovne.lissen.domain.DurationTimerOption
 import org.grakovne.lissen.domain.SeekTime
 import org.grakovne.lissen.persistence.preferences.PlaybackPreferences
 import org.grakovne.lissen.playback.PlaybackFixtures.bookmark
+import org.grakovne.lissen.playback.PlaybackFixtures.chapter
 import org.grakovne.lissen.playback.PlaybackFixtures.descending
 import org.grakovne.lissen.playback.PlaybackFixtures.podcast
 import org.grakovne.lissen.playback.PlaybackFixtures.progress
@@ -152,6 +153,18 @@ class MediaRepositoryTest {
     mediaItemIndex: Int,
     positionMs: Long,
   ) = Player.PositionInfo(null, mediaItemIndex, null, null, mediaItemIndex, positionMs, positionMs, -1, -1)
+
+  private fun fourChapterBook(at: Double?) =
+    podcast(
+      progress = at?.let { progress(it) },
+      chapters =
+        listOf(
+          chapter(id = "c0", index = 0, duration = 30.0, publishedAt = 1L),
+          chapter(id = "c1", index = 1, duration = 40.0, publishedAt = 2L),
+          chapter(id = "c2", index = 2, duration = 50.0, publishedAt = 3L),
+          chapter(id = "c3", index = 3, duration = 60.0, publishedAt = 4L),
+        ),
+    )
 
   private fun playing(
     book: DetailedItem,
@@ -675,6 +688,35 @@ class MediaRepositoryTest {
         repository.setTotalPosition(60.0)
 
         assertEquals(PlaybackCommand.SetTimer(60.0, ChaptersTimerOption(2)), eventBus.commands.first())
+      }
+
+    @Test
+    fun `a three-chapter timer keeps its target when the speed changes`() =
+      runTest {
+        playing(fourChapterBook(at = 35.0))
+        repository.updateTimer(ChaptersTimerOption(3))
+        assertEquals(PlaybackCommand.SetTimer(145.0, ChaptersTimerOption(3)), eventBus.commands.first())
+
+        every { preferences.getPlaybackSpeed() } returns 2f
+        repository.setPlaybackSpeed(2f)
+
+        assertEquals(PlaybackCommand.SetTimer(72.5, ChaptersTimerOption(3)), eventBus.commands.first())
+      }
+
+    @Test
+    fun `a chapter timer re-armed from a later chapter waits only for the chapters left to its target`() =
+      runTest {
+        playing(fourChapterBook(at = 35.0))
+        repository.updateTimer(ChaptersTimerOption(3))
+        assertEquals(PlaybackCommand.SetTimer(145.0, ChaptersTimerOption(3)), eventBus.commands.first())
+
+        // playback crosses into chapter c2 (index 2), 5 s in
+        player.currentMediaItemIndex = 2
+        player.currentPositionMs = 5_000L
+        player.listener.onPositionDiscontinuity(byPlayback = false)
+
+        // 45 s left of c2 plus all of c3, one boundary to go
+        assertEquals(PlaybackCommand.SetTimer(105.0, ChaptersTimerOption(2)), eventBus.commands.first())
       }
 
     @Test

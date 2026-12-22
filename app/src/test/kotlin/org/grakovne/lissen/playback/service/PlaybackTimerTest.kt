@@ -298,6 +298,40 @@ class PlaybackTimerTest {
   }
 
   @Test
+  fun `a multi-chapter timer is expiring from its pause until every listener has seen it`() {
+    val expiringAtPause = mutableListOf<Boolean>()
+    every { player.pause() } answers { expiringAtPause += timer.isChaptersTimerExpiring }
+
+    timer.startTimer(85.0, ChaptersTimerOption(2))
+    listeners.forEach { it.onPositionDiscontinuity(position(0), position(1), Player.DISCONTINUITY_REASON_AUTO_TRANSITION) }
+    listeners.forEach { it.onPositionDiscontinuity(position(1), position(2), Player.DISCONTINUITY_REASON_AUTO_TRANSITION) }
+
+    assertEquals(listOf(true), expiringAtPause)
+    assertTrue(timer.isChaptersTimerExpiring)
+
+    listeners.last().onEvents(player, events(Player.EVENT_PLAY_WHEN_READY_CHANGED))
+
+    assertFalse(timer.isChaptersTimerExpiring)
+    verify { player.removeListener(listeners.last()) }
+  }
+
+  @Test
+  fun `a count past the chapters left expires on the countdown, not on a boundary`() {
+    timer.startTimer(85.0, ChaptersTimerOption(5))
+
+    listeners.forEach { it.onPositionDiscontinuity(position(0), position(1), Player.DISCONTINUITY_REASON_AUTO_TRANSITION) }
+    listeners.forEach { it.onPositionDiscontinuity(position(1), position(2), Player.DISCONTINUITY_REASON_AUTO_TRANSITION) }
+
+    assertTrue(timer.isChaptersTimerRunning)
+    verify(exactly = 0) { player.pause() }
+
+    countdowns.single().finish()
+
+    verify(exactly = 1) { player.pause() }
+    assertFalse(timer.isChaptersTimerRunning)
+  }
+
+  @Test
   fun `arming a new timer resets the boundary count`() {
     timer.startTimer(85.0, ChaptersTimerOption(2))
     listeners.forEach { it.onPositionDiscontinuity(position(0), position(1), Player.DISCONTINUITY_REASON_AUTO_TRANSITION) }

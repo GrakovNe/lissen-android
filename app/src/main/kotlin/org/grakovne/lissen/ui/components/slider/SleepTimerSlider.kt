@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.domain.TimerOption
 import org.grakovne.lissen.ui.components.timerOptionText
+import kotlin.math.roundToInt
 
 @Composable
 fun SleepTimerSlider(
@@ -49,7 +50,11 @@ fun SleepTimerSlider(
     labeledIndexes = SleepTimerSliderMapping.labeledIndexes(maxChapters, chapterSelected),
     onUpdate = { value ->
       sliderValue = value.coerceIn(floatRange)
-      onUpdate(SleepTimerSliderMapping.toTimerOption(sliderValue, maxChapters))
+      // CommonSlider re-emits its current value on entry; forwarding it would re-arm the
+      // timer from the current chapter (and clamp a stored count past maxChapters)
+      if (sliderValue.roundToInt() != internalValue) {
+        onUpdate(SleepTimerSliderMapping.toTimerOption(sliderValue, maxChapters))
+      }
     },
   )
 }
