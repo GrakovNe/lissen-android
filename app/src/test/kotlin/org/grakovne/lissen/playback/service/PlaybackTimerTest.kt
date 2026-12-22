@@ -316,6 +316,24 @@ class PlaybackTimerTest {
   }
 
   @Test
+  fun `a single-chapter timer is on its target chapter from the start`() {
+    timer.startTimer(35.0, ChaptersTimerOption(1))
+
+    assertTrue(timer.isChaptersTimerOnTargetChapter)
+  }
+
+  @Test
+  fun `a multi-chapter timer reaches its target chapter only after the earlier boundaries`() {
+    timer.startTimer(85.0, ChaptersTimerOption(2))
+
+    assertFalse(timer.isChaptersTimerOnTargetChapter)
+
+    listeners.forEach { it.onPositionDiscontinuity(position(0), position(1), Player.DISCONTINUITY_REASON_AUTO_TRANSITION) }
+
+    assertTrue(timer.isChaptersTimerOnTargetChapter)
+  }
+
+  @Test
   fun `a count past the chapters left expires on the countdown, not on a boundary`() {
     timer.startTimer(85.0, ChaptersTimerOption(5))
 

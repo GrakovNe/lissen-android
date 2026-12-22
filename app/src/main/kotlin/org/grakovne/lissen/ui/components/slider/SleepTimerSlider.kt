@@ -10,8 +10,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.domain.TimerOption
 import org.grakovne.lissen.ui.components.timerOptionText
@@ -34,6 +36,9 @@ fun SleepTimerSlider(
   // recomposes with the new option
   var sliderValue by remember { mutableFloatStateOf(internalValue.toFloat()) }
   LaunchedEffect(option, maxChapters) { sliderValue = internalValue.toFloat() }
+  // CommonSlider keeps the first onUpdate lambda it was created with, so the value it
+  // re-emits on entry must be compared against the latest one, not the captured one
+  val currentInternalValue by rememberUpdatedState(internalValue)
 
   val currentIndex = sliderValue.roundToInt()
   val chapterSelected = SleepTimerSliderMapping.chapterSelected(sliderValue)
@@ -47,13 +52,13 @@ fun SleepTimerSlider(
         .timerOptionText(context, libraryType)
     },
     formatIndex = { index -> SleepTimerSliderMapping.labelFor(index, chapterSelected, atZero = currentIndex == 0).toAny() },
-    modifier = modifier,
+    modifier = modifier.testTag("sleepTimerSlider"),
     labeledIndexes = SleepTimerSliderMapping.labeledIndexes(maxChapters, chapterSelected),
     onUpdate = { value ->
       sliderValue = value.coerceIn(floatRange)
       // CommonSlider re-emits its current value on entry; forwarding it would re-arm the
       // timer from the current chapter (and clamp a stored count past maxChapters)
-      if (sliderValue.roundToInt() != internalValue) {
+      if (sliderValue.roundToInt() != currentInternalValue) {
         onUpdate(SleepTimerSliderMapping.toTimerOption(sliderValue, maxChapters))
       }
     },

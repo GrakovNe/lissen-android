@@ -717,6 +717,20 @@ class MediaRepositoryTest {
 
         // 45 s left of c2 plus all of c3, one boundary to go
         assertEquals(PlaybackCommand.SetTimer(105.0, ChaptersTimerOption(2)), eventBus.commands.first())
+        assertEquals(ChaptersTimerOption(2), repository.timerOption.value, "the visible option shrinks to the chapters left")
+      }
+
+    @Test
+    fun `picking a chapter retargets a chapter timer from the picked chapter`() =
+      runTest {
+        playing(fourChapterBook(at = 35.0))
+        repository.updateTimer(ChaptersTimerOption(2))
+        assertEquals(PlaybackCommand.SetTimer(85.0, ChaptersTimerOption(2)), eventBus.commands.first())
+
+        repository.setChapter(0)
+
+        // two chapters from the start of c0, not the old target c2
+        assertEquals(PlaybackCommand.SetTimer(70.0, ChaptersTimerOption(2)), eventBus.commands.first())
       }
 
     @Test

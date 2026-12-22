@@ -134,37 +134,4 @@ class SettingsBackupManager
       backup.customHeaders?.let { connection.saveCustomHeaders(it) }
       backup.localUrls?.let { connection.saveLocalUrls(it) }
     }
-
-    private fun org.grakovne.lissen.domain.TimerOption.toDto() =
-      when (this) {
-        is org.grakovne.lissen.domain.ChaptersTimerOption -> TimerOptionDto(type = "chapters", count = chapters)
-        is org.grakovne.lissen.domain.DurationTimerOption -> TimerOptionDto(type = "duration", minutes = duration)
-      }
-
-    private fun TimerOptionDto.toTimerOption(): org.grakovne.lissen.domain.TimerOption? =
-      when (type) {
-        "chapters" -> {
-          count?.takeIf { it >= 1 }?.let {
-            org.grakovne.lissen.domain
-              .ChaptersTimerOption(it)
-          }
-        }
-
-        // stored before chapter counts existed
-        "episode" -> {
-          org.grakovne.lissen.domain
-            .ChaptersTimerOption(1)
-        }
-
-        "duration" -> {
-          minutes?.let {
-            org.grakovne.lissen.domain
-              .DurationTimerOption(it)
-          }
-        }
-
-        else -> {
-          null
-        }
-      }
   }

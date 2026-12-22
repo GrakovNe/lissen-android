@@ -57,8 +57,10 @@ class MediaRepository
     private val _timerOption = MutableStateFlow<TimerOption?>(null)
     val timerOption: StateFlow<TimerOption?> = _timerOption.asStateFlow()
 
-    // the chapter a chapters timer must reach; re-arms keep it, only a fresh choice moves it
-    private var timerTargetChapterIndex: Int? = null
+    // the chapter a chapters timer must reach, by id so reordering the book does not move it;
+    // re-arms keep it, only a fresh choice or an explicit chapter pick moves it
+    private var timerTargetChapterId: String? = null
+    private var retargetChaptersTimer = false
 
     private val _timerRemaining = MutableStateFlow<Long?>(null)
     val timerRemaining: StateFlow<Long?> = _timerRemaining.asStateFlow()
@@ -142,7 +144,9 @@ class MediaRepository
 
           updateProgressWhenReady()
 
-          if (byPlayback.not()) adjustTimer(totalPosition.value)
+          val retarget = retargetChaptersTimer
+          retargetChaptersTimer = false
+          if (byPlayback.not()) adjustTimer(totalPosition.value, retarget = retarget)
         }
 
         override fun onEnded() {
@@ -218,21 +222,20 @@ class MediaRepository
 
       when (timerOption) {
         is DurationTimerOption -> {
-          timerTargetChapterIndex = null
+          timerTargetChapterId = null
           scheduleServiceTimer(timerOption.duration * 60.0, timerOption)
         }
 
         is ChaptersTimerOption -> {
           val book = playingBook.value ?: return
           val position = position ?: totalPosition.value
-          timerTargetChapterIndex =
-            (calculateChapterIndex(book, position) + timerOption.chapters - 1).coerceAtMost(book.chapters.lastIndex)
+          timerTargetChapterId = targetChapterId(book, position, timerOption.chapters)
 
           scheduleChaptersTimer(book, position, timerOption.chapters)
         }
 
         null -> {
-          timerTargetChapterIndex = null
+          timerTargetChapterId = null
           cancelServiceTimer()
         }
       }
@@ -251,8 +254,14 @@ class MediaRepository
       val chapter = book.chapters.getOrNull(index)
 
       when (chapter) {
-        null -> Timber.w("Unable to set chapter index=$index for ${book.id}: no such chapter")
-        else -> seekTo(chapter.start)
+        null -> {
+          Timber.w("Unable to set chapter index=$index for ${book.id}: no such chapter")
+        }
+
+        else -> {
+          retargetChaptersTimer = true
+          seekTo(chapter.start)
+        }
       }
     }
 
@@ -580,19 +589,42 @@ class MediaRepository
 
     fun refreshTimer() = adjustTimer(totalPosition.value)
 
-    private fun adjustTimer(position: Double) {
-      when (_timerOption.value) {
-        is ChaptersTimerOption -> {
-          val book = playingBook.value ?: return
-          val target = timerTargetChapterIndex ?: return
-          val remaining = (target - calculateChapterIndex(book, position) + 1).coerceAtLeast(1)
+    private fun adjustTimer(
+      position: Double,
+      retarget: Boolean = false,
+    ) {
+      val option = _timerOption.value as? ChaptersTimerOption ?: return
+      val book = playingBook.value ?: return
 
-          scheduleChaptersTimer(book, position, remaining)
+      val targetIndex =
+        if (retarget) {
+          null
+        } else {
+          book.chapters.indexOfFirst { it.id == timerTargetChapterId }.takeIf { it >= 0 }
         }
 
-        is DurationTimerOption, null -> {}
+      if (targetIndex == null) {
+        timerTargetChapterId = targetChapterId(book, position, option.chapters)
+        scheduleChaptersTimer(book, position, option.chapters)
+        return
       }
+
+      val remaining = (targetIndex - calculateChapterIndex(book, position) + 1).coerceAtLeast(1)
+      if (remaining != option.chapters) _timerOption.value = ChaptersTimerOption(remaining)
+
+      scheduleChaptersTimer(book, position, remaining)
     }
+
+    private fun targetChapterId(
+      book: DetailedItem,
+      position: Double,
+      chapters: Int,
+    ): String =
+      book
+        .chapters
+        .getOrNull((calculateChapterIndex(book, position) + chapters - 1).coerceAtMost(book.chapters.lastIndex))
+        ?.id
+        .orEmpty()
 
     private fun scheduleChaptersTimer(
       book: DetailedItem,

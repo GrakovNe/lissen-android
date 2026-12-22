@@ -91,6 +91,13 @@ class PlaybackTimer
     val isChaptersTimerRunning: Boolean
       get() = timer != null && option is ChaptersTimerOption
 
+    // the chapter the timer must end in; only its outro is held, earlier ones are skipped
+    val isChaptersTimerOnTargetChapter: Boolean
+      get() {
+        val chaptersOption = option as? ChaptersTimerOption ?: return false
+        return boundariesPassed >= chaptersOption.chapters - 1
+      }
+
     /** True from the pause of an expiring chapter timer until every listener has seen that pause. */
     var isChaptersTimerExpiring: Boolean = false
       private set
