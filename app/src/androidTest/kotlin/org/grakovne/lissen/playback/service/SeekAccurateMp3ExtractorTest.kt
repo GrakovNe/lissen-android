@@ -23,6 +23,7 @@ class SeekAccurateMp3ExtractorTest {
   private val frameTimeUs = 1152L * 1_000_000L / 44_100L
   private val seekTargetFrame = 9200
   private val seekTargetUs = seekTargetFrame.toLong() * frameTimeUs
+
   // the TOC interpolation lands on frame 9220, whose true time is what playback should report
   private val trueTimeUs = 9220L * frameTimeUs
 

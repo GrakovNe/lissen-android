@@ -127,14 +127,15 @@ internal class SeekAccurateMp3Extractor(
         input.resetPeekPosition()
         input.advancePeekPosition(position.toInt())
         if (!input.peekFully(header, 0, 4, false)) break
-        val frame = parseFrameHeader(header) ?: run {
-          if (++garbage > MAX_GARBAGE_BYTES) {
-            indexFailed = true
-            return
+        val frame =
+          parseFrameHeader(header) ?: run {
+            if (++garbage > MAX_GARBAGE_BYTES) {
+              indexFailed = true
+              return
+            }
+            position++
+            continue
           }
-          position++
-          continue
-        }
         garbage = 0
         if (sampleRate == 0L) sampleRate = frame.sampleRate.toLong()
         if (position + frame.frameLength > length) break
@@ -249,8 +250,11 @@ internal class SeekAccurateMp3Extractor(
     ) {
       val input = extractor.currentInput
       val corrected =
-        if (input == null) timeUs
-        else extractor.correctSampleTime(timeUs, input.position)
+        if (input == null) {
+          timeUs
+        } else {
+          extractor.correctSampleTime(timeUs, input.position)
+        }
       delegate.sampleMetadata(corrected, flags, size, offset, cryptoData)
     }
   }
