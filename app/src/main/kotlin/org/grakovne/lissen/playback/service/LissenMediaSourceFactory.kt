@@ -5,6 +5,7 @@ import androidx.core.os.BundleCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
 import androidx.media3.exoplayer.source.ClippingMediaSource
@@ -12,6 +13,7 @@ import androidx.media3.exoplayer.source.ConcatenatingMediaSource2
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.SilenceMediaSource
+import androidx.media3.exoplayer.source.WrappingMediaSource
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import kotlinx.parcelize.Parcelize
 import org.grakovne.lissen.playback.service.PlaybackService.Companion.FILE_SEGMENTS
@@ -81,18 +83,32 @@ class LissenMediaSourceFactory(
 
       val (startUs, endUs) = clipBoundsUs(clipStart, clipEnd, toFileEnd)
 
-      return when {
-        startUs == 0L && endUs == C.TIME_END_OF_SOURCE -> {
-          source
+      val clipped =
+        when {
+          startUs == 0L && endUs == C.TIME_END_OF_SOURCE -> {
+            source
+          }
+
+          else -> {
+            ClippingMediaSource
+              .Builder(source)
+              .setStartPositionUs(startUs)
+              .setEndPositionUs(endUs)
+              .build()
+          }
         }
 
-        else -> {
-          ClippingMediaSource
-            .Builder(source)
-            .setStartPositionUs(startUs)
-            .setEndPositionUs(endUs)
-            .build()
-        }
+      // ExoPlayer advances to the next period when the renderer position reaches the
+      // next period's start, which is counted from this period's timeline duration. That
+      // duration comes from the extractor's estimate (for MP3, the Xing header), which can
+      // fall seconds short of the server's chapter boundary, losing the tail of the audio.
+      // The server duration is the boundary every other part of the app uses, so raise the
+      // reported duration to it, never below the extractor's own estimate.
+      val serverDurationUs = ((clipEnd - clipStart) * 1_000_000).toLong()
+      return if (serverDurationUs > 0 && clipEnd.isFinite()) {
+        DurationRaisedMediaSource(clipped, serverDurationUs)
+      } else {
+        clipped
       }
     }
 
@@ -162,4 +178,51 @@ class LissenMediaSourceFactory(
       return if (durationMs > 0) durationMs else 1L
     }
   }
+}
+
+@UnstableApi
+private class DurationRaisedMediaSource(
+  child: MediaSource,
+  private val minDurationUs: Long,
+) : WrappingMediaSource(child) {
+  override fun onChildSourceInfoRefreshed(timeline: Timeline) {
+    super.onChildSourceInfoRefreshed(DurationRaisedTimeline(timeline, minDurationUs))
+  }
+}
+
+private class DurationRaisedTimeline(
+  private val delegate: Timeline,
+  private val minDurationUs: Long,
+) : Timeline() {
+  override fun getWindowCount(): Int = delegate.windowCount
+
+  override fun getWindow(
+    index: Int,
+    window: Timeline.Window,
+    positionUs: Long,
+  ): Timeline.Window {
+    delegate.getWindow(index, window, positionUs)
+    if (window.durationUs != C.TIME_UNSET) {
+      window.durationUs = maxOf(window.durationUs, minDurationUs)
+    }
+    return window
+  }
+
+  override fun getPeriodCount(): Int = delegate.periodCount
+
+  override fun getPeriod(
+    index: Int,
+    period: Timeline.Period,
+    setIds: Boolean,
+  ): Timeline.Period {
+    delegate.getPeriod(index, period, setIds)
+    if (period.durationUs != C.TIME_UNSET) {
+      period.durationUs = maxOf(period.durationUs, minDurationUs)
+    }
+    return period
+  }
+
+  override fun getIndexOfPeriod(uid: Any): Int = delegate.getIndexOfPeriod(uid)
+
+  override fun getUidOfPeriod(index: Int): Any = delegate.getUidOfPeriod(index)
 }
