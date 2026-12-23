@@ -75,10 +75,24 @@ class PlaybackGeometryTest {
     }
 
     @Test
+    fun `chapter progress at the end of the book shows the end, not the start`() {
+      assertEquals(ChapterProgress(index = 2, position = 50.0, duration = 50.0), PlaybackGeometry.chapterProgress(book, 120.0))
+      assertEquals(ChapterProgress(index = 2, position = 49.95, duration = 50.0), PlaybackGeometry.chapterProgress(book, 119.95))
+    }
+
+    @Test
     fun `the total position adds the files before the playing one`() {
       assertEquals(75.0, PlaybackGeometry.totalPosition(book, mediaItemIndex = 2, filePosition = 5.0))
       assertEquals(5.0, PlaybackGeometry.totalPosition(book, mediaItemIndex = -1, filePosition = 5.0))
       assertEquals(125.0, PlaybackGeometry.totalPosition(book, mediaItemIndex = 10, filePosition = 5.0))
+    }
+
+    @Test
+    fun `the total position does not run past a server chapter mark`() {
+      // audio past the mark still plays in the chapter's media item, but the next chapter
+      // starts at the server mark: the total must not move backwards when it changes
+      assertEquals(30.0, PlaybackGeometry.totalPosition(book, mediaItemIndex = 0, filePosition = 32.6))
+      assertEquals(30.0, PlaybackGeometry.totalPosition(book, mediaItemIndex = 0, filePosition = 30.0))
     }
 
     @Test

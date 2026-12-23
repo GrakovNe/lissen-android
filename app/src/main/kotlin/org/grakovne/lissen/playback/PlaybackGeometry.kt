@@ -33,12 +33,24 @@ object PlaybackGeometry {
     book: DetailedItem,
     totalPosition: Double,
   ): ChapterProgress {
-    val (index, position) = calculateChapterIndexAndPosition(book, totalPosition)
+    val (index, rawPosition) = calculateChapterIndexAndPosition(book, totalPosition)
+    val chapter = book.chapters.getOrNull(index)
+    val duration = chapter?.duration ?: 0.0
+
+    // calculateChapterIndexAndPosition reports 0.0 within 0.1 s of the book's end, which used
+    // to be a single poll tick; audio past the last mark now plays for seconds, so show the
+    // position inside the last chapter instead of snapping back to its start
+    val position =
+      if (index == book.chapters.lastIndex && chapter != null && totalPosition >= chapter.end - 0.1) {
+        (totalPosition - chapter.start).coerceIn(0.0, duration)
+      } else {
+        rawPosition.coerceIn(0.0, duration)
+      }
 
     return ChapterProgress(
       index = index,
       position = position,
-      duration = book.chapters.getOrNull(index)?.duration ?: 0.0,
+      duration = duration,
     )
   }
 
@@ -48,9 +60,14 @@ object PlaybackGeometry {
     filePosition: Double,
   ): Double {
     val chapters = book.chapters
-    val accumulated = chapters.take(mediaItemIndex.coerceIn(0, chapters.size)).sumOf { it.duration }
+    val index = mediaItemIndex.coerceIn(0, chapters.size)
+    val accumulated = chapters.take(index).sumOf { it.duration }
 
-    return accumulated + filePosition
+    // audio past a server chapter mark still plays in the chapter's own media item, but the
+    // next chapter's start is counted from the server durations: reporting past the mark
+    // would move the total backwards when the chapter changes
+    val chapter = chapters.getOrNull(index)
+    return accumulated + if (chapter == null) filePosition else filePosition.coerceAtMost(chapter.duration)
   }
 
   fun totalDuration(book: DetailedItem): Double = book.chapters.sumOf { it.duration }

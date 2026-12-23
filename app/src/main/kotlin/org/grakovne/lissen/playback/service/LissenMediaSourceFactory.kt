@@ -133,7 +133,8 @@ class LissenMediaSourceFactory(
      * The no-end sentinel is [C.TIME_END_OF_SOURCE] (`Long.MIN_VALUE`), not [C.TIME_UNSET]:
      * `ClippingConfiguration.Builder.setEndPositionUs` rejects every other value below zero.
      * NaN or negative bounds from the server are treated as the whole file, as are clips that
-     * reach the end of their file, whose server end is only an estimate.
+     * reach the end of their file: capping those at clipEnd bounds them by the shorter of the
+     * server end and the extractor's duration estimate, which can fall seconds short (#595).
      */
     internal fun clipBoundsUs(
       clipStart: Double,

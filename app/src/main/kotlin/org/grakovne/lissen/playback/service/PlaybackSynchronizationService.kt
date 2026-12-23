@@ -230,8 +230,8 @@ class PlaybackSynchronizationService
     }
 
     private suspend fun runSync() {
-      val overallProgress = getProgress(exoPlayer) ?: return
       val currentItem = syncState.value.item ?: return
+      val overallProgress = getProgress(currentItem, exoPlayer) ?: return
 
       Timber.d("Trying to sync $overallProgress for ${currentItem.id}")
 
@@ -376,16 +376,25 @@ class PlaybackSynchronizationService
         )
     }
 
-    private fun getProgress(exoPlayer: ExoPlayer): PlaybackProgress? =
+    private fun getProgress(
+      item: DetailedItem,
+      exoPlayer: ExoPlayer,
+    ): PlaybackProgress? =
       exoPlayer.currentMediaItem
         ?.mediaMetadata
         ?.extras
         ?.getLong(CHAPTER_START_MS, -1)
         ?.takeIf { it >= 0 }
         ?.let { currentChapterOffsetMs ->
+          // audio past a server chapter mark still plays in the chapter's own media item, but
+          // the next chapter starts at the server mark: report the mark, not past it
+          val chapter = item.chapters.getOrNull(exoPlayer.currentMediaItemIndex)
+          val positionMs =
+            if (chapter == null) exoPlayer.currentPosition else minOf(exoPlayer.currentPosition, (chapter.duration * 1000).toLong())
+
           PlaybackProgress(
-            currentTotalTime = (currentChapterOffsetMs + exoPlayer.currentPosition) / 1000.0,
-            currentChapterTime = exoPlayer.currentPosition / 1000.0,
+            currentTotalTime = (currentChapterOffsetMs + positionMs) / 1000.0,
+            currentChapterTime = positionMs / 1000.0,
           )
         }
 
