@@ -1,8 +1,11 @@
 package org.grakovne.lissen.playback.service
 
+import android.net.Uri
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorsFactory
+import androidx.media3.extractor.mp3.Mp3Extractor
 import androidx.media3.extractor.mp4.Mp4Extractor
 
 /**
@@ -16,5 +19,18 @@ import androidx.media3.extractor.mp4.Mp4Extractor
  * playback stops with an OutOfMemoryError (#534), so MP4 artwork parsing is disabled.
  */
 @UnstableApi
-fun playbackExtractorsFactory(): ExtractorsFactory =
-  DefaultExtractorsFactory().setMp4ExtractorFlags(Mp4Extractor.FLAG_DISABLE_ARTWORK_METADATA)
+fun playbackExtractorsFactory(): ExtractorsFactory {
+  val base = DefaultExtractorsFactory().setMp4ExtractorFlags(Mp4Extractor.FLAG_DISABLE_ARTWORK_METADATA)
+
+  return object : ExtractorsFactory {
+    override fun createExtractors(): Array<Extractor> = wrap(base.createExtractors())
+
+    override fun createExtractors(
+      uri: Uri,
+      headers: Map<String, List<String>>,
+    ): Array<Extractor> = wrap(base.createExtractors(uri, headers))
+
+    private fun wrap(extractors: Array<Extractor>): Array<Extractor> =
+      extractors.map { if (it is Mp3Extractor) SeekAccurateMp3Extractor(it) else it }.toTypedArray()
+  }
+}

@@ -218,8 +218,11 @@ internal class DurationRaisedTimeline(
     setIds: Boolean,
   ): Timeline.Period {
     delegate.getPeriod(index, period, setIds)
+    // a clipped period reports durationUs in the original timeline's coordinates and a
+    // negative positionInWindowUs (-clipStart), so the floor for the period is the server
+    // end, not the segment length
     if (period.durationUs != C.TIME_UNSET) {
-      period.durationUs = maxOf(period.durationUs, minDurationUs)
+      period.durationUs = maxOf(period.durationUs, minDurationUs - period.positionInWindowUs)
     }
     return period
   }
