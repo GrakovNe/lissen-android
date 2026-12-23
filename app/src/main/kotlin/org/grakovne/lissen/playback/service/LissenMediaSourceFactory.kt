@@ -21,8 +21,9 @@ data class FileClip(
   val fileId: String,
   val clipStart: Double,
   val clipEnd: Double,
-  // the clip runs to the end of its file: the server's clipEnd is only an estimate of where the
-  // audio ends, so such a clip plays to the real end of the file instead of being cut at it
+  // the clip runs to the end of its file, so it is not capped at clipEnd: a clip there is
+  // bounded by the shorter of the server end and the extractor's duration estimate, which can
+  // fall seconds short of the real end of the audio (#595)
   val toFileEnd: Boolean = false,
 ) : Parcelable
 
@@ -81,7 +82,7 @@ class LissenMediaSourceFactory(
       val (startUs, endUs) = clipBoundsUs(clipStart, clipEnd, toFileEnd)
 
       return when {
-        startUs == 0L && endUs == C.TIME_UNSET -> {
+        startUs == 0L && endUs == C.TIME_END_OF_SOURCE -> {
           source
         }
 
@@ -128,7 +129,12 @@ class LissenMediaSourceFactory(
   }
 
   internal companion object {
-    /** NaN or negative bounds from the server would make media3 reject the clip. They are treated as the whole file. */
+    /**
+     * The no-end sentinel is [C.TIME_END_OF_SOURCE] (`Long.MIN_VALUE`), not [C.TIME_UNSET]:
+     * `ClippingConfiguration.Builder.setEndPositionUs` rejects every other value below zero.
+     * NaN or negative bounds from the server are treated as the whole file, as are clips that
+     * reach the end of their file, whose server end is only an estimate.
+     */
     internal fun clipBoundsUs(
       clipStart: Double,
       clipEnd: Double,
@@ -137,9 +143,9 @@ class LissenMediaSourceFactory(
       val startUs = if (clipStart.isFinite() && clipStart > 0) (clipStart * 1_000_000).toLong() else 0L
       val endUs =
         when {
-          toFileEnd -> C.TIME_UNSET
-          !clipEnd.isFinite() || clipEnd <= 0 -> C.TIME_UNSET
-          clipEnd * 1_000_000 <= startUs -> C.TIME_UNSET
+          toFileEnd -> C.TIME_END_OF_SOURCE
+          !clipEnd.isFinite() || clipEnd <= 0 -> C.TIME_END_OF_SOURCE
+          clipEnd * 1_000_000 <= startUs -> C.TIME_END_OF_SOURCE
           else -> (clipEnd * 1_000_000).toLong()
         }
 
