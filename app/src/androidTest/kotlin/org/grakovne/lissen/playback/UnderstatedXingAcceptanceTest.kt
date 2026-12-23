@@ -70,6 +70,11 @@ class UnderstatedXingAcceptanceTest : RealPlayerTest() {
 
   @Test
   fun a_chapter_transitions_at_the_server_duration_not_the_xing_estimate() {
+    awaitOnMain("ready") { player.playbackState == Player.STATE_READY }
+    var duration = -1L
+    onMain { duration = player.duration }
+    assertTrue("the reported duration is the server duration, not the Xing estimate: $duration", duration == 11_000L)
+
     awaitOnMain("the end of the item") { player.playbackState == Player.STATE_ENDED }
 
     val leftFirst = discontinuities.single { it.fromIndex == 0 && it.toIndex == 1 }

@@ -181,16 +181,18 @@ class LissenMediaSourceFactory(
 }
 
 @UnstableApi
-private class DurationRaisedMediaSource(
+internal class DurationRaisedMediaSource(
   child: MediaSource,
   private val minDurationUs: Long,
 ) : WrappingMediaSource(child) {
+  internal val childSource: MediaSource get() = mediaSource
+
   override fun onChildSourceInfoRefreshed(timeline: Timeline) {
     super.onChildSourceInfoRefreshed(DurationRaisedTimeline(timeline, minDurationUs))
   }
 }
 
-private class DurationRaisedTimeline(
+internal class DurationRaisedTimeline(
   private val delegate: Timeline,
   private val minDurationUs: Long,
 ) : Timeline() {

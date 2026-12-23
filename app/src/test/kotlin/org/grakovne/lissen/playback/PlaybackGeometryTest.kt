@@ -96,6 +96,20 @@ class PlaybackGeometryTest {
     }
 
     @Test
+    fun `a chapter with no known duration does not freeze the total position`() {
+      val book =
+        podcast(
+          chapters =
+            listOf(
+              chapter(id = "c0", index = 0, duration = 0.0, publishedAt = 1L),
+              chapter(id = "c1", index = 1, duration = 40.0, publishedAt = 2L),
+            ),
+        )
+
+      assertEquals(12.0, PlaybackGeometry.totalPosition(book, mediaItemIndex = 0, filePosition = 12.0))
+    }
+
+    @Test
     fun `an absolute position is the current chapter start plus the offset`() {
       assertEquals(40.0, PlaybackGeometry.absolutePosition(book, totalPosition = 35.0, chapterPosition = 10.0))
       assertNull(PlaybackGeometry.absolutePosition(podcast(chapters = emptyList()), totalPosition = 0.0, chapterPosition = 10.0))

@@ -171,6 +171,16 @@ class SyncAfterPrepareTest {
   }
 
   @Test
+  fun `audio past a server chapter mark reports the mark, not past it`() {
+    seek(32_600L)
+    playerEvent()
+
+    // the reported total sits on the mark, which calculateChapterIndexAndPosition reads as
+    // the next chapter's start: the index is 1, the position itself is clamped to the mark
+    coVerify(exactly = 1) { mediaProvider.syncProgress(session, item, 1, PlaybackProgress(30.0, 30.0), any()) }
+  }
+
+  @Test
   fun `the next item is not engaged by the previous one`() {
     seek(5_000L)
     playerEvent()

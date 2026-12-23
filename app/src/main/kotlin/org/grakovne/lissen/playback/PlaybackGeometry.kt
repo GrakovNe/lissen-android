@@ -67,7 +67,7 @@ object PlaybackGeometry {
     // next chapter's start is counted from the server durations: reporting past the mark
     // would move the total backwards when the chapter changes
     val chapter = chapters.getOrNull(index)
-    return accumulated + if (chapter == null) filePosition else filePosition.coerceAtMost(chapter.duration)
+    return accumulated + if (chapter == null || chapter.duration <= 0.0) filePosition else filePosition.coerceAtMost(chapter.duration)
   }
 
   fun totalDuration(book: DetailedItem): Double = book.chapters.sumOf { it.duration }

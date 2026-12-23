@@ -3,13 +3,14 @@ package org.grakovne.lissen.playback
 import android.os.Bundle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.exoplayer.source.ClippingMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.exoplayer.source.WrappingMediaSource
 import androidx.media3.exoplayer.source.SilenceMediaSource
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.mockk.every
 import io.mockk.mockk
 import org.grakovne.lissen.content.ExternalCoverProvider
+import org.grakovne.lissen.playback.service.DurationRaisedMediaSource
 import org.grakovne.lissen.playback.service.FileClip
 import org.grakovne.lissen.playback.service.LissenMediaSourceFactory
 import org.grakovne.lissen.playback.service.PlaybackService.Companion.CHAPTER_START_MS
@@ -96,8 +97,8 @@ class LissenMediaSourceFactoryTest {
       )
 
     assertTrue(
-      "expected a wrapping source over a ClippingMediaSource, got $mediaSource",
-      mediaSource is WrappingMediaSource,
+      "expected a duration-raised source over a ClippingMediaSource, got $mediaSource",
+      mediaSource is DurationRaisedMediaSource && mediaSource.childSource is ClippingMediaSource,
     )
   }
 }
