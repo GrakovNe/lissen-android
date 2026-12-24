@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -96,7 +97,8 @@ class PlayerViewModel
         try {
           val result = mediaRepository.markFinished(finished)
           if (result is OperationResult.Error) _markFinishedFailed.tryEmit(Unit)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+          if (e is CancellationException) throw e
           _markFinishedFailed.tryEmit(Unit)
         } finally {
           _isMarkingFinished.value = false

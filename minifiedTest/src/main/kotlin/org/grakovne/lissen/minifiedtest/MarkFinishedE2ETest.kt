@@ -1,5 +1,6 @@
 package org.grakovne.lissen.minifiedtest
 
+import android.graphics.Color
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.StaleObjectException
@@ -34,7 +35,7 @@ class MarkFinishedE2ETest {
     if (x !in 0 until bitmap.width || y !in 0 until bitmap.height) return false
 
     val pixel = bitmap.getPixel(x, y)
-    val luminance = android.graphics.Color.red(pixel) + android.graphics.Color.green(pixel) + android.graphics.Color.blue(pixel)
+    val luminance = Color.red(pixel) + Color.green(pixel) + Color.blue(pixel)
     return luminance < 3 * 128
   }
 
