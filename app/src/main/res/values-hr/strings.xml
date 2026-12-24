@@ -309,4 +309,8 @@
     <string name="local_route_add">Dodaj adresu</string>
     <string name="a11y_delete_local_route">Ukloni lokalnu adresu</string>
     <string name="player_cover_small_widget_label">Trenutačno se reproducira (malo)</string>
+    <string name="library_view_grid">Mreža</string>
+    <string name="library_view_list">Popis</string>
+    <string name="library_grid_collapse">Sažmi</string>
+    <string name="library_view_title">Prikaži knjižnicu kao</string>
 </resources>
