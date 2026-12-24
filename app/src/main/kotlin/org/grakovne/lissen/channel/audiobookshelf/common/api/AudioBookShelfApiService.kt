@@ -45,6 +45,12 @@ class AudioBookShelfApiService
         call = { client -> safeApiCall(connection, conditionalCache) { apiCall.invoke(client) } },
       )
 
+    suspend fun makeRequestVoid(apiCall: suspend (client: AudiobookshelfApiClient) -> Response<Unit>): OperationResult<Unit> =
+      executeWithRetry(
+        networkError = { OperationResult.Error(OperationError.NetworkError) },
+        call = { client -> safeApiCallVoid(connection, conditionalCache) { apiCall.invoke(client) } },
+      )
+
     private suspend fun <R> executeWithRetry(
       networkError: () -> R,
       call: suspend (client: AudiobookshelfApiClient) -> R,

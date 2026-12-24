@@ -244,13 +244,12 @@ class AudioBookshelfRepository
         }
 
     suspend fun dropBookmark(bookmark: Bookmark): OperationResult<Unit> =
-      audioBookShelfApiService
-        .makeRequest {
-          it.dropBookmarks(
-            libraryItemId = bookmark.libraryItemId,
-            totalTime = bookmark.totalPosition.toInt(),
-          )
-        }
+      audioBookShelfApiService.makeRequestVoid {
+        it.dropBookmarks(
+          libraryItemId = bookmark.libraryItemId,
+          totalTime = bookmark.totalPosition.toInt(),
+        )
+      }
 
     suspend fun fetchServerStatus(): OperationResult<ServerStatusResponse> =
       audioBookShelfApiService.makeRequest {
@@ -275,7 +274,7 @@ class AudioBookshelfRepository
       itemId: String,
       finished: Boolean,
     ): OperationResult<Unit> =
-      audioBookShelfApiService.makeRequest {
+      audioBookShelfApiService.makeRequestVoid {
         it.updateMediaProgress(
           itemId = itemId,
           request = FinishedProgressRequest(finished),

@@ -20,6 +20,19 @@ suspend fun <T> safeApiCall(
   connection: ConnectionPreferences,
   cache: ConditionalCache,
   apiCall: suspend () -> Response<T>,
+): OperationResult<T> = safeApiCallInternal(connection, cache, apiCall, allowEmptyBody = false)
+
+suspend fun safeApiCallVoid(
+  connection: ConnectionPreferences,
+  cache: ConditionalCache,
+  apiCall: suspend () -> Response<Unit>,
+): OperationResult<Unit> = safeApiCallInternal(connection, cache, apiCall, allowEmptyBody = true)
+
+private suspend fun <T> safeApiCallInternal(
+  connection: ConnectionPreferences,
+  cache: ConditionalCache,
+  apiCall: suspend () -> Response<T>,
+  allowEmptyBody: Boolean,
 ): OperationResult<T> =
   try {
     val first = apiCall.invoke()
@@ -32,7 +45,7 @@ suspend fun <T> safeApiCall(
     val response = if (evicted) apiCall.invoke() else first
 
     if (response.isSuccessful || response.code() == HTTP_NOT_MODIFIED) {
-      mapResponse(response, key, conditional, cache)
+      mapResponse(response, key, conditional, cache, allowEmptyBody)
     } else {
       response.errorBody()?.close()
       errorForCode(response.code())
@@ -60,6 +73,7 @@ private fun <T> mapResponse(
   key: String,
   conditional: Boolean,
   cache: ConditionalCache,
+  allowEmptyBody: Boolean,
 ): OperationResult<T> {
   if (response.code() == HTTP_NOT_MODIFIED) {
     return cache
@@ -79,7 +93,7 @@ private fun <T> mapResponse(
       OperationResult.Success(body)
     }
 
-    !conditional && (response.code() == 204 || response.code() == 205) -> {
+    !conditional && (response.code() == 204 || response.code() == 205 || (response.code() in 200..299 && allowEmptyBody)) -> {
       OperationResult.Success(Unit as T)
     }
 

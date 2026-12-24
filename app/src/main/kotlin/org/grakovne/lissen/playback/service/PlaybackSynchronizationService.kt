@@ -231,7 +231,18 @@ class PlaybackSynchronizationService
       serviceScope.launch { drainSyncs(currentItem) }
     }
 
+    private val syncMutex = Mutex()
+
     private suspend fun runSync() {
+      if (syncMutex.tryLock().not()) return
+      try {
+        runSyncLocked()
+      } finally {
+        syncMutex.unlock()
+      }
+    }
+
+    private suspend fun runSyncLocked() {
       val overallProgress = getProgress(exoPlayer) ?: return
       val currentItem = syncState.value.item ?: return
       if (syncState.value.markingFinished) return
@@ -288,7 +299,10 @@ class PlaybackSynchronizationService
     private val drainMutex = Mutex()
 
     /** Waits out a sync drain already in flight, so a caller can act on the server state after it. */
-    suspend fun awaitSyncIdle() = drainMutex.withLock {}
+    suspend fun awaitSyncIdle() =
+      syncMutex.withLock {
+        drainMutex.withLock {}
+      }
 
     private suspend fun drainSyncs(currentItem: DetailedItem) =
       drainMutex.withLock {
