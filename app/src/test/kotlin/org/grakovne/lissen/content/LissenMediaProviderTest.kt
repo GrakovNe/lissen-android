@@ -1089,6 +1089,100 @@ class LissenMediaProviderTest {
   }
 
   @Nested
+  inner class SetFinished {
+    @Test
+    fun `writes locally and exports to the channel on success`() =
+      runBlocking {
+        coEvery { localCacheRepository.setFinished(any(), any()) } returns Unit
+        coEvery { mediaChannel.setFinished("book-1", true) } returns OperationResult.Success(Unit)
+
+        val result = provider.setFinished(detailedItem("book-1"), finished = true)
+
+        assertInstanceOf(OperationResult.Success::class.java, result)
+        coVerify { localCacheRepository.setFinished(any(), true) }
+        coVerify { mediaChannel.setFinished("book-1", true) }
+      }
+
+    @Test
+    fun `keeps the local write when the export fails`() =
+      runBlocking {
+        coEvery { localCacheRepository.setFinished(any(), any()) } returns Unit
+        coEvery { mediaChannel.setFinished("book-1", true) } returns OperationResult.Error(OperationError.NetworkError)
+
+        val result = provider.setFinished(detailedItem("book-1"), finished = true)
+
+        assertInstanceOf(OperationResult.Error::class.java, result)
+        coVerify { localCacheRepository.setFinished(any(), true) }
+      }
+
+    @Test
+    fun `fetchBook re-exports a diverged local finished state`() =
+      runBlocking {
+        val remote = detailedItem("book-1", chapters = listOf(chapter("c0", 0, 60.0))).copy(
+          progress = MediaProgress(currentTime = 30.0, isFinished = false, lastUpdate = 100L),
+          libraryType = LibraryType.LIBRARY,
+        )
+        every { preferences.isForceCache() } returns false
+        coEvery { mediaChannel.fetchBook("book-1") } returns OperationResult.Success(remote)
+        coEvery { localCacheRepository.fetchPlayingItemProgress("book-1") } returns MediaProgress(currentTime = 30.0, isFinished = true, lastUpdate = 200L)
+        coEvery { mediaChannel.setFinished("book-1", true) } returns OperationResult.Success(Unit)
+
+        val result = provider.fetchBook("book-1")
+
+        assertEquals(true, (result as OperationResult.Success).data.progress?.isFinished)
+        coVerify { mediaChannel.setFinished("book-1", true) }
+      }
+
+    @Test
+    fun `fetchBook does not re-export when local and server agree`() =
+      runBlocking {
+        val remote = detailedItem("book-1", chapters = listOf(chapter("c0", 0, 60.0))).copy(
+          progress = MediaProgress(currentTime = 30.0, isFinished = true, lastUpdate = 100L),
+          libraryType = LibraryType.LIBRARY,
+        )
+        every { preferences.isForceCache() } returns false
+        coEvery { mediaChannel.fetchBook("book-1") } returns OperationResult.Success(remote)
+        coEvery { localCacheRepository.fetchPlayingItemProgress("book-1") } returns MediaProgress(currentTime = 30.0, isFinished = true, lastUpdate = 200L)
+
+        provider.fetchBook("book-1")
+
+        coVerify(exactly = 0) { mediaChannel.setFinished(any(), any()) }
+      }
+
+    @Test
+    fun `keeps finished progress at the end of the book`() =
+      runBlocking {
+        val item =
+          detailedItem("book-1", chapters = listOf(chapter("c0", 0, 60.0))).copy(
+            progress = MediaProgress(currentTime = 60.0, isFinished = true, lastUpdate = 1L),
+          )
+        every { preferences.isForceCache() } returns true
+        coEvery { localCacheRepository.fetchBook("book-1") } returns item
+
+        val result = provider.fetchBook("book-1")
+
+        val progress = (result as OperationResult.Success).data.progress
+        assertEquals(true, progress?.isFinished)
+        assertEquals(0.0, progress?.currentTime)
+      }
+
+    @Test
+    fun `drops unfinished progress at the end of the book`() =
+      runBlocking {
+        val item =
+          detailedItem("book-1", chapters = listOf(chapter("c0", 0, 60.0))).copy(
+            progress = MediaProgress(currentTime = 60.0, isFinished = false, lastUpdate = 1L),
+          )
+        every { preferences.isForceCache() } returns true
+        coEvery { localCacheRepository.fetchBook("book-1") } returns item
+
+        val result = provider.fetchBook("book-1")
+
+        assertEquals(null, (result as OperationResult.Success).data.progress)
+      }
+  }
+
+  @Nested
   inner class Bookmarks {
     @Test
     fun `provideBookmarks deduplicates bookmarks with same libraryItemId and totalPosition`() =

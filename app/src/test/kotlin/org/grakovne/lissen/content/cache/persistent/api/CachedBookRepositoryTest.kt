@@ -807,6 +807,70 @@ class CachedBookRepositoryTest {
       assertFalse(progressSlot.captured.isFinished)
     }
 
+  @Test
+  fun `setFinished true preserves the stored position`() =
+    runBlocking {
+      coEvery { bookDao.fetchMediaProgress("b1") } returns MediaProgressEntity(bookId = "b1", currentTime = 42.0, isFinished = false, lastUpdate = 1L)
+      val progressSlot = slot<MediaProgressEntity>()
+      coEvery { bookDao.upsertMediaProgress(capture(progressSlot)) } returns Unit
+
+      repository.setFinished(detailedItem("b1"), finished = true)
+
+      assertTrue(progressSlot.captured.isFinished)
+      assertEquals("b1", progressSlot.captured.bookId)
+      assertEquals(42.0, progressSlot.captured.currentTime)
+      assertTrue(progressSlot.captured.lastUpdate > 1L)
+    }
+
+  @Test
+  fun `setFinished false resets the stored position to zero`() =
+    runBlocking {
+      coEvery { bookDao.fetchMediaProgress("b1") } returns MediaProgressEntity(bookId = "b1", currentTime = 42.0, isFinished = true, lastUpdate = 1L)
+      val progressSlot = slot<MediaProgressEntity>()
+      coEvery { bookDao.upsertMediaProgress(capture(progressSlot)) } returns Unit
+
+      repository.setFinished(detailedItem("b1"), finished = false)
+
+      assertFalse(progressSlot.captured.isFinished)
+      assertEquals(0.0, progressSlot.captured.currentTime)
+      assertTrue(progressSlot.captured.lastUpdate > 1L)
+    }
+
+  @Test
+  fun `setFinished true falls back to the item progress when no row is stored`() =
+    runBlocking {
+      coEvery { bookDao.fetchMediaProgress("b1") } returns null
+      val progressSlot = slot<MediaProgressEntity>()
+      coEvery { bookDao.upsertMediaProgress(capture(progressSlot)) } returns Unit
+
+      repository.setFinished(detailedItem("b1", progress = MediaProgress(currentTime = 17.0, isFinished = false, lastUpdate = 1L)), finished = true)
+
+      assertTrue(progressSlot.captured.isFinished)
+      assertEquals(17.0, progressSlot.captured.currentTime)
+    }
+
+  private fun detailedItem(
+    id: String,
+    progress: MediaProgress? = null,
+  ) = DetailedItem(
+    id = id,
+    title = "Title",
+    subtitle = null,
+    author = null,
+    narrator = null,
+    publisher = null,
+    series = emptyList(),
+    year = null,
+    abstract = null,
+    files = emptyList(),
+    chapters = emptyList(),
+    progress = progress,
+    libraryId = LIBRARY_ID,
+    localProvided = false,
+    createdAt = 0L,
+    updatedAt = 0L,
+  )
+
   private fun member(
     playlistId: String,
     bookId: String,

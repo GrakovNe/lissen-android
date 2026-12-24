@@ -61,6 +61,17 @@ class LibraryAudiobookshelfChannelTest {
     )
 
   @Test
+  fun `setFinished delegates to the repository`() =
+    runBlocking {
+      coEvery { repository.updateMediaProgress("book-1", true) } returns OperationResult.Success(Unit)
+
+      val result = channel.setFinished("book-1", finished = true)
+
+      assertInstanceOf(OperationResult.Success::class.java, result)
+      coVerify { repository.updateMediaProgress("book-1", true) }
+    }
+
+  @Test
   fun `fetchSeriesItems collects books across all pages and stops once total is reached`() =
     runBlocking {
       coEvery { repository.fetchSeriesItems(LIBRARY, SERIES, any(), 0) } returns page((1..20).map { "b$it" }, total = 45)

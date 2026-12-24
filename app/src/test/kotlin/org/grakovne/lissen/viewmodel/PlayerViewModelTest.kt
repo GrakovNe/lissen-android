@@ -102,6 +102,36 @@ class PlayerViewModelTest {
   }
 
   @Nested
+  inner class MarkFinished {
+    @Test
+    fun `delegates to the repository and clears pending on success`() =
+      runTest {
+        coEvery { mediaRepository.markFinished(true) } returns OperationResult.Success(Unit)
+
+        viewModel.markFinished(true)
+        runCurrent()
+
+        coVerify { mediaRepository.markFinished(true) }
+        assertFalse(viewModel.isMarkingFinished.value)
+      }
+
+    @Test
+    fun `reports failure and clears pending`() =
+      runTest {
+        coEvery { mediaRepository.markFinished(false) } returns OperationResult.Error(OperationError.NetworkError)
+        val failures = mutableListOf<Unit>()
+        val job = launch { viewModel.markFinishedFailed.collect { failures += it } }
+
+        viewModel.markFinished(false)
+        runCurrent()
+        job.cancel()
+
+        assertEquals(1, failures.size)
+        assertFalse(viewModel.isMarkingFinished.value)
+      }
+  }
+
+  @Nested
   inner class PlayingQueue {
     @Test
     fun `expandPlayingQueue sets playingQueueExpanded to true`() {
