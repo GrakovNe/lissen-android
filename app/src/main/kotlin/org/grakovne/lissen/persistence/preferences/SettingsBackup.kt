@@ -36,6 +36,7 @@ data class SettingsBackup(
   val downloadChaptersCount: Int? = null,
   val defaultSleepTimerType: String? = null,
   val defaultSleepTimerMinutes: Int? = null,
+  val defaultSleepTimerCount: Int? = null,
   val sleepTimerSettings: SleepTimerSettings? = null,
   val crashReportingEnabled: Boolean? = null,
   val activityLoggingEnabled: Boolean? = null,

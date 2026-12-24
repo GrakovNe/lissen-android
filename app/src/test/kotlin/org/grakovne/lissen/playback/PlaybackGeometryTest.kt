@@ -186,6 +186,43 @@ class PlaybackGeometryTest {
     @Test
     fun `no chapter means no timer`() {
       assertNull(PlaybackGeometry.remainingInChapter(podcast(chapters = emptyList()), totalPosition = 0.0, speed = 1f))
+      assertNull(PlaybackGeometry.remainingInChapters(podcast(chapters = emptyList()), totalPosition = 0.0, chapters = 3, speed = 1f))
+    }
+
+    @Test
+    fun `two chapters add the full next chapter to the rest of the current one`() {
+      // 5 s into c1 (40 s), then all of c2 (50 s)
+      assertEquals(85.0, PlaybackGeometry.remainingInChapters(book, totalPosition = 35.0, chapters = 2, speed = 1f))
+    }
+
+    @Test
+    fun `three chapters walk the whole book from the middle`() {
+      // 5 s into c0, then all of c1 and c2
+      assertEquals(115.0, PlaybackGeometry.remainingInChapters(book, totalPosition = 5.0, chapters = 3, speed = 1f))
+    }
+
+    @Test
+    fun `a count past the chapters left stops at the end of the book`() {
+      assertEquals(85.0, PlaybackGeometry.remainingInChapters(book, totalPosition = 35.0, chapters = 5, speed = 1f))
+    }
+
+    @Test
+    fun `a multi-chapter timer shrinks with the playback speed`() {
+      assertEquals(42.5, PlaybackGeometry.remainingInChapters(book, totalPosition = 35.0, chapters = 2, speed = 2f))
+    }
+
+    @Test
+    fun `an auto-skipped outro ends each chapter early`() {
+      val skip = AutoSkipConfiguration(introSeconds = 0, outroSeconds = 10)
+      // c1 ends 10 s early (25 s left), c2 counts from its outro start (40 s)
+      assertEquals(65.0, PlaybackGeometry.remainingInChapters(book, totalPosition = 35.0, chapters = 2, speed = 1f, autoSkip = skip))
+    }
+
+    @Test
+    fun `inside the outro the current chapter runs to its real end, the next still ends early`() {
+      val skip = AutoSkipConfiguration(introSeconds = 0, outroSeconds = 10)
+      // 35 s into c1: 5 s to the real end, then c2 to its outro start (40 s)
+      assertEquals(45.0, PlaybackGeometry.remainingInChapters(book, totalPosition = 65.0, chapters = 2, speed = 1f, autoSkip = skip))
     }
 
     @Test

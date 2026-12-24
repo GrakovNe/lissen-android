@@ -4,7 +4,7 @@ import com.squareup.moshi.Types
 import kotlinx.coroutines.flow.Flow
 import org.grakovne.lissen.common.AudioFocusLossPolicy
 import org.grakovne.lissen.common.moshi
-import org.grakovne.lissen.domain.CurrentEpisodeTimerOption
+import org.grakovne.lissen.domain.ChaptersTimerOption
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.DurationTimerOption
 import org.grakovne.lissen.domain.EqualizerSettings
@@ -223,19 +223,6 @@ class PlaybackPreferences
         emptyMap()
       }
 
-    private fun TimerOption.toDto() =
-      when (this) {
-        CurrentEpisodeTimerOption -> TimerOptionDto(type = "episode")
-        is DurationTimerOption -> TimerOptionDto(type = "duration", minutes = duration)
-      }
-
-    private fun TimerOptionDto.toTimerOption(): TimerOption? =
-      when (type) {
-        "episode" -> CurrentEpisodeTimerOption
-        "duration" -> minutes?.let { DurationTimerOption(it) }
-        else -> null
-      }
-
     companion object {
       private const val KEY_PLAYING_ITEM = "playing_item"
       private const val KEY_LAST_PLAYING_LIBRARY_ID = "last_playing_library_id"
@@ -258,4 +245,22 @@ class PlaybackPreferences
           DetailedItem::class.java,
         )
     }
+  }
+
+internal fun TimerOption.toDto() =
+  when (this) {
+    is ChaptersTimerOption -> TimerOptionDto(type = "chapters", count = chapters)
+    is DurationTimerOption -> TimerOptionDto(type = "duration", minutes = duration)
+  }
+
+internal fun TimerOptionDto.toTimerOption(): TimerOption? =
+  when (type) {
+    "chapters" -> count?.takeIf { it >= 1 }?.let { ChaptersTimerOption(it) }
+
+    // stored before chapter counts existed
+    "episode" -> ChaptersTimerOption(1)
+
+    "duration" -> minutes?.let { DurationTimerOption(it) }
+
+    else -> null
   }

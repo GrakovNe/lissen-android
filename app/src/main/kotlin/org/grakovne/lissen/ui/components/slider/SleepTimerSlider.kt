@@ -4,15 +4,19 @@ import android.content.Context
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import org.grakovne.lissen.R
-import org.grakovne.lissen.domain.CurrentEpisodeTimerOption
-import org.grakovne.lissen.domain.DurationTimerOption
+import androidx.compose.ui.platform.testTag
 import org.grakovne.lissen.domain.LibraryType
-import org.grakovne.lissen.domain.LibraryType.LIBRARY
-import org.grakovne.lissen.domain.LibraryType.PODCAST
 import org.grakovne.lissen.domain.TimerOption
+import org.grakovne.lissen.ui.components.timerOptionText
 import kotlin.math.roundToInt
 
 @Composable
@@ -20,74 +24,51 @@ fun SleepTimerSlider(
   context: Context,
   libraryType: LibraryType,
   option: TimerOption?,
+  maxChapters: Int,
   modifier: Modifier = Modifier,
   onUpdate: (TimerOption?) -> Unit,
 ) {
-  val floatRange = INTERNAL_MIN_VALUE.toFloat()..INTERNAL_MAX_VALUE.toFloat()
+  val internalValue = SleepTimerSliderMapping.toInternalValue(option, maxChapters)
+  val range = SleepTimerSliderMapping.range(maxChapters)
+  val floatRange = range.first.toFloat()..range.last.toFloat()
+
+  // the half the user is dragging in, so labels flip while dragging, before the parent
+  // recomposes with the new option
+  var sliderValue by remember { mutableFloatStateOf(internalValue.toFloat()) }
+  LaunchedEffect(option, maxChapters) { sliderValue = internalValue.toFloat() }
+  // CommonSlider keeps the first onUpdate lambda it was created with, so the value it
+  // re-emits on entry must be compared against the latest one, not the captured one
+  val currentInternalValue by rememberUpdatedState(internalValue)
+
+  val currentIndex = sliderValue.roundToInt()
+  val chapterSelected = SleepTimerSliderMapping.chapterSelected(sliderValue)
 
   CommonSlider(
-    internalValue = option.toInternalValue(),
-    range = INTERNAL_MIN_VALUE..INTERNAL_MAX_VALUE,
-    formatHeader = { it.coerceIn(floatRange).toLabelText(libraryType, context) },
-    formatIndex = { it.toLabelIcon() },
-    modifier = modifier,
-    labeledIndexes = labeledIndexes,
-    onUpdate = { sliderValue -> onUpdate(sliderValue.coerceIn(floatRange).toTimerOption()) },
+    internalValue = internalValue,
+    range = range,
+    formatHeader = { value ->
+      SleepTimerSliderMapping
+        .toTimerOption(value.coerceIn(floatRange), maxChapters)
+        .timerOptionText(context, libraryType)
+    },
+    formatIndex = { index -> SleepTimerSliderMapping.labelFor(index, chapterSelected, atZero = currentIndex == 0).toAny() },
+    modifier = modifier.testTag("sleepTimerSlider"),
+    labeledIndexes = SleepTimerSliderMapping.labeledIndexes(maxChapters, chapterSelected, atZero = currentIndex == 0),
+    onUpdate = { value ->
+      sliderValue = value.coerceIn(floatRange)
+      // CommonSlider re-emits its current value on entry; forwarding it would re-arm the
+      // timer from the current chapter (and clamp a stored count past maxChapters)
+      if (sliderValue.roundToInt() != currentInternalValue) {
+        onUpdate(SleepTimerSliderMapping.toTimerOption(sliderValue, maxChapters))
+      }
+    },
   )
 }
 
-private fun TimerOption?.toInternalValue(): Int =
+private fun SleepTimerSliderMapping.Label.toAny(): Any =
   when (this) {
-    null -> INTERNAL_DISABLED
-    is DurationTimerOption -> duration.coerceIn(1, INTERNAL_MAX_VALUE)
-    CurrentEpisodeTimerOption -> INTERNAL_CHAPTER_END
+    is SleepTimerSliderMapping.Label.Number -> value
+    SleepTimerSliderMapping.Label.Close -> Icons.Outlined.Close
+    SleepTimerSliderMapping.Label.MusicNote -> Icons.Outlined.MusicNote
+    SleepTimerSliderMapping.Label.Clock -> Icons.Outlined.Timer
   }
-
-private fun Float.toTimerOption(): TimerOption? {
-  val value = roundToInt().coerceIn(INTERNAL_MIN_VALUE, INTERNAL_MAX_VALUE)
-
-  return when (value) {
-    INTERNAL_DISABLED -> null
-    INTERNAL_CHAPTER_END -> CurrentEpisodeTimerOption
-    else -> DurationTimerOption(value)
-  }
-}
-
-private fun Float.toLabelText(
-  libraryType: LibraryType,
-  context: Context,
-): String {
-  val value = roundToInt().coerceIn(INTERNAL_MIN_VALUE, INTERNAL_MAX_VALUE)
-
-  return when (value) {
-    INTERNAL_DISABLED -> {
-      context.getString(R.string.timer_option_disabled)
-    }
-
-    INTERNAL_CHAPTER_END -> {
-      when (libraryType) {
-        LIBRARY -> context.getString(R.string.timer_option_after_current_chapter)
-        PODCAST -> context.getString(R.string.timer_option_after_current_episode)
-      }
-    }
-
-    else -> {
-      context.resources.getQuantityString(R.plurals.timer_option_after_time, value, value)
-    }
-  }
-}
-
-private fun Int.toLabelIcon(): Any =
-  when (this) {
-    INTERNAL_DISABLED -> Icons.Outlined.Close
-    INTERNAL_CHAPTER_END -> Icons.Outlined.MusicNote
-    else -> this
-  }
-
-private const val INTERNAL_MIN_VALUE = -1
-private const val INTERNAL_MAX_VALUE = 120
-private const val INTERNAL_DISABLED = 0
-private const val INTERNAL_CHAPTER_END = -1
-
-private val labeledIndexes =
-  listOf(INTERNAL_CHAPTER_END, INTERNAL_DISABLED) + (5..INTERNAL_MAX_VALUE step 5)

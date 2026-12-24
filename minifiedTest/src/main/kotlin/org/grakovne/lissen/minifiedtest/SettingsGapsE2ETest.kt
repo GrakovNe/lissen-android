@@ -8,6 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.regex.Pattern
 
 @RunWith(AndroidJUnit4::class)
 class SettingsGapsE2ETest {
@@ -160,6 +161,28 @@ class SettingsGapsE2ETest {
     pressBack()
     // "Disabled" is also what the fade row says
     waitUntilAbsent(By.text("15 minutes"))
+  }
+
+  @Test
+  fun settings_defaultSleepTimer_chapterOptionRoundTrip() = loggedInApp {
+    openSettings()
+    clickElement(By.text("Playback"))
+    waitForElement(By.text("Timer settings"))
+    clickElement(By.text("Timer settings"))
+    scrollUntilVisible(By.text("Default sleep timer while playing"))
+    clickElement(By.text("Default sleep timer while playing"))
+    waitForElement(By.text("Sleep Timer"))
+
+    dragSleepTimerRightUntil(By.text(Pattern.compile("At the end of the (chapter|episode)|At the end of the next (chapter|episode)|After \\d+ (chapter|episode)s?")))
+    tapPresetButton("2")
+    pressBack()
+    assertTrue("the row should describe the chapter default", elementExists(By.text("At the end of the next chapter")))
+
+    clickElement(By.text("Default sleep timer while playing"))
+    waitForElement(By.text("Sleep Timer"))
+    tapButtonLeftOf("2")
+    pressBack()
+    waitUntilAbsent(By.text("At the end of the next chapter"))
   }
 
   @Test

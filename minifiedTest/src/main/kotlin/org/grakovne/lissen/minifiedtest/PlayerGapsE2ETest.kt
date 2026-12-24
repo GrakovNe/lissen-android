@@ -123,6 +123,68 @@ class PlayerGapsE2ETest {
     assertTrue("the tab label must return to Speed", elementExists(By.text("Speed"), 15_000))
   }
 
+  @Test
+  fun player_sleepTimer_chapterHalfShowsChapterPresets() = loggedInApp {
+    openFirstBook()
+    clickUntil(By.text("Timer"), By.text("Sleep Timer"))
+    assertTrue("the sheet should start disabled", elementExists(By.text("Disabled")))
+
+    dragSleepTimerRightUntil(By.text(Pattern.compile("At the end of the (chapter|episode)|At the end of the next (chapter|episode)|After \\d+ (chapter|episode)s?")))
+    assertTrue("the chapter half should offer chapter presets", presetButtonExists("3"))
+    assertTrue("the duration presets must leave the chapter half", !presetButtonExists("15"))
+
+    tapPresetButton("3")
+    assertTrue("the sheet should reflect the three-chapter selection", elementExists(By.text("After 3 chapters")))
+
+    tapButtonLeftOf("3")
+    assertTrue("the dialog should fall back to Disabled", elementExists(By.text("Disabled")))
+    pressBack()
+  }
+
+  @Test
+  fun player_sleepTimer_chapterPresetTwoShowsNextChapterHeader() = loggedInApp {
+    openFirstBook()
+    clickUntil(By.text("Timer"), By.text("Sleep Timer"))
+
+    dragSleepTimerRightUntil(By.text(Pattern.compile("At the end of the (chapter|episode)|At the end of the next (chapter|episode)|After \\d+ (chapter|episode)s?")))
+    tapPresetButton("2")
+    assertTrue("the sheet should reflect the next-chapter selection", elementExists(By.text("At the end of the next chapter")))
+    pressBack()
+  }
+
+  /**
+   * Taps the preset button captioned [text]. The slider renders the same numbers as static
+   * tick labels and the preset captions are siblings (not children) of the Button nodes, so
+   * the button is located by bounds containment around the caption center.
+   */
+  private fun UiAutomatorTestScope.tapPresetButton(text: String) {
+    val deadline = System.currentTimeMillis() + DEFAULT_TIMEOUT_MS
+    while (System.currentTimeMillis() < deadline) {
+      val buttons = device.findObjects(By.clazz("android.widget.Button"))
+      val button =
+        device
+          .findObjects(By.text(text))
+          .mapNotNull { caption ->
+            buttons.firstOrNull { it.visibleBounds.contains(caption.visibleBounds.centerX(), caption.visibleBounds.centerY()) }
+          }.firstOrNull()
+      if (button != null) {
+        button.click()
+        return
+      }
+      Thread.sleep(300)
+    }
+    throw AssertionError("no preset button with caption '$text' found")
+  }
+
+  private fun UiAutomatorTestScope.presetButtonExists(text: String): Boolean {
+    val buttons = device.findObjects(By.clazz("android.widget.Button"))
+    return device
+      .findObjects(By.text(text))
+      .any { caption ->
+        buttons.any { it.visibleBounds.contains(caption.visibleBounds.centerX(), caption.visibleBounds.centerY()) }
+      }
+  }
+
   private fun UiAutomatorTestScope.chapterNumber(): Int =
     Regex("Chapter (\\d+) of").find(textOf(By.res("playerChapterNumber"), 10_000))?.groupValues?.get(1)?.toInt() ?: -1
 

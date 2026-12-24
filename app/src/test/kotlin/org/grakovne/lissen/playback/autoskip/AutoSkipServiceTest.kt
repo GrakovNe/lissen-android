@@ -116,7 +116,7 @@ class AutoSkipServiceTest {
 
     every { preferences.flow } returns configurations
     every { preferences.get(any()) } answers { configurations.value[firstArg()] ?: AutoSkipConfiguration.disabled }
-    every { playbackTimer.isEpisodeTimerRunning } returns false
+    every { playbackTimer.isChaptersTimerRunning } returns false
 
     configure(AutoSkipConfiguration(introSeconds = 10, outroSeconds = 10))
 
@@ -599,12 +599,13 @@ class AutoSkipServiceTest {
 
     @Test
     fun `an armed episode timer takes the end of the chapter and the resume moves on`() {
-      every { playbackTimer.isEpisodeTimerRunning } returns true
+      every { playbackTimer.isChaptersTimerRunning } returns true
+      every { playbackTimer.isChaptersTimerOnTargetChapter } returns true
       reachOutroOf(1)
       assertTrue(seeks.isEmpty())
       verify(exactly = 0) { synchronization.reportChapterEnd(any()) }
 
-      every { playbackTimer.isEpisodeTimerRunning } returns false
+      every { playbackTimer.isChaptersTimerRunning } returns false
       timerPauses()
       playbackRuns()
 
@@ -629,7 +630,8 @@ class AutoSkipServiceTest {
 
     @Test
     fun `a stall while the timer holds the outro does not move on under it`() {
-      every { playbackTimer.isEpisodeTimerRunning } returns true
+      every { playbackTimer.isChaptersTimerRunning } returns true
+      every { playbackTimer.isChaptersTimerOnTargetChapter } returns true
       reachOutroOf(1)
       listener.captured.onIsPlayingChanged(false)
       playbackRuns()
@@ -639,8 +641,30 @@ class AutoSkipServiceTest {
     }
 
     @Test
+    fun `an armed timer on an earlier chapter still skips its outro`() {
+      every { playbackTimer.isChaptersTimerRunning } returns true
+      every { playbackTimer.isChaptersTimerOnTargetChapter } returns false
+      reachOutroOf(1)
+
+      assertEquals(listOf(2 to 10_000L), seeks)
+      verify(exactly = 1) { synchronization.reportChapterEnd(1) }
+    }
+
+    @Test
+    fun `an armed timer on an earlier chapter skips its outro even without an intro`() {
+      configure(AutoSkipConfiguration(introSeconds = 0, outroSeconds = 10))
+      every { playbackTimer.isChaptersTimerRunning } returns true
+      every { playbackTimer.isChaptersTimerOnTargetChapter } returns false
+      reachOutroOf(1)
+
+      assertEquals(listOf(2 to 0L), seeks)
+      verify(exactly = 1) { synchronization.reportChapterEnd(1) }
+    }
+
+    @Test
     fun `a seek by the listener drops the skip the timer held back`() {
-      every { playbackTimer.isEpisodeTimerRunning } returns true
+      every { playbackTimer.isChaptersTimerRunning } returns true
+      every { playbackTimer.isChaptersTimerOnTargetChapter } returns true
       reachOutroOf(1)
       userSeeks(to = 1, at = 35_000L)
       timerPauses()

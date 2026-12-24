@@ -111,6 +111,15 @@ abstract class RealPlayerTest {
       autoSkip = configuration,
     )!!
 
+  protected fun remainingInChapters(chapters: Int): Double =
+    PlaybackGeometry.remainingInChapters(
+      item,
+      totalPosition = PlaybackGeometry.totalPosition(item, player.currentMediaItemIndex, player.currentPosition / 1_000.0),
+      chapters = chapters,
+      speed = SPEED,
+      autoSkip = configuration,
+    )!!
+
   /** Runs [action] once playback is in chapter [index] within [positions]; returns false to keep waiting. */
   protected fun inChapter(
     index: Int,

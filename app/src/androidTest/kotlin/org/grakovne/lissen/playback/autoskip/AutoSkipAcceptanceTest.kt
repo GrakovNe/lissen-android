@@ -7,7 +7,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.mockk.verify
-import org.grakovne.lissen.domain.CurrentEpisodeTimerOption
+import org.grakovne.lissen.domain.ChaptersTimerOption
 import org.grakovne.lissen.playback.RealPlayerTest
 import org.grakovne.lissen.playback.SilenceFactory
 import org.junit.Assert.assertEquals
@@ -75,7 +75,7 @@ class AutoSkipAcceptanceTest : RealPlayerTest() {
   fun anEpisodeTimerTakesTheOutroAndTheResumeMovesOn() {
     awaitOnMain("chapter 1, well before its outro") {
       inChapterBeforeOutro(1) {
-        timer.startTimer(remainingInChapter(), CurrentEpisodeTimerOption)
+        timer.startTimer(remainingInChapter(), ChaptersTimerOption(1))
       }
     }
 
@@ -95,6 +95,29 @@ class AutoSkipAcceptanceTest : RealPlayerTest() {
 
     assertTrue("the resume moves on past the next intro: $discontinuities", discontinuities.any { it.isSeek(from = 1, to = 2 to 2_000L) })
     verify(exactly = 1) { synchronization.reportChapterEnd(1) }
+  }
+
+  @Test
+  fun aTwoChapterTimerSurvivesTheFirstBoundaryAndPausesInTheSecondChapter() {
+    awaitOnMain("chapter 1, well before its outro") {
+      inChapterBeforeOutro(1) {
+        timer.startTimer(remainingInChapters(2), ChaptersTimerOption(2))
+      }
+    }
+
+    // the first boundary must not pause playback; the outro is skipped, which is a seek,
+    // so the repository re-arms the timer for the chapter left (no MediaRepository here)
+    awaitOnMain("chapter 2 after the first boundary") { player.currentMediaItemIndex == 2 && player.playWhenReady }
+    awaitOnMain("the seek into chapter 2") { discontinuities.any { it.fromIndex == 1 && it.toIndex == 2 } }
+    onMain { timer.startTimer(remainingInChapters(1), ChaptersTimerOption(1)) }
+
+    awaitOnMain("the pause of the timer") { !player.playWhenReady }
+
+    onMain {
+      assertEquals("paused inside chapter 2, not moved on", 2, player.currentMediaItemIndex)
+      assertTrue("paused where the outro begins: ${player.currentPosition}", player.currentPosition >= 17_500L)
+    }
+    verify(exactly = 0) { synchronization.reportChapterEnd(2) }
   }
 
   @Test

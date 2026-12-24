@@ -46,6 +46,7 @@ class SettingsBackupManager
         downloadChaptersCount = download.getDownloadChaptersCount(),
         defaultSleepTimerType = timerDto?.type,
         defaultSleepTimerMinutes = timerDto?.minutes,
+        defaultSleepTimerCount = timerDto?.count,
         sleepTimerSettings = playback.getSleepTimerSettings(),
         crashReportingEnabled = diagnostics.getAcraEnabled(),
         activityLoggingEnabled = diagnostics.isActivityLoggingEnabled(),
@@ -107,7 +108,12 @@ class SettingsBackupManager
       backup.downloadChaptersCount?.let { download.saveDownloadChaptersCount(it) }
 
       if (backup.defaultSleepTimerType != null) {
-        val option = TimerOptionDto(type = backup.defaultSleepTimerType, minutes = backup.defaultSleepTimerMinutes).toTimerOption()
+        val option =
+          TimerOptionDto(
+            type = backup.defaultSleepTimerType,
+            minutes = backup.defaultSleepTimerMinutes,
+            count = backup.defaultSleepTimerCount,
+          ).toTimerOption()
         playback.saveDefaultTimerOption(option)
       }
 
@@ -128,28 +134,4 @@ class SettingsBackupManager
       backup.customHeaders?.let { connection.saveCustomHeaders(it) }
       backup.localUrls?.let { connection.saveLocalUrls(it) }
     }
-
-    private fun org.grakovne.lissen.domain.TimerOption.toDto() =
-      when (this) {
-        org.grakovne.lissen.domain.CurrentEpisodeTimerOption -> TimerOptionDto(type = "episode")
-        is org.grakovne.lissen.domain.DurationTimerOption -> TimerOptionDto(type = "duration", minutes = duration)
-      }
-
-    private fun TimerOptionDto.toTimerOption(): org.grakovne.lissen.domain.TimerOption? =
-      when (type) {
-        "episode" -> {
-          org.grakovne.lissen.domain.CurrentEpisodeTimerOption
-        }
-
-        "duration" -> {
-          minutes?.let {
-            org.grakovne.lissen.domain
-              .DurationTimerOption(it)
-          }
-        }
-
-        else -> {
-          null
-        }
-      }
   }

@@ -37,7 +37,7 @@ import kotlinx.coroutines.launch
 import org.grakovne.lissen.R
 import org.grakovne.lissen.content.cache.persistent.CacheState
 import org.grakovne.lissen.domain.CacheStatus
-import org.grakovne.lissen.domain.CurrentEpisodeTimerOption
+import org.grakovne.lissen.domain.ChaptersTimerOption
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.DurationTimerOption
 import org.grakovne.lissen.domain.LibraryType
@@ -186,7 +186,7 @@ fun NavigationBarComposable(
         },
         label = {
           when (timerOption) {
-            is DurationTimerOption, CurrentEpisodeTimerOption -> {
+            is DurationTimerOption, is ChaptersTimerOption -> {
               Text(
                 text =
                   timerRemaining
@@ -231,6 +231,7 @@ fun NavigationBarComposable(
         TimerComposable(
           libraryType = libraryType,
           currentOption = timerOption,
+          maxChapters = remainingChapters,
           onOptionSelected = { playerViewModel.setTimer(it) },
           onDismissRequest = { timerExpanded = false },
         )
