@@ -605,6 +605,7 @@ class LissenMediaProvider
 
       if (cachedProgress != null && channelProgress != null && detailedItem.libraryType == LibraryType.LIBRARY &&
         cachedProgress.lastUpdate > channelProgress.lastUpdate &&
+        cachedProgress.currentTime == channelProgress.currentTime &&
         cachedProgress.isFinished != channelProgress.isFinished
       ) {
         provideChannelFor(detailedItem.libraryType).setFinished(detailedItem.id, cachedProgress.isFinished)

@@ -3,14 +3,18 @@ package org.grakovne.lissen.playback
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeoutOrNull
@@ -35,6 +39,7 @@ import org.grakovne.lissen.playback.service.SyncStateStore
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
@@ -799,6 +804,65 @@ class MediaRepositoryTest {
         repository.updateTimer(ChaptersTimerOption(2))
 
         assertEquals(PlaybackCommand.SetTimer(65.0, ChaptersTimerOption(2)), eventBus.commands.first())
+      }
+  }
+
+  @Nested
+  inner class MarkFinished {
+    private fun libraryBook() = podcast(id = "book-1", progress = progress(30.0)).copy(libraryType = org.grakovne.lissen.domain.LibraryType.LIBRARY)
+
+    @Test
+    fun `pauses when playing and updates the playing book`() =
+      runTest {
+        playing(libraryBook(), playing = true)
+        coEvery { mediaChannel.setFinished(libraryBook(), true) } returns OperationResult.Success(Unit)
+
+        val result = repository.markFinished(true)
+
+        assertInstanceOf(OperationResult.Success::class.java, result)
+        assertTrue(player.calls.contains("pause"))
+        assertEquals(true, repository.playingBook.value?.progress?.isFinished)
+        assertEquals(30.0, repository.playingBook.value?.progress?.currentTime)
+      }
+
+    @Test
+    fun `updates the playing book even when the export fails`() =
+      runTest {
+        playing(libraryBook())
+        coEvery { mediaChannel.setFinished(any(), any()) } returns OperationResult.Error(OperationError.NetworkError)
+
+        val result = repository.markFinished(true)
+
+        assertInstanceOf(OperationResult.Error::class.java, result)
+        assertEquals(true, repository.playingBook.value?.progress?.isFinished)
+      }
+
+    @Test
+    fun `rejects a podcast without calling the provider`() =
+      runTest {
+        playing(podcast(progress = progress(30.0)))
+
+        val result = repository.markFinished(true)
+
+        assertInstanceOf(OperationResult.Error::class.java, result)
+        coVerify(exactly = 0) { mediaChannel.setFinished(any(), any()) }
+      }
+
+    @Test
+    fun `rejects a concurrent call`() =
+      runTest {
+        playing(libraryBook())
+        coEvery { mediaChannel.setFinished(any(), any()) } coAnswers {
+          delay(1_000)
+          OperationResult.Success(Unit)
+        }
+
+        val first = async { repository.markFinished(true) }
+        runCurrent()
+        val second = repository.markFinished(true)
+
+        assertInstanceOf(OperationResult.Error::class.java, second)
+        assertInstanceOf(OperationResult.Success::class.java, first.await())
       }
   }
 }

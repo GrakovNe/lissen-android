@@ -2,10 +2,12 @@ package org.grakovne.lissen.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.rule.GrantPermissionRule
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -65,7 +67,11 @@ class MarkFinishedE2ETest {
     composeRule.loginToLibrary()
     composeRule.waitUntilBookItemsExist()
 
-    composeRule.onAllNodes(bookItemMatcher)[0].performClick()
+    composeRule
+      .onNodeWithTag("libraryGrid")
+      .performScrollToNode(hasText(COPPER_BEECHES, substring = true))
+
+    composeRule.onNodeWithText(COPPER_BEECHES, substring = true).performClick()
 
     composeRule.waitUntilAtLeastOneExists(hasTestTag("playerScreen"), TIMEOUT_MS)
     composeRule.waitUntil(timeoutMillis = TIMEOUT_MS) { mediaRepository.isPlaybackReady.value }
@@ -87,5 +93,9 @@ class MarkFinishedE2ETest {
       mediaRepository.playingBook.value?.progress?.isFinished == initial
     }
     assertEquals(initial, mediaRepository.playingBook.value?.progress?.isFinished)
+  }
+
+  private companion object {
+    const val COPPER_BEECHES = "The Adventure of the Copper Beeches"
   }
 }

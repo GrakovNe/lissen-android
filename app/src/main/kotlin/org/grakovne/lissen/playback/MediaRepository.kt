@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.grakovne.lissen.channel.common.OperationError
+import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.common.EpisodeOrderingConfiguration
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.content.ordering.ReorderPlanner
@@ -27,8 +29,6 @@ import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.domain.MediaProgress
 import org.grakovne.lissen.domain.TimerOption
 import org.grakovne.lissen.persistence.preferences.PlaybackPreferences
-import org.grakovne.lissen.channel.common.OperationError
-import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.playback.autoskip.AutoSkipPreferences
 import org.grakovne.lissen.playback.autoskip.PlaybackSteps
 import org.grakovne.lissen.playback.service.DefaultTimerActivator
@@ -500,7 +500,8 @@ class MediaRepository
     suspend fun updateBookmarks() = playingBookmarks.refreshFromServer()
 
     suspend fun markFinished(finished: Boolean): OperationResult<Unit> {
-      val book = _playingBook.value ?: return OperationResult.Error(OperationError.InternalError)
+      val book = _playingBook.value?.takeIf { it.libraryType == LibraryType.LIBRARY }
+        ?: return OperationResult.Error(OperationError.InternalError)
 
       val previous = syncState.value
       if (syncState.update { if (it.markingFinished) it else it.beginMarkingFinished() } === previous) {
@@ -512,9 +513,10 @@ class MediaRepository
 
         val result = withContext(ioDispatcher) { mediaChannel.setFinished(book, finished) }
 
-        if (_playingBook.value?.id == book.id) {
-          _playingBook.value =
-            book.copy(
+        _playingBook.value =
+          _playingBook.value
+            ?.takeIf { it.id == book.id }
+            ?.copy(
               progress =
                 MediaProgress(
                   currentTime = if (finished) book.progress?.currentTime ?: totalPosition.value else 0.0,
@@ -522,7 +524,7 @@ class MediaRepository
                   lastUpdate = System.currentTimeMillis(),
                 ),
             )
-        }
+            ?: _playingBook.value
 
         return result
       } finally {

@@ -96,6 +96,8 @@ class PlayerViewModel
         try {
           val result = mediaRepository.markFinished(finished)
           if (result is OperationResult.Error) _markFinishedFailed.tryEmit(Unit)
+        } catch (_: Exception) {
+          _markFinishedFailed.tryEmit(Unit)
         } finally {
           _isMarkingFinished.value = false
         }
