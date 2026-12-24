@@ -121,6 +121,7 @@ class PlayerViewModelTest {
         coEvery { mediaRepository.markFinished(false) } returns OperationResult.Error(OperationError.NetworkError)
         val failures = mutableListOf<Unit>()
         val job = launch { viewModel.markFinishedFailed.collect { failures += it } }
+        runCurrent()
 
         viewModel.markFinished(false)
         runCurrent()

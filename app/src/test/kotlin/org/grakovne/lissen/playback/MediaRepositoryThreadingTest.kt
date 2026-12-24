@@ -19,6 +19,7 @@ import org.grakovne.lissen.playback.autoskip.AutoSkipConfiguration
 import org.grakovne.lissen.playback.autoskip.AutoSkipPreferences
 import org.grakovne.lissen.playback.autoskip.PlaybackSteps
 import org.grakovne.lissen.playback.service.DefaultTimerActivator
+import org.grakovne.lissen.playback.service.SyncStateStore
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -111,6 +112,7 @@ class MediaRepositoryThreadingTest {
             player,
             InlineMainThread(),
             PlaybackSteps(),
+            SyncStateStore(),
           ).apply { this.ioDispatcher = ioDispatcher }
 
         val mainThread = withContext(mainDispatcher) { Thread.currentThread() }

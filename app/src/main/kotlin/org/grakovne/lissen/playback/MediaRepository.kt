@@ -27,9 +27,12 @@ import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.domain.MediaProgress
 import org.grakovne.lissen.domain.TimerOption
 import org.grakovne.lissen.persistence.preferences.PlaybackPreferences
+import org.grakovne.lissen.channel.common.OperationError
+import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.playback.autoskip.AutoSkipPreferences
 import org.grakovne.lissen.playback.autoskip.PlaybackSteps
 import org.grakovne.lissen.playback.service.DefaultTimerActivator
+import org.grakovne.lissen.playback.service.SyncStateStore
 import org.grakovne.lissen.playback.service.calculateChapterIndex
 import timber.log.Timber
 import javax.inject.Inject
@@ -48,6 +51,7 @@ class MediaRepository
     private val player: PlayerConnection,
     private val mainThread: MainThread,
     private val steps: PlaybackSteps,
+    private val syncState: SyncStateStore,
   ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -494,6 +498,37 @@ class MediaRepository
     suspend fun dropBookmark(bookmark: Bookmark) = playingBookmarks.drop(bookmark)
 
     suspend fun updateBookmarks() = playingBookmarks.refreshFromServer()
+
+    suspend fun markFinished(finished: Boolean): OperationResult<Unit> {
+      val book = _playingBook.value ?: return OperationResult.Error(OperationError.InternalError)
+
+      val previous = syncState.value
+      if (syncState.update { if (it.markingFinished) it else it.beginMarkingFinished() } === previous) {
+        return OperationResult.Error(OperationError.InternalError)
+      }
+
+      try {
+        if (isPlaying.value) pause()
+
+        val result = withContext(ioDispatcher) { mediaChannel.setFinished(book, finished) }
+
+        if (_playingBook.value?.id == book.id) {
+          _playingBook.value =
+            book.copy(
+              progress =
+                MediaProgress(
+                  currentTime = if (finished) book.progress?.currentTime ?: totalPosition.value else 0.0,
+                  isFinished = finished,
+                  lastUpdate = System.currentTimeMillis(),
+                ),
+            )
+        }
+
+        return result
+      } finally {
+        syncState.update { it.endMarkingFinished() }
+      }
+    }
 
     @VisibleForTesting
     fun release() {

@@ -178,6 +178,11 @@ abstract class AudiobookshelfChannel(
       .createBookmarks(request = request)
       .map { bookmarkItemResponseConverter.apply(item = it, syncState = BookmarkSyncState.SYNCED) }
 
+  override suspend fun setFinished(
+    itemId: String,
+    finished: Boolean,
+  ): OperationResult<Unit> = dataRepository.updateMediaProgress(itemId, finished)
+
   override suspend fun fetchServerVersion(): OperationResult<String?> =
     dataRepository
       .fetchServerStatus()

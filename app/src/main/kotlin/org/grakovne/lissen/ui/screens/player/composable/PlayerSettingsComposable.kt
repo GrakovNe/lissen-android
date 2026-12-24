@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.SortByAlpha
 import androidx.compose.material.icons.outlined.Tag
@@ -37,6 +38,7 @@ import org.grakovne.lissen.playback.autoskip.AutoSkipConfiguration
 import org.grakovne.lissen.ui.components.ApplicationSettingsItemComposable
 import org.grakovne.lissen.ui.components.LissenModalBottomSheet
 import org.grakovne.lissen.ui.components.SettingsPickerRow
+import org.grakovne.lissen.ui.components.SettingsToggleRow
 import org.grakovne.lissen.ui.components.SettingsSortOptionRow
 import org.grakovne.lissen.ui.components.slider.AutoSkipSlider
 import org.grakovne.lissen.ui.extensions.formatTime
@@ -53,6 +55,10 @@ fun PlayerSettingsComposable(
   onOrderingChanged: (EpisodeOrderingConfiguration) -> Unit,
   autoSkip: AutoSkipConfiguration,
   onAutoSkipChanged: (AutoSkipConfiguration) -> Unit,
+  finishedVisible: Boolean = false,
+  isFinished: Boolean = false,
+  finishedEnabled: Boolean = true,
+  onFinishedToggled: (Boolean) -> Unit = {},
   onDismissRequest: () -> Unit,
   navController: AppNavigationService,
 ) {
@@ -128,6 +134,17 @@ fun PlayerSettingsComposable(
               .testTag("autoSkipSlider"),
           onUpdate = { intro, outro -> draft = AutoSkipConfiguration(introSeconds = intro, outroSeconds = outro) },
           onUpdateFinished = { if (draft != autoSkip) onAutoSkipChanged(draft) },
+        )
+      }
+
+      if (finishedVisible) {
+        SettingsToggleRow(
+          title = stringResource(R.string.player_settings_mark_finished),
+          icon = Icons.Outlined.CheckCircle,
+          checked = isFinished,
+          enabled = finishedEnabled,
+          modifier = Modifier.testTag("finishedToggle"),
+          onClick = { onFinishedToggled(!isFinished) },
         )
       }
 

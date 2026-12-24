@@ -15,6 +15,7 @@ data class SyncState(
   val chapterIndex: Int? = null,
   val session: PlaybackSession? = null,
   val engaged: Boolean = false,
+  val markingFinished: Boolean = false,
 ) {
   val localSession: PlaybackSession?
     get() = session?.takeIf { it.isLocal }
@@ -25,6 +26,10 @@ data class SyncState(
   fun engage(): SyncState = copy(engaged = true)
 
   fun cancel(): SyncState = SyncState()
+
+  fun beginMarkingFinished(): SyncState = copy(markingFinished = true)
+
+  fun endMarkingFinished(): SyncState = copy(markingFinished = false)
 
   /** A session for another item is ignored. A local session for a chapter already written locally means a failed server retry, and its row is kept. */
   fun adopt(

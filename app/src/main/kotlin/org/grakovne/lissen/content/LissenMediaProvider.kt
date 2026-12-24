@@ -129,6 +129,15 @@ class LissenMediaProvider
       }
     }
 
+    suspend fun setFinished(
+      book: DetailedItem,
+      finished: Boolean,
+    ): OperationResult<Unit> {
+      Timber.d("Setting finished=$finished for ${book.id}")
+      localCacheRepository.setFinished(book, finished)
+      return provideChannelFor(book.libraryType).setFinished(book.id, finished)
+    }
+
     suspend fun syncOfflineSessions(
       sessions: List<OfflineSession>,
       deviceId: String,
@@ -561,11 +570,17 @@ class LissenMediaProvider
 
     private fun trimProgress(detailedItem: DetailedItem): DetailedItem {
       val totalDuration = detailedItem.chapters.sumOf { it.duration }
-      val progress = detailedItem.progress?.currentTime ?: return detailedItem
+      val progress = detailedItem.progress ?: return detailedItem
 
       return when {
-        progress <= 0 -> detailedItem.copy(progress = null)
-        progress >= totalDuration -> detailedItem.copy(progress = null)
+        progress.currentTime <= 0 -> if (progress.isFinished) detailedItem else detailedItem.copy(progress = null)
+        progress.currentTime >= totalDuration ->
+          if (progress.isFinished) {
+            detailedItem.copy(progress = progress.copy(currentTime = 0.0))
+          } else {
+            detailedItem.copy(progress = null)
+          }
+
         else -> detailedItem
       }
     }
@@ -587,6 +602,13 @@ class LissenMediaProvider
             Final Progress: $updatedProgress
         """.trimIndent(),
       )
+
+      if (cachedProgress != null && channelProgress != null && detailedItem.libraryType == LibraryType.LIBRARY &&
+        cachedProgress.lastUpdate > channelProgress.lastUpdate &&
+        cachedProgress.isFinished != channelProgress.isFinished
+      ) {
+        provideChannelFor(detailedItem.libraryType).setFinished(detailedItem.id, cachedProgress.isFinished)
+      }
 
       return detailedItem.copy(progress = updatedProgress)
     }

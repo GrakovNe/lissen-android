@@ -16,8 +16,8 @@ Issue #226: при доигрывании книги до конца `isFinished
   бар и транспорт не трогаем.
 - Ряд `SettingsToggleRow` — второй в sheet'е, после Auto-skip, виден только
   для `LibraryType.LIBRARY`.
-- Подпись переключается: `Mark as finished` ↔ `Mark as unfinished`
-  (RU: «Отметить как прослушанную» ↔ «Отметить как непрослушанную»).
+- Подпись не меняется: всегда `Mark as finished` (RU: «Отметить как
+  прослушанную»). Состояние показывает сам тоггл.
 - Состояние — из `playingBook.progress.isFinished` (не локальный
   оверрайд), pending — `isMarkingFinished` отключает ряд.
 

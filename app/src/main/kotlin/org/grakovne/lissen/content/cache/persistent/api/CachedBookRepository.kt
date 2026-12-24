@@ -619,6 +619,26 @@ class CachedBookRepository
       bookDao.upsertMediaProgress(entity)
     }
 
+    suspend fun setFinished(
+      item: DetailedItem,
+      finished: Boolean,
+    ) {
+      val stored = bookDao.fetchMediaProgress(item.id)
+
+      bookDao.upsertMediaProgress(
+        MediaProgressEntity(
+          bookId = item.id,
+          currentTime =
+            when (finished) {
+              true -> stored?.currentTime ?: item.progress?.currentTime ?: 0.0
+              false -> 0.0
+            },
+          isFinished = finished,
+          lastUpdate = Instant.now().toEpochMilli(),
+        ),
+      )
+    }
+
     private fun buildOrdering(): Pair<String, String> {
       val option =
         when (preferences.getLibraryOrdering().option) {

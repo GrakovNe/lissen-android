@@ -232,6 +232,7 @@ class PlaybackSynchronizationService
     private suspend fun runSync() {
       val overallProgress = getProgress(exoPlayer) ?: return
       val currentItem = syncState.value.item ?: return
+      if (syncState.value.markingFinished) return
 
       Timber.d("Trying to sync $overallProgress for ${currentItem.id}")
 

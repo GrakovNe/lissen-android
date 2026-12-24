@@ -49,6 +49,11 @@ class LocalCacheRepository
       return OperationResult.Success(Unit)
     }
 
+    suspend fun setFinished(
+      item: DetailedItem,
+      finished: Boolean,
+    ) = cachedBookRepository.setFinished(item, finished)
+
     suspend fun recordOfflineSession(
       sessionId: String,
       detailedItem: DetailedItem,

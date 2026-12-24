@@ -31,6 +31,7 @@ import org.grakovne.lissen.playback.autoskip.AutoSkipConfiguration
 import org.grakovne.lissen.playback.autoskip.AutoSkipPreferences
 import org.grakovne.lissen.playback.autoskip.PlaybackSteps
 import org.grakovne.lissen.playback.service.DefaultTimerActivator
+import org.grakovne.lissen.playback.service.SyncStateStore
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -142,6 +143,7 @@ class MediaRepositoryTest {
         player,
         mainThread,
         steps,
+        SyncStateStore(),
       ).apply { ioDispatcher = UnconfinedTestDispatcher() }
   }
 

@@ -139,4 +139,9 @@ interface MediaChannel {
   suspend fun dropBookmark(bookmark: Bookmark): OperationResult<Unit>
 
   suspend fun createBookmark(request: CreateBookmarkRequest): OperationResult<Bookmark>
+
+  suspend fun setFinished(
+    itemId: String,
+    finished: Boolean,
+  ): OperationResult<Unit>
 }

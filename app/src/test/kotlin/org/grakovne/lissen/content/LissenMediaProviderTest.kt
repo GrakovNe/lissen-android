@@ -452,7 +452,8 @@ class LissenMediaProviderTest {
 
         val result = provider.withLatestProgress(stored)
 
-        assertEquals(null, result.progress)
+        assertEquals(0.0, result.progress?.currentTime)
+        assertEquals(true, result.progress?.isFinished)
       }
   }
 

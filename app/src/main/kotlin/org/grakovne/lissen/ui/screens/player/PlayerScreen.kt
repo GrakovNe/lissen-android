@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -138,6 +139,7 @@ fun PlayerScreen(
   val titleTextStyle = typography.titleLarge.copy(fontWeight = FontWeight.SemiBold)
 
   val loadedBook by playerViewModel.book.collectAsState()
+  val isMarkingFinished by playerViewModel.isMarkingFinished.collectAsState()
   val playbackReady by playerViewModel.isPlaybackReady.collectAsState()
   val playingQueueExpanded by playerViewModel.playingQueueExpanded.collectAsState()
   val searchRequested by playerViewModel.searchRequested.collectAsState()
@@ -157,6 +159,14 @@ fun PlayerScreen(
     if (preparingError) {
       @Suppress("DEPRECATION")
       view.announceForAccessibility(playbackErrorAnnouncement)
+    }
+  }
+
+  val markFinishedFailedAnnouncement = stringResource(R.string.mark_finished_sync_failed)
+
+  LaunchedEffect(Unit) {
+    playerViewModel.markFinishedFailed.collect {
+      Toast.makeText(context, markFinishedFailedAnnouncement, Toast.LENGTH_SHORT).show()
     }
   }
 
@@ -472,6 +482,10 @@ fun PlayerScreen(
       onOrderingChanged = { playerViewModel.setEpisodeOrdering(bookId, it) },
       autoSkip = autoSkip,
       onAutoSkipChanged = { playerViewModel.setAutoSkip(bookId, it) },
+      finishedVisible = libraryType == LibraryType.LIBRARY,
+      isFinished = playingBook?.progress?.isFinished == true,
+      finishedEnabled = isMarkingFinished.not(),
+      onFinishedToggled = { playerViewModel.markFinished(it) },
       onDismissRequest = { settingsSelected = false },
       navController = navController,
     )
