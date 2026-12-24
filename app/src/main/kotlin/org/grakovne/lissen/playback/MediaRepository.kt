@@ -515,6 +515,7 @@ class MediaRepository
         syncService.awaitSyncIdle()
 
         val result = withContext(ioDispatcher) { mediaChannel.setFinished(book, finished) }
+        syncState.update { it.park(player.currentMediaItemIndex to player.currentPositionMs) }
 
         _playingBook.value =
           _playingBook.value

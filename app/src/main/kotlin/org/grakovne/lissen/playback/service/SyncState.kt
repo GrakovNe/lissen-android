@@ -16,6 +16,8 @@ data class SyncState(
   val session: PlaybackSession? = null,
   val engaged: Boolean = false,
   val markingFinished: Boolean = false,
+  /** Chapter index and file position a finished mark was made at; syncs parked there are absorbed until the player leaves it. */
+  val parkedPosition: Pair<Int, Long>? = null,
 ) {
   val localSession: PlaybackSession?
     get() = session?.takeIf { it.isLocal }
@@ -30,6 +32,10 @@ data class SyncState(
   fun beginMarkingFinished(): SyncState = copy(markingFinished = true)
 
   fun endMarkingFinished(): SyncState = copy(markingFinished = false)
+
+  fun park(position: Pair<Int, Long>): SyncState = copy(parkedPosition = position)
+
+  fun unpark(): SyncState = copy(parkedPosition = null)
 
   /** A session for another item is ignored. A local session for a chapter already written locally means a failed server retry, and its row is kept. */
   fun adopt(

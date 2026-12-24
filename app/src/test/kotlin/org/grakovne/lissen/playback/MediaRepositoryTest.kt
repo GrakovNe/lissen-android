@@ -126,6 +126,7 @@ class MediaRepositoryTest {
   private val autoSkipPreferences = mockk<AutoSkipPreferences>(relaxed = true)
   private val mediaChannel = mockk<LissenMediaProvider>(relaxed = true)
   private val syncService = mockk<org.grakovne.lissen.playback.service.PlaybackSynchronizationService>(relaxed = true)
+  private val syncState = org.grakovne.lissen.playback.service.SyncStateStore()
   private val steps = PlaybackSteps()
 
   private lateinit var repository: MediaRepository
@@ -150,7 +151,7 @@ class MediaRepositoryTest {
         player,
         mainThread,
         steps,
-        SyncStateStore(),
+        syncState,
         syncService,
       ).apply { ioDispatcher = UnconfinedTestDispatcher() }
   }
@@ -826,6 +827,17 @@ class MediaRepositoryTest {
         assertTrue(player.calls.contains("pause"))
         assertEquals(true, repository.playingBook.value?.progress?.isFinished)
         assertEquals(30.0, repository.playingBook.value?.progress?.currentTime)
+      }
+
+    @Test
+    fun `parks the player position so the next sync cannot undo the mark`() =
+      runTest {
+        playing(libraryBook())
+        coEvery { mediaChannel.setFinished(any(), any()) } returns OperationResult.Success(Unit)
+
+        repository.markFinished(true)
+
+        assertEquals(1 to 0L, syncState.value.parkedPosition)
       }
 
     @Test

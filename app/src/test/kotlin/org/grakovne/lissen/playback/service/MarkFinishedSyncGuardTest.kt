@@ -28,6 +28,7 @@ import org.grakovne.lissen.domain.PlaybackSessionSource
 import org.grakovne.lissen.persistence.preferences.SessionPreferences
 import org.grakovne.lissen.playback.PlaybackFixtures.podcast
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.grakovne.lissen.playback.service.PlaybackService.Companion.CHAPTER_START_MS
@@ -91,6 +92,28 @@ class MarkFinishedSyncGuardTest {
     scheduler.runCurrent()
 
     coVerify(exactly = 0) { mediaProvider.syncProgress(any(), any(), any(), any(), any()) }
+  }
+
+  @Test
+  fun `sync is absorbed while parked at the marked position`() {
+    syncState.update { it.park(0 to 30_000L) }
+
+    listener.captured.onEvents(player, events)
+    scheduler.runCurrent()
+
+    coVerify(exactly = 0) { mediaProvider.syncProgress(any(), any(), any(), any(), any()) }
+    assertEquals(0 to 30_000L, syncState.value.parkedPosition)
+  }
+
+  @Test
+  fun `sync resumes once the player leaves the parked position`() {
+    syncState.update { it.park(0 to 10_000L) }
+
+    listener.captured.onEvents(player, events)
+    scheduler.runCurrent()
+
+    coVerify(exactly = 1) { mediaProvider.syncProgress(session, item, 1, any(), any()) }
+    assertEquals(null, syncState.value.parkedPosition)
   }
 
   @Test

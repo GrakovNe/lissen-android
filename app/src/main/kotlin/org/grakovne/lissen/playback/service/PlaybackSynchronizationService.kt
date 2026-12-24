@@ -235,6 +235,10 @@ class PlaybackSynchronizationService
       val overallProgress = getProgress(exoPlayer) ?: return
       val currentItem = syncState.value.item ?: return
       if (syncState.value.markingFinished) return
+      syncState.value.parkedPosition?.let { parked ->
+        if (currentPosition(currentItem)?.let { it.chapterIndex to it.positionMs } == parked) return
+        syncState.update { it.unpark() }
+      }
 
       Timber.d("Trying to sync $overallProgress for ${currentItem.id}")
 
