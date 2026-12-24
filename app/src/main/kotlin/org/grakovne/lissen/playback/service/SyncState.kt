@@ -16,8 +16,8 @@ data class SyncState(
   val session: PlaybackSession? = null,
   val engaged: Boolean = false,
   val markingFinished: Boolean = false,
-  /** Chapter index and file position a finished mark was made at; syncs parked there are absorbed until the player leaves it. */
-  val parkedPosition: Pair<Int, Long>? = null,
+  /** Total position a finished mark was made at; syncs parked there are absorbed until the player leaves it. */
+  val parkedPosition: Double? = null,
 ) {
   val localSession: PlaybackSession?
     get() = session?.takeIf { it.isLocal }
@@ -33,7 +33,7 @@ data class SyncState(
 
   fun endMarkingFinished(): SyncState = copy(markingFinished = false)
 
-  fun park(position: Pair<Int, Long>): SyncState = copy(parkedPosition = position)
+  fun park(position: Double): SyncState = copy(parkedPosition = position)
 
   fun unpark(): SyncState = copy(parkedPosition = null)
 

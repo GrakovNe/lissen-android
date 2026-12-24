@@ -837,7 +837,7 @@ class MediaRepositoryTest {
 
         repository.markFinished(true)
 
-        assertEquals(1 to 0L, syncState.value.parkedPosition)
+        assertEquals(30.0, syncState.value.parkedPosition)
       }
 
     @Test

@@ -236,8 +236,12 @@ class PlaybackSynchronizationService
       val currentItem = syncState.value.item ?: return
       if (syncState.value.markingFinished) return
       syncState.value.parkedPosition?.let { parked ->
-        if (currentPosition(currentItem)?.let { it.chapterIndex to it.positionMs } == parked) return
-        syncState.update { it.unpark() }
+        val current = currentPosition(currentItem)
+        if (current != null && kotlin.math.abs(current.totalPosition - parked) <= PARKED_POSITION_TOLERANCE_S) {
+          syncState.update { it.park(current.totalPosition) }
+          return
+        }
+        if (current != null) syncState.update { it.unpark() }
       }
 
       Timber.d("Trying to sync $overallProgress for ${currentItem.id}")
@@ -437,6 +441,8 @@ internal const val SYNC_INTERVAL_LONG = 45_000L
 internal const val SYNC_INTERVAL_SHORT = 5_000L
 
 private const val PROGRESS_REFRESH_THRESHOLD_S = 2.0
+
+private const val PARKED_POSITION_TOLERANCE_S = 1.0
 
 private const val SHORT_SYNC_WINDOW_MS = 90_000L
 

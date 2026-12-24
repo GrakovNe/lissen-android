@@ -96,18 +96,18 @@ class MarkFinishedSyncGuardTest {
 
   @Test
   fun `sync is absorbed while parked at the marked position`() {
-    syncState.update { it.park(0 to 30_000L) }
+    syncState.update { it.park(30.0) }
 
     listener.captured.onEvents(player, events)
     scheduler.runCurrent()
 
     coVerify(exactly = 0) { mediaProvider.syncProgress(any(), any(), any(), any(), any()) }
-    assertEquals(0 to 30_000L, syncState.value.parkedPosition)
+    assertEquals(30.0, syncState.value.parkedPosition)
   }
 
   @Test
   fun `sync resumes once the player leaves the parked position`() {
-    syncState.update { it.park(0 to 10_000L) }
+    syncState.update { it.park(10.0) }
 
     listener.captured.onEvents(player, events)
     scheduler.runCurrent()
