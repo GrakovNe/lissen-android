@@ -18,18 +18,24 @@ class LissenMediaSourceFactoryTest {
   }
 
   @Test
-  fun `treats NaN end as unset`() {
-    assertEquals(5_000_000L to C.TIME_UNSET, LissenMediaSourceFactory.clipBoundsUs(5.0, Double.NaN))
+  fun `plays through the last sample of a file even if a seek shifts its timestamps past the nominal duration`() {
+    assertEquals(0L to C.TIME_END_OF_SOURCE, LissenMediaSourceFactory.clipBoundsUs(0.0, 1862.112653, endsAtFileEnd = true))
+    assertEquals(5_000_000L to C.TIME_END_OF_SOURCE, LissenMediaSourceFactory.clipBoundsUs(5.0, 60.0, endsAtFileEnd = true))
   }
 
   @Test
-  fun `treats negative end as unset`() {
-    assertEquals(0L to C.TIME_UNSET, LissenMediaSourceFactory.clipBoundsUs(0.0, -61_828.82))
+  fun `treats NaN end as open`() {
+    assertEquals(5_000_000L to C.TIME_END_OF_SOURCE, LissenMediaSourceFactory.clipBoundsUs(5.0, Double.NaN))
   }
 
   @Test
-  fun `treats infinite end as unset`() {
-    assertEquals(0L to C.TIME_UNSET, LissenMediaSourceFactory.clipBoundsUs(0.0, Double.POSITIVE_INFINITY))
+  fun `treats negative end as open`() {
+    assertEquals(0L to C.TIME_END_OF_SOURCE, LissenMediaSourceFactory.clipBoundsUs(0.0, -61_828.82))
+  }
+
+  @Test
+  fun `treats infinite end as open`() {
+    assertEquals(0L to C.TIME_END_OF_SOURCE, LissenMediaSourceFactory.clipBoundsUs(0.0, Double.POSITIVE_INFINITY))
   }
 
   @Test
@@ -44,12 +50,12 @@ class LissenMediaSourceFactoryTest {
 
   @Test
   fun `drops end position that lands before the start position`() {
-    assertEquals(5_000_000L to C.TIME_UNSET, LissenMediaSourceFactory.clipBoundsUs(5.0, 3.0))
+    assertEquals(5_000_000L to C.TIME_END_OF_SOURCE, LissenMediaSourceFactory.clipBoundsUs(5.0, 3.0))
   }
 
   @Test
   fun `drops end position equal to the start position`() {
-    assertEquals(5_000_000L to C.TIME_UNSET, LissenMediaSourceFactory.clipBoundsUs(5.0, 5.0))
+    assertEquals(5_000_000L to C.TIME_END_OF_SOURCE, LissenMediaSourceFactory.clipBoundsUs(5.0, 5.0))
   }
 
   @Test
@@ -62,7 +68,7 @@ class LissenMediaSourceFactoryTest {
         val (startUs, endUs) = LissenMediaSourceFactory.clipBoundsUs(start, end)
 
         assert(startUs >= 0) { "start position must not be negative for ($start, $end)" }
-        assert(endUs == C.TIME_UNSET || endUs >= startUs) { "end position must not precede start for ($start, $end)" }
+        assert(endUs == C.TIME_END_OF_SOURCE || endUs >= startUs) { "end position must not precede start for ($start, $end)" }
       }
     }
   }

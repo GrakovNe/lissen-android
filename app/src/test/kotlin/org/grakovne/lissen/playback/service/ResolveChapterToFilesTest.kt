@@ -26,6 +26,28 @@ class ResolveChapterToFilesTest {
     )
 
   @Test
+  fun `only boundaries inside a file need a hard cut`() {
+    val clips =
+      PlaybackService.resolveChapterToFiles(
+        createChapters(listOf(5, 15, 5, 5)),
+        createFiles(listOf(10, 10, 10)),
+      )
+
+    assertEquals(listOf(listOf(false), listOf(true, true), listOf(false), listOf(true)), clips.map { it.map(FileClip::toFileEnd) })
+  }
+
+  @Test
+  fun `rounding differences between chapter and file durations do not clip the final samples`() {
+    val clips =
+      PlaybackService.resolveChapterToFiles(
+        createChapters(listOf(1862.112652, 3969.018776)),
+        createFiles(listOf(1862.112653, 3969.018776)),
+      )
+
+    assertEquals(listOf(true, true), clips.map { it.single().toFileEnd })
+  }
+
+  @Test
   fun `one chapter spanning multiple files`() =
     assertFileResolution(
       chapterDurations = listOf(30),

@@ -21,6 +21,7 @@ data class FileClip(
   val fileId: String,
   val clipStart: Double,
   val clipEnd: Double,
+  val toFileEnd: Boolean = false,
 ) : Parcelable
 
 @UnstableApi
@@ -75,10 +76,10 @@ class LissenMediaSourceFactory(
               .build(),
           )
 
-      val (startUs, endUs) = clipBoundsUs(clipStart, clipEnd)
+      val (startUs, endUs) = clipBoundsUs(clipStart, clipEnd, toFileEnd)
 
       return when {
-        startUs == 0L && endUs == C.TIME_UNSET -> {
+        startUs == 0L && endUs == C.TIME_END_OF_SOURCE -> {
           source
         }
 
@@ -125,17 +126,20 @@ class LissenMediaSourceFactory(
   }
 
   internal companion object {
-    /** NaN or negative bounds from the server would make media3 reject the clip. They are treated as the whole file. */
+    /** Keep valid start offsets even when the end is open or the server supplied invalid bounds. */
     internal fun clipBoundsUs(
       clipStart: Double,
       clipEnd: Double,
+      endsAtFileEnd: Boolean = false,
     ): Pair<Long, Long> {
       val startUs = if (clipStart.isFinite() && clipStart > 0) (clipStart * 1_000_000).toLong() else 0L
+      // A VBR MP3 seek can shift sample timestamps by seconds. A hard cut at the
+      // nominal file duration would discard the last samples after such a seek (#595).
       val endUs =
-        when {
-          !clipEnd.isFinite() || clipEnd <= 0 -> C.TIME_UNSET
-          clipEnd * 1_000_000 <= startUs -> C.TIME_UNSET
-          else -> (clipEnd * 1_000_000).toLong()
+        if (endsAtFileEnd || !clipEnd.isFinite() || clipEnd * 1_000_000 <= startUs) {
+          C.TIME_END_OF_SOURCE
+        } else {
+          (clipEnd * 1_000_000).toLong()
         }
 
       return startUs to endUs
