@@ -32,6 +32,7 @@ import org.grakovne.lissen.persistence.preferences.PlaybackPreferences
 import org.grakovne.lissen.playback.autoskip.AutoSkipPreferences
 import org.grakovne.lissen.playback.autoskip.PlaybackSteps
 import org.grakovne.lissen.playback.service.DefaultTimerActivator
+import org.grakovne.lissen.playback.service.PlaybackSynchronizationService
 import org.grakovne.lissen.playback.service.SyncStateStore
 import org.grakovne.lissen.playback.service.calculateChapterIndex
 import timber.log.Timber
@@ -52,6 +53,7 @@ class MediaRepository
     private val mainThread: MainThread,
     private val steps: PlaybackSteps,
     private val syncState: SyncStateStore,
+    private val syncService: PlaybackSynchronizationService,
   ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -510,6 +512,7 @@ class MediaRepository
 
       try {
         if (isPlaying.value) pause()
+        syncService.awaitSyncIdle()
 
         val result = withContext(ioDispatcher) { mediaChannel.setFinished(book, finished) }
 

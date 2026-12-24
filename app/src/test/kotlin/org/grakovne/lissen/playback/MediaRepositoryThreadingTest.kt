@@ -113,6 +113,7 @@ class MediaRepositoryThreadingTest {
             InlineMainThread(),
             PlaybackSteps(),
             SyncStateStore(),
+            mockk<org.grakovne.lissen.playback.service.PlaybackSynchronizationService>(relaxed = true),
           ).apply { this.ioDispatcher = ioDispatcher }
 
         val mainThread = withContext(mainDispatcher) { Thread.currentThread() }

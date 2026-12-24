@@ -4,6 +4,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -124,6 +125,7 @@ class MediaRepositoryTest {
   private val preferences = mockk<PlaybackPreferences>(relaxed = true)
   private val autoSkipPreferences = mockk<AutoSkipPreferences>(relaxed = true)
   private val mediaChannel = mockk<LissenMediaProvider>(relaxed = true)
+  private val syncService = mockk<org.grakovne.lissen.playback.service.PlaybackSynchronizationService>(relaxed = true)
   private val steps = PlaybackSteps()
 
   private lateinit var repository: MediaRepository
@@ -149,6 +151,7 @@ class MediaRepositoryTest {
         mainThread,
         steps,
         SyncStateStore(),
+        syncService,
       ).apply { ioDispatcher = UnconfinedTestDispatcher() }
   }
 
@@ -823,6 +826,20 @@ class MediaRepositoryTest {
         assertTrue(player.calls.contains("pause"))
         assertEquals(true, repository.playingBook.value?.progress?.isFinished)
         assertEquals(30.0, repository.playingBook.value?.progress?.currentTime)
+      }
+
+    @Test
+    fun `waits for in-flight syncs before writing the mark`() =
+      runTest {
+        playing(libraryBook())
+        coEvery { mediaChannel.setFinished(any(), any()) } returns OperationResult.Success(Unit)
+
+        repository.markFinished(true)
+
+        coVerifyOrder {
+          syncService.awaitSyncIdle()
+          mediaChannel.setFinished(any(), true)
+        }
       }
 
     @Test

@@ -13,6 +13,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -275,23 +277,30 @@ class PlaybackSynchronizationService
       drainSyncs(currentItem)
     }
 
+    private val drainMutex = Mutex()
+
+    /** Waits out a sync drain already in flight, so a caller can act on the server state after it. */
+    suspend fun awaitSyncIdle() = drainMutex.withLock {}
+
     private suspend fun drainSyncs(currentItem: DetailedItem) =
-      withContext(ioDispatcher) {
-        syncRunner.drain { snapshot ->
-          val item = snapshot.itemOr(currentItem)
+      drainMutex.withLock {
+        withContext(ioDispatcher) {
+          syncRunner.drain { snapshot ->
+            val item = snapshot.itemOr(currentItem)
 
-          when (item.id) {
-            currentItem.id -> {
-              try {
-                performSync(item, snapshot)
-              } catch (e: Exception) {
-                Timber.e(e, "Error during sync")
+            when (item.id) {
+              currentItem.id -> {
+                try {
+                  performSync(item, snapshot)
+                } catch (e: Exception) {
+                  Timber.e(e, "Error during sync")
+                }
               }
-            }
 
-            // the item was left before its report went out: a session opened for it would never close
-            else -> {
-              Timber.d("Dropping a report for ${item.id}: ${currentItem.id} is playing now")
+              // the item was left before its report went out: a session opened for it would never close
+              else -> {
+                Timber.d("Dropping a report for ${item.id}: ${currentItem.id} is playing now")
+              }
             }
           }
         }
