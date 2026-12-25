@@ -1173,6 +1173,43 @@ class LissenMediaProviderTest {
       }
 
     @Test
+    fun `fetchBook re-exports a diverged local unmark`() =
+      runBlocking {
+        val remote =
+          detailedItem("book-1", chapters = listOf(chapter("c0", 0, 60.0))).copy(
+            progress = MediaProgress(currentTime = 30.0, isFinished = true, lastUpdate = 100L),
+            libraryType = LibraryType.LIBRARY,
+          )
+        every { preferences.isForceCache() } returns false
+        coEvery { mediaChannel.fetchBook("book-1") } returns OperationResult.Success(remote)
+        coEvery { localCacheRepository.fetchPlayingItemProgress("book-1") } returns
+          MediaProgress(currentTime = 0.0, isFinished = false, lastUpdate = 200L)
+        coEvery { mediaChannel.setFinished("book-1", false) } returns OperationResult.Success(Unit)
+
+        provider.fetchBook("book-1")
+
+        coVerify { mediaChannel.setFinished("book-1", false) }
+      }
+
+    @Test
+    fun `fetchBook does not re-export a server mark the local sync has not caught up with`() =
+      runBlocking {
+        val remote =
+          detailedItem("book-1", chapters = listOf(chapter("c0", 0, 60.0))).copy(
+            progress = MediaProgress(currentTime = 30.0, isFinished = true, lastUpdate = 100L),
+            libraryType = LibraryType.LIBRARY,
+          )
+        every { preferences.isForceCache() } returns false
+        coEvery { mediaChannel.fetchBook("book-1") } returns OperationResult.Success(remote)
+        coEvery { localCacheRepository.fetchPlayingItemProgress("book-1") } returns
+          MediaProgress(currentTime = 30.0, isFinished = false, lastUpdate = 200L)
+
+        provider.fetchBook("book-1")
+
+        coVerify(exactly = 0) { mediaChannel.setFinished(any(), any()) }
+      }
+
+    @Test
     fun `keeps finished progress at the end of the book`() =
       runBlocking {
         val item =

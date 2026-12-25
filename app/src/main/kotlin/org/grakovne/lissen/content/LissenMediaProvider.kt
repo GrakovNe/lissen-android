@@ -611,14 +611,23 @@ class LissenMediaProvider
 
       if (cachedProgress != null && channelProgress != null && detailedItem.libraryType == LibraryType.LIBRARY &&
         cachedProgress.lastUpdate > channelProgress.lastUpdate &&
-        cachedProgress.currentTime == channelProgress.currentTime &&
-        cachedProgress.isFinished != channelProgress.isFinished
+        isDivergedManualMark(cachedProgress, channelProgress)
       ) {
         provideChannelFor(detailedItem.libraryType).setFinished(detailedItem.id, cachedProgress.isFinished)
       }
 
       return detailedItem.copy(progress = updatedProgress)
     }
+
+    private fun isDivergedManualMark(
+      local: MediaProgress,
+      server: MediaProgress,
+    ): Boolean =
+      when {
+        local.isFinished && server.isFinished.not() -> local.currentTime == server.currentTime
+        local.isFinished.not() && server.isFinished -> local.currentTime == 0.0 && server.currentTime != 0.0
+        else -> false
+      }
 
     private inline fun <T> cacheOrChannel(
       local: () -> T,

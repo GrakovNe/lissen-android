@@ -116,18 +116,13 @@ class PlayerViewModelTest {
       }
 
     @Test
-    fun `reports failure and clears pending`() =
+    fun `clears pending when the export fails`() =
       runTest {
         coEvery { mediaRepository.markFinished(false) } returns OperationResult.Error(OperationError.NetworkError)
-        val failures = mutableListOf<Unit>()
-        val job = launch { viewModel.markFinishedFailed.collect { failures += it } }
-        runCurrent()
 
         viewModel.markFinished(false)
         runCurrent()
-        job.cancel()
 
-        assertEquals(1, failures.size)
         assertFalse(viewModel.isMarkingFinished.value)
       }
   }

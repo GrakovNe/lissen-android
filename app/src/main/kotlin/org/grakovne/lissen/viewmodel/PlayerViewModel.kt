@@ -7,18 +7,14 @@ import androidx.media3.common.util.UnstableApi
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.common.EpisodeOrderingConfiguration
 import org.grakovne.lissen.domain.Bookmark
 import org.grakovne.lissen.domain.DetailedItem
@@ -87,19 +83,14 @@ class PlayerViewModel
     private val _isMarkingFinished = MutableStateFlow(false)
     val isMarkingFinished: StateFlow<Boolean> = _isMarkingFinished.asStateFlow()
 
-    private val _markFinishedFailed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    val markFinishedFailed: SharedFlow<Unit> = _markFinishedFailed.asSharedFlow()
-
     fun markFinished(finished: Boolean) {
       Timber.d("User action: markFinished $finished")
       viewModelScope.launch {
         _isMarkingFinished.value = true
         try {
-          val result = mediaRepository.markFinished(finished)
-          if (result is OperationResult.Error) _markFinishedFailed.tryEmit(Unit)
+          mediaRepository.markFinished(finished)
         } catch (e: Exception) {
           if (e is CancellationException) throw e
-          _markFinishedFailed.tryEmit(Unit)
         } finally {
           _isMarkingFinished.value = false
         }

@@ -1,6 +1,5 @@
 package org.grakovne.lissen.ui.screens.player
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -159,14 +158,6 @@ fun PlayerScreen(
     if (preparingError) {
       @Suppress("DEPRECATION")
       view.announceForAccessibility(playbackErrorAnnouncement)
-    }
-  }
-
-  val markFinishedFailedAnnouncement = stringResource(R.string.mark_finished_sync_failed)
-
-  LaunchedEffect(Unit) {
-    playerViewModel.markFinishedFailed.collect {
-      Toast.makeText(context, markFinishedFailedAnnouncement, Toast.LENGTH_SHORT).show()
     }
   }
 
