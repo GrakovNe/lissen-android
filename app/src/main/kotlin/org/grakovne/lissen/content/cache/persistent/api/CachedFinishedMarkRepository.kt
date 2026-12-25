@@ -24,6 +24,7 @@ class CachedFinishedMarkRepository
             libraryItemId = it.libraryItemId,
             currentTime = it.currentTime,
             duration = it.duration,
+            markedAt = it.markedAt,
             syncState = it.syncState,
           )
         }
@@ -36,6 +37,7 @@ class CachedFinishedMarkRepository
           libraryItemId = mark.libraryItemId,
           currentTime = mark.currentTime,
           duration = mark.duration,
+          markedAt = mark.markedAt,
           syncState = mark.syncState,
         ),
       )
@@ -45,7 +47,8 @@ class CachedFinishedMarkRepository
       libraryItemId: String,
       from: FinishedMarkSyncState,
       to: FinishedMarkSyncState,
-    ) = dao.updateSyncState(libraryItemId = libraryItemId, from = from, to = to)
+      markedAt: Long? = null,
+    ) = dao.updateSyncState(libraryItemId = libraryItemId, from = from, to = to, markedAt = markedAt)
 
     suspend fun deleteMark(
       libraryItemId: String,

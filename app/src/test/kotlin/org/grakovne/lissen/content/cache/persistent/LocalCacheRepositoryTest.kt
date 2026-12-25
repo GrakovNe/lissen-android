@@ -2,6 +2,7 @@ package org.grakovne.lissen.content.cache.persistent
 
 import android.net.Uri
 import androidx.core.net.toFile
+import androidx.room.withTransaction
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -42,6 +43,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 
 class LocalCacheRepositoryTest {
+  private val storage = mockk<LocalCacheStorage>()
   private val cachedBookRepository = mockk<CachedBookRepository>(relaxed = true)
   private val cachedLibraryRepository = mockk<CachedLibraryRepository>(relaxed = true)
   private val cachedBookmarkRepository = mockk<CachedBookmarkRepository>(relaxed = true)
@@ -53,8 +55,13 @@ class LocalCacheRepositoryTest {
   @BeforeEach
   fun setUp() {
     coEvery { cachedFinishedMarkRepository.fetchMark(any()) } returns null
+    mockkStatic("androidx.room.RoomDatabaseKt")
+    coEvery { storage.withTransaction(captureCoroutine<suspend () -> Any?>()) } coAnswers
+      { coroutine<suspend () -> Any?>().captured.invoke() }
+
     repository =
       LocalCacheRepository(
+        storage = storage,
         cachedBookRepository = cachedBookRepository,
         cachedLibraryRepository = cachedLibraryRepository,
         cachedBookmarkRepository = cachedBookmarkRepository,
@@ -575,23 +582,33 @@ class LocalCacheRepositoryTest {
     @Test
     fun `setting the mark stores it as pending and writes the position`() =
       runBlocking {
-        val mark = FinishedMark("book", currentTime = 5.0, duration = 100.0, syncState = FinishedMarkSyncState.PENDING_CREATE)
+        val before = System.currentTimeMillis()
 
         repository.setFinished(item, finished = true, totalPosition = 5.0)
 
-        coVerify { cachedFinishedMarkRepository.upsertMark(mark) }
+        coVerify {
+          cachedFinishedMarkRepository.upsertMark(
+            match {
+              it == FinishedMark("book", 5.0, 100.0, it.markedAt, FinishedMarkSyncState.PENDING_CREATE) &&
+                it.markedAt in before..System.currentTimeMillis()
+            },
+          )
+        }
         coVerify { cachedBookRepository.syncProgress(item, match { it.currentTotalTime == 5.0 }, markedFinished = true) }
       }
 
     @Test
     fun `dropping the mark is stored as pending too`() =
       runBlocking {
-        val mark = FinishedMark("book", currentTime = 5.0, duration = 100.0, syncState = FinishedMarkSyncState.PENDING_DELETE)
         coEvery { cachedBookRepository.syncProgress(item, any(), any()) } returns true
 
         repository.setFinished(item, finished = false, totalPosition = 5.0)
 
-        coVerify { cachedFinishedMarkRepository.upsertMark(mark) }
+        coVerify {
+          cachedFinishedMarkRepository.upsertMark(
+            match { it == FinishedMark("book", 5.0, 100.0, it.markedAt, FinishedMarkSyncState.PENDING_DELETE) },
+          )
+        }
         coVerify { cachedBookRepository.syncProgress(item, match { it.currentTotalTime == 5.0 }, markedFinished = false) }
         coVerify(exactly = 0) { cachedFinishedMarkRepository.deleteMark(any(), any()) }
       }
@@ -612,7 +629,7 @@ class LocalCacheRepositoryTest {
     fun `a mark dropped while a sync is being stored is kept`() =
       runBlocking {
         coEvery { cachedFinishedMarkRepository.fetchMark("book") } returns
-          FinishedMark("book", currentTime = 5.0, duration = 100.0, syncState = FinishedMarkSyncState.SYNCED)
+          FinishedMark("book", currentTime = 5.0, duration = 100.0, markedAt = 7L, syncState = FinishedMarkSyncState.SYNCED)
         coEvery { cachedBookRepository.syncProgress(item, progress, any()) } returns true
 
         repository.syncProgress(item, progress)
@@ -632,7 +649,7 @@ class LocalCacheRepositoryTest {
     fun `a regular sync keeps a marked book finished`() =
       runBlocking {
         coEvery { cachedFinishedMarkRepository.fetchMark("book") } returns
-          FinishedMark("book", currentTime = 5.0, duration = 100.0, syncState = FinishedMarkSyncState.SYNCED)
+          FinishedMark("book", currentTime = 5.0, duration = 100.0, markedAt = 7L, syncState = FinishedMarkSyncState.SYNCED)
 
         repository.syncProgress(item, progress)
 

@@ -505,6 +505,7 @@ val MIGRATION_26_27 =
             libraryItemId TEXT NOT NULL PRIMARY KEY,
             currentTime REAL NOT NULL,
             duration REAL NOT NULL,
+            markedAt INTEGER NOT NULL,
             syncState TEXT NOT NULL
         )
         """.trimIndent(),

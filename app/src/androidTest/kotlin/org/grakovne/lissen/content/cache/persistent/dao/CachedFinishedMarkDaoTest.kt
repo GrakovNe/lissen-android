@@ -87,6 +87,18 @@ class CachedFinishedMarkDaoTest {
     }
 
   @Test
+  fun aMarkSetAgainIsNotTakenForTheUploadedOne() =
+    runBlocking {
+      dao.upsert(mark(PENDING_CREATE))
+
+      dao.updateSyncState(BOOK, from = PENDING_CREATE, to = SYNCED, markedAt = 6L)
+      assertEquals(PENDING_CREATE, dao.fetchByLibraryItemId(BOOK)?.syncState)
+
+      dao.updateSyncState(BOOK, from = PENDING_CREATE, to = SYNCED, markedAt = 7L)
+      assertEquals(mark(SYNCED), dao.fetchByLibraryItemId(BOOK))
+    }
+
+  @Test
   fun onlyUnsyncedMarksArePending() =
     runBlocking {
       dao.upsert(mark(SYNCED, id = "synced"))
@@ -128,7 +140,7 @@ class CachedFinishedMarkDaoTest {
   private fun mark(
     syncState: FinishedMarkSyncState,
     id: String = BOOK,
-  ) = CachedFinishedMarkEntity(libraryItemId = id, currentTime = 10.0, duration = 100.0, syncState = syncState)
+  ) = CachedFinishedMarkEntity(libraryItemId = id, currentTime = 10.0, duration = 100.0, markedAt = 7L, syncState = syncState)
 
   private fun offlineSession() =
     OfflineSessionEntity(

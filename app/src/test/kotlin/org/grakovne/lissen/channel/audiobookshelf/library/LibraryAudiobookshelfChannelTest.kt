@@ -426,6 +426,16 @@ class LibraryAudiobookshelfChannelTest {
     }
 
   @Test
+  fun `the mark is sent with its own finish date`() =
+    runBlocking {
+      coEvery { repository.updateLibraryItemProgress("b1", any()) } returns OperationResult.Success(Unit)
+
+      channel.createFinishedMark("b1", markedAt = 7L)
+
+      coVerify(exactly = 1) { repository.updateLibraryItemProgress("b1", MediaProgressUpdateRequest(isFinished = true, finishedAt = 7L)) }
+    }
+
+  @Test
   fun `dropping the mark restores the position the server resets with it`() =
     runBlocking {
       coEvery { repository.updateLibraryItemProgress("b1", any()) } returns OperationResult.Success(Unit)

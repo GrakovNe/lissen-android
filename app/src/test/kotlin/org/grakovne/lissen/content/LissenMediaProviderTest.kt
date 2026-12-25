@@ -1201,12 +1201,13 @@ class LissenMediaProviderTest {
     private val book = detailedItem("book-1").copy(libraryType = LibraryType.LIBRARY)
     private val podcast = detailedItem("podcast-1").copy(libraryType = LibraryType.PODCAST)
     private val progress = PlaybackProgress(currentChapterTime = 10.0, currentTotalTime = 100.0)
-    private val pending = FinishedMark("book-1", currentTime = 100.0, duration = 1_000.0, syncState = FinishedMarkSyncState.PENDING_CREATE)
+    private val pending =
+      FinishedMark("book-1", currentTime = 100.0, duration = 1_000.0, markedAt = 7L, syncState = FinishedMarkSyncState.PENDING_CREATE)
 
     @BeforeEach
     fun setUp() {
       every { channelProvider.resolveLibraryType(any()) } answers { firstArg<LibraryType?>() ?: LibraryType.LIBRARY }
-      coEvery { mediaChannel.createFinishedMark(any()) } returns OperationResult.Success(Unit)
+      coEvery { mediaChannel.createFinishedMark(any(), any()) } returns OperationResult.Success(Unit)
     }
 
     @Test
@@ -1217,10 +1218,10 @@ class LissenMediaProviderTest {
 
         provider.syncProgress(PlaybackSession.remote("session-1", "book-1"), book, 0, progress, 42.0)
 
-        coVerify(timeout = 1_000) { mediaChannel.createFinishedMark("book-1") }
+        coVerify(timeout = 1_000) { mediaChannel.createFinishedMark("book-1", 7L) }
         coVerifyOrder {
           mediaChannel.syncProgress("session-1", progress, 42.0)
-          mediaChannel.createFinishedMark("book-1")
+          mediaChannel.createFinishedMark("book-1", 7L)
         }
       }
 
@@ -1236,7 +1237,7 @@ class LissenMediaProviderTest {
           localCacheRepository.updateFinishedMark("book-1", FinishedMarkSyncState.SYNCED, FinishedMarkSyncState.PENDING_CREATE)
           mediaChannel.syncOfflineSessions(sessions, "device")
         }
-        coVerify(exactly = 0) { mediaChannel.createFinishedMark(any()) }
+        coVerify(exactly = 0) { mediaChannel.createFinishedMark(any(), any()) }
       }
 
     @Test

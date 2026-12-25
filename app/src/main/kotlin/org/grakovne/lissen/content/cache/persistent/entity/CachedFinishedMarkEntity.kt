@@ -13,5 +13,6 @@ data class CachedFinishedMarkEntity(
   @PrimaryKey val libraryItemId: String,
   val currentTime: Double,
   val duration: Double,
+  val markedAt: Long,
   val syncState: FinishedMarkSyncState,
 )

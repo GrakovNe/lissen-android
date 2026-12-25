@@ -198,8 +198,11 @@ abstract class AudiobookshelfChannel(
         },
       )
 
-  override suspend fun createFinishedMark(libraryItemId: String): OperationResult<Unit> =
-    dataRepository.updateLibraryItemProgress(libraryItemId, MediaProgressUpdateRequest(isFinished = true))
+  override suspend fun createFinishedMark(
+    libraryItemId: String,
+    markedAt: Long,
+  ): OperationResult<Unit> =
+    dataRepository.updateLibraryItemProgress(libraryItemId, MediaProgressUpdateRequest(isFinished = true, finishedAt = markedAt))
 
   /**
    * The server resets the position together with the mark and ignores a position sent in the same

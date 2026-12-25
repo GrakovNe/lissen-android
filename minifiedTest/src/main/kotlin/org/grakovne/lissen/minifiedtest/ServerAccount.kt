@@ -15,6 +15,7 @@ data class ServerProgress(
   val isFinished: Boolean,
   val currentTime: Double,
   val lastUpdate: Long,
+  val finishedAt: Long?,
 )
 
 class ServerAccount private constructor(
@@ -37,6 +38,7 @@ class ServerAccount private constructor(
       isFinished = json.getBoolean("isFinished"),
       currentTime = json.getDouble("currentTime"),
       lastUpdate = json.getLong("lastUpdate"),
+      finishedAt = json.optLong("finishedAt").takeIf { it > 0 },
     )
   }
 

@@ -7,6 +7,7 @@ import com.squareup.moshi.JsonClass
 @JsonClass(generateAdapter = true)
 data class MediaProgressUpdateRequest(
   val isFinished: Boolean? = null,
+  val finishedAt: Long? = null,
   val currentTime: Double? = null,
   val progress: Double? = null,
 )

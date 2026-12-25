@@ -114,8 +114,15 @@ class CachedFinishedMarkProvider
 
         FinishedMarkSyncState.PENDING_CREATE -> {
           channel
-            .createFinishedMark(libraryItemId)
-            .map { localCacheRepository.updateFinishedMark(libraryItemId, from = mark.syncState, to = FinishedMarkSyncState.SYNCED) }
+            .createFinishedMark(libraryItemId, mark.markedAt)
+            .map {
+              localCacheRepository.updateFinishedMark(
+                libraryItemId = libraryItemId,
+                from = mark.syncState,
+                to = FinishedMarkSyncState.SYNCED,
+                markedAt = mark.markedAt,
+              )
+            }
         }
 
         FinishedMarkSyncState.PENDING_DELETE -> {

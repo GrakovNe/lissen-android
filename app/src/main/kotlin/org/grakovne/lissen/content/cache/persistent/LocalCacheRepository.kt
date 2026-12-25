@@ -2,6 +2,7 @@ package org.grakovne.lissen.content.cache.persistent
 
 import android.net.Uri
 import androidx.core.net.toFile
+import androidx.room.withTransaction
 import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.common.LibraryGrouping
@@ -25,6 +26,7 @@ import org.grakovne.lissen.domain.PlaybackProgress
 import org.grakovne.lissen.domain.RecentBook
 import org.grakovne.lissen.domain.asLibraryEntries
 import java.io.File
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -32,6 +34,7 @@ import javax.inject.Singleton
 class LocalCacheRepository
   @Inject
   constructor(
+    private val storage: LocalCacheStorage,
     private val cachedBookRepository: CachedBookRepository,
     private val cachedLibraryRepository: CachedLibraryRepository,
     private val cachedBookmarkRepository: CachedBookmarkRepository,
@@ -46,17 +49,21 @@ class LocalCacheRepository
         .provideFileUri(libraryItemId, fileId)
         .takeIf { it.toFile().exists() }
 
+    /** In one transaction, so that a tap on the mark never lands between reading it and storing the progress. */
     suspend fun syncProgress(
       detailedItem: DetailedItem,
       progress: PlaybackProgress,
     ): OperationResult<Unit> {
-      val mark = cachedFinishedMarkRepository.fetchMark(detailedItem.id)
-      val markedFinished = mark != null && mark.syncState != FinishedMarkSyncState.PENDING_DELETE
+      storage.withTransaction {
+        val mark = cachedFinishedMarkRepository.fetchMark(detailedItem.id)
+        val markedFinished = mark != null && mark.syncState != FinishedMarkSyncState.PENDING_DELETE
 
-      val finished = cachedBookRepository.syncProgress(detailedItem, progress, markedFinished)
+        val finished = cachedBookRepository.syncProgress(detailedItem, progress, markedFinished)
 
-      // the book has been listened to the end since its mark was dropped
-      if (finished && !markedFinished) cachedFinishedMarkRepository.deleteMark(detailedItem.id, FinishedMarkSyncState.PENDING_DELETE)
+        // the book has been listened to the end since its mark was dropped
+        if (finished && !markedFinished) cachedFinishedMarkRepository.deleteMark(detailedItem.id, FinishedMarkSyncState.PENDING_DELETE)
+      }
+
       return OperationResult.Success(Unit)
     }
 
@@ -317,37 +324,41 @@ class LocalCacheRepository
       finished: Boolean,
       totalPosition: Double,
     ) {
-      cachedFinishedMarkRepository.upsertMark(
+      val mark =
         FinishedMark(
           libraryItemId = detailedItem.id,
           currentTime = totalPosition,
           duration = detailedItem.chapters.sumOf { it.duration },
+          markedAt = Instant.now().toEpochMilli(),
           syncState =
             when (finished) {
               true -> FinishedMarkSyncState.PENDING_CREATE
               false -> FinishedMarkSyncState.PENDING_DELETE
             },
-        ),
-      )
+        )
 
-      cachedBookRepository.syncProgress(
-        playingItem = detailedItem,
-        progress = PlaybackProgress(currentTotalTime = totalPosition, currentChapterTime = 0.0),
-        markedFinished = finished,
-      )
+      storage.withTransaction {
+        cachedFinishedMarkRepository.upsertMark(mark)
+        cachedBookRepository.syncProgress(
+          playingItem = detailedItem,
+          progress = PlaybackProgress(currentTotalTime = totalPosition, currentChapterTime = 0.0),
+          markedFinished = finished,
+        )
+      }
     }
 
     suspend fun updateFinishedMark(
       libraryItemId: String,
       from: FinishedMarkSyncState,
       to: FinishedMarkSyncState,
-    ) = cachedFinishedMarkRepository.updateSyncState(libraryItemId = libraryItemId, from = from, to = to)
+      markedAt: Long? = null,
+    ) = cachedFinishedMarkRepository.updateSyncState(libraryItemId = libraryItemId, from = from, to = to, markedAt = markedAt)
 
     /** A mark that has left [syncState] meanwhile is a newer decision, and it stays. */
     suspend fun dropFinishedMark(
       libraryItemId: String,
       syncState: FinishedMarkSyncState,
-    ) {
+    ) = storage.withTransaction {
       if (cachedFinishedMarkRepository.deleteMark(libraryItemId, syncState)) {
         cachedBookRepository.clearFinished(libraryItemId)
       }

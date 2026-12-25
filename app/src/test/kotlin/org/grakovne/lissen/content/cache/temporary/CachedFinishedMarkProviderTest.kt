@@ -43,6 +43,10 @@ class CachedFinishedMarkProviderTest {
   private var serverFinished = false
   private var serverPosition = 0.0
   private var serverUpdate = 1L
+  private val finishDates = mutableListOf<Long>()
+
+  /** Moves on with every tap. */
+  private var now = 1_000L
 
   private val item = podcast(id = BOOK).copy(libraryType = LibraryType.LIBRARY)
 
@@ -52,7 +56,12 @@ class CachedFinishedMarkProviderTest {
   fun setUp() {
     every { channelProvider.provideMediaChannel(LibraryType.LIBRARY) } returns channel
 
-    coEvery { channel.createFinishedMark(any()) } answers { respond { serverFinished = true } }
+    coEvery { channel.createFinishedMark(any(), any()) } answers {
+      respond {
+        serverFinished = true
+        finishDates += secondArg<Long>()
+      }
+    }
     coEvery { channel.dropFinishedMark(any(), any(), any()) } answers {
       respond {
         serverFinished = false
@@ -66,9 +75,14 @@ class CachedFinishedMarkProviderTest {
     coEvery { localCacheRepository.fetchPendingFinishedMarks() } answers
       { marks.values.filter { it.syncState != SYNCED }.map { it.libraryItemId } }
     coEvery { localCacheRepository.fetchPlayingItemProgress(any()) } returns MediaProgress(42.0, false, 1L)
-    coEvery { localCacheRepository.setFinished(any(), any(), any()) } answers { mark(if (secondArg()) PENDING_CREATE else PENDING_DELETE) }
-    coEvery { localCacheRepository.updateFinishedMark(any(), any(), any()) } answers {
-      if (marks[firstArg()]?.syncState == secondArg<FinishedMarkSyncState>()) mark(thirdArg())
+    coEvery { localCacheRepository.setFinished(any(), any(), any()) } answers {
+      mark(if (secondArg()) PENDING_CREATE else PENDING_DELETE, markedAt = now++)
+    }
+    coEvery { localCacheRepository.updateFinishedMark(any(), any(), any(), any()) } answers {
+      val stored = marks[firstArg()]
+      if (stored?.syncState == secondArg<FinishedMarkSyncState>() && arg<Long?>(3) in listOf(null, stored.markedAt)) {
+        mark(thirdArg(), stored.markedAt)
+      }
     }
     coEvery { localCacheRepository.dropFinishedMark(any(), any()) } answers {
       if (marks[firstArg()]?.syncState == secondArg<FinishedMarkSyncState>()) marks.remove(firstArg())
@@ -160,7 +174,7 @@ class CachedFinishedMarkProviderTest {
     fun `a decision reversed while its upload runs is uploaded next`() =
       runBlocking {
         mark(PENDING_CREATE)
-        coEvery { channel.createFinishedMark(BOOK) } answers {
+        coEvery { channel.createFinishedMark(BOOK, any()) } answers {
           serverFinished = true
           mark(PENDING_DELETE)
           OperationResult.Success(Unit)
@@ -172,6 +186,69 @@ class CachedFinishedMarkProviderTest {
         provider.uploadPending()
         assertFalse(serverFinished)
         assertNull(marks[BOOK])
+      }
+  }
+
+  @Nested
+  inner class FinishDate {
+    @Test
+    fun `every sync restores the mark with the same finish date`() =
+      runBlocking {
+        provider.setFinished(item, finished = true, totalPosition = 42.0)
+        provider.uploadPending()
+
+        repeat(3) {
+          provider.keepingMark(BOOK) { movePosition() }
+          provider.uploadPending()
+        }
+
+        assertTrue(serverFinished)
+        assertEquals(4, finishDates.size)
+        assertEquals(setOf(1_000L), finishDates.toSet())
+      }
+
+    @Test
+    fun `an offline mark uploaded later carries the time of the tap`() =
+      runBlocking {
+        online = false
+        provider.setFinished(item, finished = true, totalPosition = 42.0)
+        provider.uploadPending()
+        now = 9_000L
+
+        online = true
+        provider.uploadPending()
+
+        assertEquals(listOf(1_000L), finishDates.distinct())
+      }
+
+    @Test
+    fun `a mark dropped and set again has a new finish date`() =
+      runBlocking {
+        provider.setFinished(item, finished = true, totalPosition = 42.0)
+        provider.uploadPending()
+        provider.setFinished(item, finished = false, totalPosition = 42.0)
+        provider.uploadPending()
+        provider.setFinished(item, finished = true, totalPosition = 42.0)
+        provider.uploadPending()
+
+        assertEquals(listOf(1_000L, 1_002L), finishDates)
+      }
+
+    @Test
+    fun `a mark set again while the previous one is uploaded still reaches the server`() =
+      runBlocking {
+        mark(PENDING_CREATE)
+        coEvery { channel.createFinishedMark(BOOK, 7L) } answers {
+          mark(PENDING_CREATE, markedAt = 8L)
+          OperationResult.Success(Unit)
+        }
+
+        provider.uploadPending()
+        assertEquals(PENDING_CREATE, marks[BOOK]?.syncState)
+
+        provider.uploadPending()
+        assertEquals(listOf(8L), finishDates)
+        assertEquals(SYNCED, marks[BOOK]?.syncState)
       }
   }
 
@@ -220,7 +297,7 @@ class CachedFinishedMarkProviderTest {
         reached.await()
         sync.cancelAndJoin()
 
-        coVerify(timeout = 1_000, exactly = 1) { channel.createFinishedMark(BOOK) }
+        coVerify(timeout = 1_000, exactly = 1) { channel.createFinishedMark(BOOK, any()) }
       }
 
     @Test
@@ -232,7 +309,7 @@ class CachedFinishedMarkProviderTest {
 
         assertEquals(OperationError.NotFoundError, (result as OperationResult.Error).code)
         assertEquals(PENDING_CREATE, marks[BOOK]?.syncState)
-        coVerify(exactly = 0) { channel.createFinishedMark(any()) }
+        coVerify(exactly = 0) { channel.createFinishedMark(any(), any()) }
       }
 
     @Test
@@ -257,7 +334,7 @@ class CachedFinishedMarkProviderTest {
         provider.keepingMark(BOOK) { movePosition() }
 
         assertFalse(serverFinished)
-        coVerify(exactly = 0) { channel.createFinishedMark(any()) }
+        coVerify(exactly = 0) { channel.createFinishedMark(any(), any()) }
         coVerify(exactly = 0) { channel.dropFinishedMark(any(), any(), any()) }
       }
 
@@ -376,8 +453,11 @@ class CachedFinishedMarkProviderTest {
       }
   }
 
-  private fun mark(syncState: FinishedMarkSyncState) {
-    marks[BOOK] = FinishedMark(libraryItemId = BOOK, currentTime = 17.0, duration = 1_000.0, syncState = syncState)
+  private fun mark(
+    syncState: FinishedMarkSyncState,
+    markedAt: Long = 7L,
+  ) {
+    marks[BOOK] = FinishedMark(BOOK, currentTime = 17.0, duration = 1_000.0, markedAt = markedAt, syncState = syncState)
   }
 
   private fun movePosition(): OperationResult<Unit> =

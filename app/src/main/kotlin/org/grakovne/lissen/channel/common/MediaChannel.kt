@@ -144,7 +144,11 @@ interface MediaChannel {
   /** Null when the server has no progress for the item. */
   suspend fun fetchProgress(libraryItemId: String): OperationResult<MediaProgress?>
 
-  suspend fun createFinishedMark(libraryItemId: String): OperationResult<Unit>
+  /** [markedAt] becomes the finish date, in epoch milliseconds. */
+  suspend fun createFinishedMark(
+    libraryItemId: String,
+    markedAt: Long,
+  ): OperationResult<Unit>
 
   /** [currentTime] is the position the item keeps without the mark. */
   suspend fun dropFinishedMark(

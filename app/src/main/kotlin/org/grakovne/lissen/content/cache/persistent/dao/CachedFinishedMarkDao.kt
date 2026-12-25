@@ -39,11 +39,21 @@ interface CachedFinishedMarkDao {
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun upsert(mark: CachedFinishedMarkEntity)
 
-  @Query("UPDATE cached_finished_mark SET syncState = :to WHERE libraryItemId = :libraryItemId AND syncState = :from")
+  /** With [markedAt], a mark dropped and set again meanwhile is left alone. */
+  @Query(
+    """
+    UPDATE cached_finished_mark
+    SET syncState = :to
+    WHERE libraryItemId = :libraryItemId
+      AND syncState = :from
+      AND (:markedAt IS NULL OR markedAt = :markedAt)
+    """,
+  )
   suspend fun updateSyncState(
     libraryItemId: String,
     from: FinishedMarkSyncState,
     to: FinishedMarkSyncState,
+    markedAt: Long? = null,
   )
 
   @Query("DELETE FROM cached_finished_mark WHERE libraryItemId = :libraryItemId AND syncState = :syncState")

@@ -17,6 +17,7 @@ class MarkFinishedE2ETest {
     val server = ServerAccount.login()
     val book = server.lastBookByTitle()
     server.unfinishAt(book.id, POSITION_SECONDS)
+    var finishedAt: Long? = null
 
     loggedInApp {
       openSettingsOf(book)
@@ -25,6 +26,7 @@ class MarkFinishedE2ETest {
       pressBack()
 
       val marked = server.progress(book.id)
+      finishedAt = marked.finishedAt
       clickElement(By.desc("Play"))
       waitForElement(By.desc("Pause"))
       server.awaitProgress(book.id, "playing must report a later position and keep the mark") {
@@ -35,7 +37,9 @@ class MarkFinishedE2ETest {
       Thread.sleep(SETTLE_MS)
     }
 
-    assertTrue("the last sync must not drop the mark", server.progress(book.id).isFinished)
+    val played = server.progress(book.id)
+    assertTrue("the last sync must not drop the mark", played.isFinished)
+    assertEquals("listening must not move the finish date", finishedAt, played.finishedAt)
   }
 
   @Test

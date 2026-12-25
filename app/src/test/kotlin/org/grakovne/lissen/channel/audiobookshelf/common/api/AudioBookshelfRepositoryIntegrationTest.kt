@@ -129,7 +129,7 @@ class AudioBookshelfRepositoryIntegrationTest {
   @Test
   fun `updateLibraryItemProgress patches only the given fields and accepts a plain text answer`() =
     runBlocking {
-      repeat(2) {
+      repeat(3) {
         server.enqueue(
           MockResponse
             .Builder()
@@ -141,6 +141,7 @@ class AudioBookshelfRepositoryIntegrationTest {
 
       val finished = repository.updateLibraryItemProgress("b1", MediaProgressUpdateRequest(isFinished = false))
       repository.updateLibraryItemProgress("b1", MediaProgressUpdateRequest(currentTime = 25.0, progress = 0.25))
+      repository.updateLibraryItemProgress("b1", MediaProgressUpdateRequest(isFinished = true, finishedAt = 1_700_000_000_000))
 
       assertEquals(OperationResult.Success(Unit), finished)
       val request = server.takeRequest()
@@ -148,6 +149,7 @@ class AudioBookshelfRepositoryIntegrationTest {
       assertEquals("/api/me/progress/b1", request.url.encodedPath)
       assertEquals("""{"isFinished":false}""", request.body?.utf8())
       assertEquals("""{"currentTime":25.0,"progress":0.25}""", server.takeRequest().body?.utf8())
+      assertEquals("""{"isFinished":true,"finishedAt":1700000000000}""", server.takeRequest().body?.utf8())
     }
 
   @Test
