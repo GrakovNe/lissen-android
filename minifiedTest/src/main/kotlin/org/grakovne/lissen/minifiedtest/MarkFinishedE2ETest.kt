@@ -60,6 +60,41 @@ class MarkFinishedE2ETest {
     assertEquals("the position must stay", POSITION_SECONDS, server.progress(book.id).currentTime, 1.0)
   }
 
+  @Test
+  fun mark_hidesTheBookFromTheFilteredLibraryAndBack() {
+    clearApp()
+    val server = ServerAccount.login()
+    val book = server.lastBookByTitle()
+    val bookItem = By.res("bookItem_${book.id}")
+    server.unfinishAt(book.id, POSITION_SECONDS)
+
+    loggedInApp {
+      clickUntil(By.desc("Menu"), HIDE_FINISHED)
+      clickElement(HIDE_FINISHED)
+      pressBack()
+      waitUntilAbsent(HIDE_FINISHED)
+
+      openSettingsOf(book)
+      clickElement(MARK_AS_FINISHED)
+      leavePlayer()
+      waitUntilAbsent(bookItem, REPORT_TIMEOUT_MS)
+      server.awaitProgress(book.id, "the mark must reach the server") { it.isFinished }
+
+      clickElement(By.res("miniPlayer"))
+      clickUntil(By.res("playerSettingsButton"), MARK_AS_FINISHED)
+      clickElement(MARK_AS_FINISHED)
+      leavePlayer()
+      scrollUntilVisible(bookItem)
+    }
+  }
+
+  private fun UiAutomatorTestScope.leavePlayer() {
+    pressBack()
+    waitUntilAbsent(MARK_AS_FINISHED)
+    pressBack()
+    waitForElement(By.res("libraryScreen"))
+  }
+
   private fun UiAutomatorTestScope.openSettingsOf(book: ServerBook) {
     openBook(By.res("bookItem_${book.id}"))
     waitForElement(By.text(book.title))
@@ -84,6 +119,7 @@ class MarkFinishedE2ETest {
 
   companion object {
     private val MARK_AS_FINISHED = By.text("Mark as finished")
+    private val HIDE_FINISHED = By.text("Hide finished")
     private const val POSITION_SECONDS = 40.0
     private const val SETTLE_MS = 3_000L
     private const val REPORT_TIMEOUT_MS = 30_000L

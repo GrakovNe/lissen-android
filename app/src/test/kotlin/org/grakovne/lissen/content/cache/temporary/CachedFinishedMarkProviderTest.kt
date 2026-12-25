@@ -80,9 +80,9 @@ class CachedFinishedMarkProviderTest {
     }
     coEvery { localCacheRepository.updateFinishedMark(any(), any(), any(), any()) } answers {
       val stored = marks[firstArg()]
-      if (stored?.syncState == secondArg<FinishedMarkSyncState>() && arg<Long?>(3) in listOf(null, stored.markedAt)) {
-        mark(thirdArg(), stored.markedAt)
-      }
+      val expected = stored?.syncState == secondArg<FinishedMarkSyncState>() && arg<Long?>(3) in listOf(null, stored.markedAt)
+      if (stored != null && expected) mark(thirdArg(), stored.markedAt)
+      expected
     }
     coEvery { localCacheRepository.dropFinishedMark(any(), any()) } answers {
       if (marks[firstArg()]?.syncState == secondArg<FinishedMarkSyncState>()) marks.remove(firstArg())
@@ -249,6 +249,54 @@ class CachedFinishedMarkProviderTest {
         provider.uploadPending()
         assertEquals(listOf(8L), finishDates)
         assertEquals(SYNCED, marks[BOOK]?.syncState)
+      }
+  }
+
+  @Nested
+  inner class Changes {
+    @Test
+    fun `a tap counts at once and again when it reaches the server`() =
+      runBlocking {
+        online = false
+        provider.setFinished(item, finished = true, totalPosition = 42.0)
+        provider.uploadPending()
+        assertEquals(1L, provider.changes.value)
+
+        online = true
+        provider.uploadPending()
+        assertEquals(2L, provider.changes.value)
+
+        provider.setFinished(item, finished = false, totalPosition = 42.0)
+        provider.uploadPending()
+        assertEquals(4L, provider.changes.value)
+      }
+
+    @Test
+    fun `syncs of a marked book do not count`() =
+      runBlocking {
+        mark(SYNCED)
+
+        repeat(3) {
+          provider.keepingMark(BOOK) { movePosition() }
+          provider.uploadPending()
+        }
+
+        assertTrue(serverFinished)
+        assertEquals(0L, provider.changes.value)
+      }
+
+    @Test
+    fun `a tap still counts after a sync that has not restored the mark yet`() =
+      runBlocking {
+        mark(SYNCED)
+        provider.keepingMark(BOOK) { movePosition().also { online = false } }
+
+        provider.setFinished(item, finished = false, totalPosition = 42.0)
+        provider.setFinished(item, finished = true, totalPosition = 42.0)
+        online = true
+        provider.uploadPending()
+
+        assertEquals(3L, provider.changes.value)
       }
   }
 

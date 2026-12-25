@@ -10,6 +10,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -40,17 +41,33 @@ class LibraryViewModelTest {
   private val testDispatcher = UnconfinedTestDispatcher()
   private val preferences = mockk<LibraryPreferences>(relaxed = true)
   private val mediaChannel = mockk<LissenMediaProvider>(relaxed = true)
+  private val finishedChanges = MutableStateFlow(3L)
   private lateinit var viewModel: LibraryViewModel
 
   @BeforeEach
   fun setup() {
     Dispatchers.setMain(testDispatcher)
+    every { mediaChannel.finishedChanges } returns finishedChanges
     viewModel = LibraryViewModel(mediaChannel, preferences, mockk(relaxed = true))
   }
 
   @AfterEach
   fun teardown() {
     Dispatchers.resetMain()
+  }
+
+  @Test
+  fun `the library is refreshed once per finished change`() {
+    var refreshes = 0
+    coEvery { mediaChannel.fetchRecentListenedBooks(any()) } returns OperationResult.Success(emptyList())
+
+    viewModel.refreshOnFinishedChange { refreshes++ }
+    assertEquals(0, refreshes)
+
+    finishedChanges.value++
+    repeat(2) { viewModel.refreshOnFinishedChange { refreshes++ } }
+    assertEquals(1, refreshes)
+    coVerify(exactly = 1) { mediaChannel.fetchRecentListenedBooks(any()) }
   }
 
   @Nested

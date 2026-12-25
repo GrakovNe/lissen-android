@@ -6,6 +6,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -33,6 +37,14 @@ class CachedFinishedMarkProvider
     // a mark and a progress sync of one book undo each other on the server, so they never run at the same time
     private val serverAccess = ConcurrentHashMap<String, Mutex>()
 
+    // marks a sync has dropped on the server: bringing them back changes nothing for the user
+    private val restored = ConcurrentHashMap.newKeySet<String>()
+
+    private val _changes = MutableStateFlow(0L)
+
+    /** Grows when the user changes a mark and once more when that change reaches the server. */
+    val changes: StateFlow<Long> = _changes.asStateFlow()
+
     fun finishedFlow(libraryItemId: String): Flow<Boolean> = localCacheRepository.finishedFlow(libraryItemId)
 
     suspend fun setFinished(
@@ -42,6 +54,8 @@ class CachedFinishedMarkProvider
     ) {
       Timber.d("Setting finished=$finished (local-first) for ${item.id} at position=${totalPosition.toInt()}s")
       localCacheRepository.setFinished(item, finished, totalPosition)
+      restored.remove(item.id)
+      _changes.update { it + 1 }
 
       uploadAsync(item.id)
     }
@@ -82,12 +96,16 @@ class CachedFinishedMarkProvider
       }
 
     /** Without the mark on the server, [uploadPending] is to bring it back. */
-    suspend fun expectReset(libraryItemId: String) =
-      localCacheRepository.updateFinishedMark(
-        libraryItemId = libraryItemId,
-        from = FinishedMarkSyncState.SYNCED,
-        to = FinishedMarkSyncState.PENDING_CREATE,
-      )
+    suspend fun expectReset(libraryItemId: String) {
+      val reset =
+        localCacheRepository.updateFinishedMark(
+          libraryItemId = libraryItemId,
+          from = FinishedMarkSyncState.SYNCED,
+          to = FinishedMarkSyncState.PENDING_CREATE,
+        )
+
+      if (reset) restored.add(libraryItemId)
+    }
 
     private fun uploadAsync(libraryItemId: String) {
       scope.launch { exclusively(libraryItemId) { upload(libraryItemId) } }
@@ -116,12 +134,15 @@ class CachedFinishedMarkProvider
           channel
             .createFinishedMark(libraryItemId, mark.markedAt)
             .map {
-              localCacheRepository.updateFinishedMark(
-                libraryItemId = libraryItemId,
-                from = mark.syncState,
-                to = FinishedMarkSyncState.SYNCED,
-                markedAt = mark.markedAt,
-              )
+              val synced =
+                localCacheRepository.updateFinishedMark(
+                  libraryItemId = libraryItemId,
+                  from = mark.syncState,
+                  to = FinishedMarkSyncState.SYNCED,
+                  markedAt = mark.markedAt,
+                )
+
+              if (synced && !restored.remove(libraryItemId)) _changes.update { it + 1 }
             }
         }
 
@@ -129,6 +150,7 @@ class CachedFinishedMarkProvider
           channel
             .fetchProgress(libraryItemId)
             .flatMap { dropOnServer(mark, it) }
+            .map { _changes.update { it + 1 } }
         }
       }
     }

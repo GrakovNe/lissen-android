@@ -2,6 +2,7 @@ package org.grakovne.lissen.content
 
 import android.net.Uri
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import org.grakovne.lissen.channel.audiobookshelf.AudiobookshelfChannelProvider
 import org.grakovne.lissen.channel.audiobookshelf.common.api.ConditionalCache
 import org.grakovne.lissen.channel.common.ChannelAuthService
@@ -83,6 +84,11 @@ class LissenMediaProvider
         .distinctBy { it.libraryItemId to it.totalPosition }
 
     fun finishedFlow(libraryItemId: String): Flow<Boolean> = cachedFinishedMarkProvider.finishedFlow(libraryItemId)
+
+    /** Grows when the user's own marks change, here or on the server; a sync restoring a mark does not count. */
+    val finishedChanges: StateFlow<Long> get() = cachedFinishedMarkProvider.changes
+
+    suspend fun fetchMarkedFinishedIds(): Set<String> = localCacheRepository.fetchMarkedFinishedIds()
 
     suspend fun setFinished(
       item: DetailedItem,

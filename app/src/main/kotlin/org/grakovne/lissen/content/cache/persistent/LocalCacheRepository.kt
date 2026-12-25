@@ -319,6 +319,8 @@ class LocalCacheRepository
 
     suspend fun fetchPendingFinishedMarks() = cachedFinishedMarkRepository.fetchPendingIds()
 
+    suspend fun fetchMarkedFinishedIds(): Set<String> = cachedFinishedMarkRepository.fetchMarkedIds()
+
     suspend fun setFinished(
       detailedItem: DetailedItem,
       finished: Boolean,

@@ -106,6 +106,7 @@ class CachedFinishedMarkDaoTest {
       dao.upsert(mark(PENDING_DELETE, id = "deleted"))
 
       assertEquals(setOf("created", "deleted"), dao.fetchPendingIds().toSet())
+      assertEquals(setOf("synced", "created"), dao.fetchMarkedIds().toSet())
     }
 
   @Test

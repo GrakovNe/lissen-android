@@ -55,9 +55,11 @@ import org.grakovne.lissen.viewmodel.LibrarySettingsViewModel
 import org.grakovne.lissen.viewmodel.LibraryViewModel
 import org.grakovne.lissen.viewmodel.PlayerViewModel
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicInteger
 
 @OptIn(ExperimentalTestApi::class)
 class LibraryGridScreenTest {
@@ -77,6 +79,12 @@ class LibraryGridScreenTest {
   private val storage = context.getSharedPreferences("library_grid_test", Context.MODE_PRIVATE)
   private val store = SecurePreferenceStore(mockk<Context> { every { getSharedPreferences(any(), any()) } returns storage })
   private val preferences = LibraryPreferences(store)
+
+  private val finishedChanges = MutableStateFlow(0L)
+
+  @Volatile
+  private var markedFinished = emptySet<String>()
+  private val libraryLoads = AtomicInteger()
 
   @After
   fun clearPreferences() {
@@ -100,7 +108,11 @@ class LibraryGridScreenTest {
     val media = mockk<LissenMediaProvider>()
     coEvery { media.fetchLibraries() } returns OperationResult.Success(listOf(library))
     coEvery { media.fetchRecentListenedBooks("lib") } returns OperationResult.Success(emptyList())
+    every { media.finishedChanges } returns finishedChanges
+    coEvery { media.fetchMarkedFinishedIds() } answers { markedFinished }
+    // the server has not heard of the marks: it keeps returning every book
     coEvery { media.fetchLibrary("lib", any(), any()) } coAnswers {
+      libraryLoads.incrementAndGet()
       OperationResult.Success(entries.page(secondArg(), thirdArg()))
     }
     coEvery { media.fetchSeriesItems("lib", "s") } returns OperationResult.Success(volumes)
@@ -135,6 +147,99 @@ class LibraryGridScreenTest {
       }
     }
     waitFor("bookItem_b1")
+  }
+
+  private fun mark(vararg ids: String) {
+    markedFinished = ids.toSet()
+    finishedChanges.value++
+  }
+
+  private fun waitUntilGone(tag: String) = composeRule.waitUntilDoesNotExist(hasTestTag(tag), 5_000)
+
+  private fun openPlayer(id: String) {
+    composeRule.onNodeWithTag("bookItem_$id").performClick()
+    composeRule.waitUntilAtLeastOneExists(hasText("Playing $id"), 5_000)
+  }
+
+  @Test
+  fun aBookMarkedInThePlayerLeavesTheFilteredLibraryWithoutMovingIt() {
+    preferences.saveHideCompleted(true)
+    showLibrary(LibraryViewType.LIST, LibraryGrouping.NONE)
+    composeRule.onNodeWithTag("libraryGrid").performScrollToNode(hasTestTag("bookItem_b46"))
+    composeRule.onNodeWithTag("bookItem_b45").assertIsDisplayed()
+
+    openPlayer("b45")
+    mark("b45")
+    back()
+
+    waitFor("bookItem_b46")
+    waitUntilGone("bookItem_b45")
+    composeRule.onNodeWithTag("bookItem_b46").assertIsDisplayed()
+  }
+
+  @Test
+  fun marksChangedOnTheLibraryScreenAreShownAtOnce() {
+    preferences.saveHideCompleted(true)
+    showLibrary(LibraryViewType.LIST, LibraryGrouping.NONE)
+
+    mark("b3")
+    waitUntilGone("bookItem_b3")
+    mark()
+    waitFor("bookItem_b3")
+  }
+
+  @Test
+  fun aFirstPageOfMarkedBooksIsSkipped() {
+    preferences.saveHideCompleted(true)
+    showLibrary(LibraryViewType.LIST, LibraryGrouping.NONE)
+
+    mark(*(1..20).map { "b$it" }.toTypedArray())
+    waitUntilGone("bookItem_b1")
+    waitFor("bookItem_b21")
+  }
+
+  @Test
+  fun aMarkedBookStaysWithoutTheFilter() {
+    showLibrary(LibraryViewType.LIST, LibraryGrouping.NONE)
+    val loads = libraryLoads.get()
+
+    openPlayer("b3")
+    mark("b3")
+    back()
+
+    waitFor("bookItem_b3")
+    composeRule.waitUntil(5_000) { libraryLoads.get() > loads }
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("bookItem_b3").assertIsDisplayed()
+  }
+
+  @Test
+  fun returningFromThePlayerWithoutAChangeLoadsNothing() {
+    showLibrary(LibraryViewType.LIST, LibraryGrouping.NONE)
+    composeRule.waitForIdle()
+    val loads = libraryLoads.get()
+
+    openPlayer("b3")
+    back()
+    waitFor("bookItem_b3")
+    composeRule.waitForIdle()
+
+    assertEquals(loads, libraryLoads.get())
+  }
+
+  @Test
+  fun aMarkSetFromTheSearchIsSeenAfterItIsClosed() {
+    preferences.saveHideCompleted(true)
+    showLibrary(LibraryViewType.LIST, LibraryGrouping.NONE)
+    composeRule.onNodeWithContentDescription(context.getString(R.string.a11y_search)).performClick()
+    composeRule.onNodeWithTag("librarySearchField").performTextInput("mat")
+    waitFor("bookItem_result")
+
+    mark("b3")
+    composeRule.onNodeWithContentDescription(context.getString(R.string.a11y_back)).performClick()
+
+    waitFor("bookItem_b4")
+    waitUntilGone("bookItem_b3")
   }
 
   private fun waitFor(tag: String) = composeRule.waitUntilAtLeastOneExists(hasTestTag(tag), 5_000)

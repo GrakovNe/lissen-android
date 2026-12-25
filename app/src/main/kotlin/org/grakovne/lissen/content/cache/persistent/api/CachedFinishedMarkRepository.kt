@@ -31,6 +31,8 @@ class CachedFinishedMarkRepository
 
     suspend fun fetchPendingIds(): List<String> = dao.fetchPendingIds()
 
+    suspend fun fetchMarkedIds(): Set<String> = dao.fetchMarkedIds().toSet()
+
     suspend fun upsertMark(mark: FinishedMark) {
       dao.upsert(
         CachedFinishedMarkEntity(
@@ -48,7 +50,7 @@ class CachedFinishedMarkRepository
       from: FinishedMarkSyncState,
       to: FinishedMarkSyncState,
       markedAt: Long? = null,
-    ) = dao.updateSyncState(libraryItemId = libraryItemId, from = from, to = to, markedAt = markedAt)
+    ): Boolean = dao.updateSyncState(libraryItemId = libraryItemId, from = from, to = to, markedAt = markedAt) > 0
 
     suspend fun deleteMark(
       libraryItemId: String,
