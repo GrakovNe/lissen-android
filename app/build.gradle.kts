@@ -240,6 +240,7 @@ dependencies {
   
   testImplementation(libs.junit.jupiter)
   testImplementation(libs.mockk)
+  testImplementation(libs.androidx.paging.testing)
   testImplementation(libs.kotlinx.coroutines.test)
   testImplementation(libs.mockwebserver)
   testRuntimeOnly(libs.junit.platform.launcher)

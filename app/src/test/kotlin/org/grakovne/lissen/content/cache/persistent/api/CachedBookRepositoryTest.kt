@@ -455,6 +455,9 @@ class CachedBookRepositoryTest {
       repository.syncProgress(playing, PlaybackProgress(currentChapterTime = 9.9, currentTotalTime = 9.9))
       assertEquals(19.9, progressSlot.captured.currentTime, 1e-9)
       assertFalse(progressSlot.captured.isFinished)
+
+      repository.syncProgress(playing, PlaybackProgress(currentChapterTime = 5.0, currentTotalTime = 5.0), markedFinished = true)
+      assertTrue(progressSlot.captured.isFinished)
     }
 
   private fun orderedChapter(

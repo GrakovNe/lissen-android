@@ -88,6 +88,7 @@ class ForegroundRefreshTest {
     every { player.playWhenReady } answers { playWhenReady }
 
     every { sessionPreferences.getDeviceId() } returns "device"
+    coEvery { mediaProvider.updateFinished(any()) } returns Unit
     coEvery { mediaProvider.syncProgress(any(), any(), any(), any(), any()) } returns OperationResult.Success(Unit)
     coEvery { mediaProvider.startPlayback(any(), any(), any(), any(), any()) } returns OperationResult.Success(session)
 
@@ -120,6 +121,16 @@ class ForegroundRefreshTest {
         ?.progress
         ?.currentTime,
     )
+  }
+
+  @Test
+  fun `the finished mark is refreshed on every return to the foreground`() {
+    playing = true
+
+    service.onForeground()
+    scheduler.advanceUntilIdle()
+
+    coVerify(exactly = 1) { mediaProvider.updateFinished(item) }
   }
 
   @Test

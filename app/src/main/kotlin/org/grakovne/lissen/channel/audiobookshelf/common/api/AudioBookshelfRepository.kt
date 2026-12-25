@@ -11,6 +11,7 @@ import okio.Buffer
 import okio.buffer
 import okio.sink
 import org.grakovne.lissen.channel.audiobookshelf.common.model.MediaProgressResponse
+import org.grakovne.lissen.channel.audiobookshelf.common.model.MediaProgressUpdateRequest
 import org.grakovne.lissen.channel.audiobookshelf.common.model.bookmark.BookmarkRequest
 import org.grakovne.lissen.channel.audiobookshelf.common.model.bookmark.BookmarksItemResponse
 import org.grakovne.lissen.channel.audiobookshelf.common.model.bookmark.BookmarksResponse
@@ -45,6 +46,7 @@ import org.grakovne.lissen.domain.CreateBookmarkRequest
 import timber.log.Timber
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -55,6 +57,12 @@ class AudioBookshelfRepository
     @param:ApplicationContext private val context: Context,
     private val audioBookShelfApiService: AudioBookShelfApiService,
   ) {
+    /**
+     * The server caches a list by its URL and does not renew it when the progress changes, so every
+     * reload of a list filtered by the progress gets a new URL.
+     */
+    private val progressVersion = AtomicLong()
+
     suspend fun provideHttpClient(): OkHttpClient? = audioBookShelfApiService.provideHttpClient()
 
     suspend fun fetchLibraries(): OperationResult<LibrariesResponse> =
@@ -117,8 +125,11 @@ class AudioBookshelfRepository
       direction: String,
       filter: String?,
       collapseSeries: Boolean = false,
-    ): OperationResult<LibraryItemsResponse> =
-      audioBookShelfApiService.makeRequest {
+    ): OperationResult<LibraryItemsResponse> {
+      val byProgress = filter?.startsWith("${LibraryFilters.PROGRESS}.") == true
+      if (byProgress && pageNumber == 0) progressVersion.updateAndGet { maxOf(it + 1, System.currentTimeMillis()) }
+
+      return audioBookShelfApiService.makeRequest {
         it.fetchLibraryItems(
           libraryId = libraryId,
           pageSize = pageSize,
@@ -127,8 +138,10 @@ class AudioBookshelfRepository
           desc = direction,
           filter = filter,
           collapseSeries = if (collapseSeries) "1" else "0",
+          progressVersion = progressVersion.get().takeIf { byProgress },
         )
       }
+    }
 
     suspend fun fetchLibraryAuthors(
       libraryId: String,
@@ -267,6 +280,17 @@ class AudioBookshelfRepository
       audioBookShelfApiService.makeRequest {
         it.fetchLibraryItemProgress(
           itemId = itemId,
+        )
+      }
+
+    suspend fun updateLibraryItemProgress(
+      itemId: String,
+      request: MediaProgressUpdateRequest,
+    ): OperationResult<Unit> =
+      audioBookShelfApiService.makeRequest {
+        it.updateLibraryItemProgress(
+          itemId = itemId,
+          request = request,
         )
       }
 

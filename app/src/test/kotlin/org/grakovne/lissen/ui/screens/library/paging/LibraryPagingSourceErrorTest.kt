@@ -26,6 +26,7 @@ class LibraryPagingSourceErrorTest {
   private val preferences =
     mockk<LibraryPreferences> {
       every { getPreferredLibrary() } returns Library("lib-1", "Library", LibraryType.LIBRARY)
+      every { getHideCompleted() } returns false
     }
 
   private val mediaChannel = mockk<LissenMediaProvider>()

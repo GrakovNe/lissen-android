@@ -609,6 +609,25 @@ class LocalCacheStorageMigrationTest {
     }
   }
 
+  @Test
+  fun migrate26To27_createsFinishedMarks_andKeepsProgress() {
+    helper.createDatabase(TEST_DB, 26).use { db ->
+      db.execSQL("INSERT INTO media_progress (bookId, currentTime, isFinished, lastUpdate) VALUES ('book-1', 42.0, 1, 7)")
+    }
+
+    val db = helper.runMigrationsAndValidate(TEST_DB, 27, true, MIGRATION_26_27)
+
+    db.query("SELECT currentTime, isFinished FROM media_progress WHERE bookId = 'book-1'").use { cursor ->
+      assertTrue(cursor.moveToFirst())
+      assertEquals(42.0, cursor.getDouble(0), 0.0)
+      assertEquals(1, cursor.getInt(1))
+    }
+    db.query("SELECT COUNT(*) FROM cached_finished_mark").use { cursor ->
+      assertTrue(cursor.moveToFirst())
+      assertEquals(0, cursor.getInt(0))
+    }
+  }
+
   companion object {
     private const val TEST_DB = "local-cache-migration-test"
   }

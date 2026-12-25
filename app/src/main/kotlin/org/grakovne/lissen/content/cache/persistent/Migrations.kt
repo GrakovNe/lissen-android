@@ -495,3 +495,20 @@ val MIGRATION_25_26 =
       db.execSQL("CREATE INDEX IF NOT EXISTS index_book_playlists_playlistId ON book_playlists (playlistId)")
     }
   }
+
+val MIGRATION_26_27 =
+  object : Migration(26, 27) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+      db.execSQL(
+        """
+        CREATE TABLE IF NOT EXISTS cached_finished_mark (
+            libraryItemId TEXT NOT NULL PRIMARY KEY,
+            currentTime REAL NOT NULL,
+            duration REAL NOT NULL,
+            markedAt INTEGER NOT NULL,
+            syncState TEXT NOT NULL
+        )
+        """.trimIndent(),
+      )
+    }
+  }

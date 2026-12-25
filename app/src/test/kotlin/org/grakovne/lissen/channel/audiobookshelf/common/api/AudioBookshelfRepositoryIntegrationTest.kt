@@ -18,13 +18,18 @@ import org.grakovne.lissen.channel.audiobookshelf.AudiobookshelfHostProvider
 import org.grakovne.lissen.channel.audiobookshelf.Host
 import org.grakovne.lissen.channel.audiobookshelf.common.client.AudiobookshelfApiClient
 import org.grakovne.lissen.channel.audiobookshelf.common.converter.LoginResponseConverter
+import org.grakovne.lissen.channel.audiobookshelf.common.model.MediaProgressUpdateRequest
 import org.grakovne.lissen.channel.audiobookshelf.common.model.metadata.LibrariesResponse
+import org.grakovne.lissen.channel.common.LibraryFilters
 import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.persistence.preferences.ConnectionPreferences
 import org.grakovne.lissen.persistence.preferences.SessionPreferences
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -123,6 +128,54 @@ class AudioBookshelfRepositoryIntegrationTest {
       assertEquals(OperationResult.Error<LibrariesResponse>(OperationError.NotFoundError), repository.fetchLibraries())
       assertEquals(OperationResult.Error<LibrariesResponse>(OperationError.InternalError), repository.fetchLibraries())
       assertEquals(OperationResult.Error<LibrariesResponse>(OperationError.Unauthorized), repository.fetchLibraries())
+    }
+
+  @Test
+  fun `every reload of a list filtered by the progress gets past the server cache`() =
+    runBlocking {
+      suspend fun requestedVersion(
+        filter: String?,
+        page: Int = 0,
+      ): String? {
+        server.enqueue(json("""{"results":[],"page":0,"total":0}"""))
+        repository.fetchLibraryItems("lib-1", 20, page, "title", "0", filter)
+        return server.takeRequest().url.queryParameter("progressVersion")
+      }
+      val byProgress = encodeLibraryFilter(LibraryFilters.PROGRESS, LibraryFilters.NOT_FINISHED)
+
+      val loaded = requestedVersion(byProgress)
+      assertNotNull(loaded)
+      assertEquals(loaded, requestedVersion(byProgress, page = 1))
+      assertNotEquals(loaded, requestedVersion(byProgress))
+
+      assertNull(requestedVersion(null))
+      assertNull(requestedVersion(encodeLibraryFilter(LibraryFilters.GENRES, "Fantasy")))
+    }
+
+  @Test
+  fun `updateLibraryItemProgress patches only the given fields and accepts a plain text answer`() =
+    runBlocking {
+      repeat(3) {
+        server.enqueue(
+          MockResponse
+            .Builder()
+            .code(200)
+            .body("OK")
+            .build(),
+        )
+      }
+
+      val finished = repository.updateLibraryItemProgress("b1", MediaProgressUpdateRequest(isFinished = false))
+      repository.updateLibraryItemProgress("b1", MediaProgressUpdateRequest(currentTime = 25.0, progress = 0.25))
+      repository.updateLibraryItemProgress("b1", MediaProgressUpdateRequest(isFinished = true, finishedAt = 1_700_000_000_000))
+
+      assertEquals(OperationResult.Success(Unit), finished)
+      val request = server.takeRequest()
+      assertEquals("PATCH", request.method)
+      assertEquals("/api/me/progress/b1", request.url.encodedPath)
+      assertEquals("""{"isFinished":false}""", request.body?.utf8())
+      assertEquals("""{"currentTime":25.0,"progress":0.25}""", server.takeRequest().body?.utf8())
+      assertEquals("""{"isFinished":true,"finishedAt":1700000000000}""", server.takeRequest().body?.utf8())
     }
 
   @Test

@@ -113,6 +113,9 @@ class PlaybackSynchronizationService
     internal fun onForeground() {
       if (foregroundRefreshJob?.isActive == true) return
       foregroundRefreshJob = serviceScope.launch { refreshPausedProgress() }
+
+      // a mark dropped elsewhere must not come back with the next sync
+      syncState.value.item?.let { item -> serviceScope.launch(ioDispatcher) { mediaProvider.updateFinished(item) } }
     }
 
     @VisibleForTesting

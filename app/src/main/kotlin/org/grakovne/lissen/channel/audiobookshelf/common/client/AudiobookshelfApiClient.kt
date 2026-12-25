@@ -3,6 +3,7 @@ package org.grakovne.lissen.channel.audiobookshelf.common.client
 import okhttp3.ResponseBody
 import org.grakovne.lissen.channel.audiobookshelf.common.api.Cacheable
 import org.grakovne.lissen.channel.audiobookshelf.common.model.MediaProgressResponse
+import org.grakovne.lissen.channel.audiobookshelf.common.model.MediaProgressUpdateRequest
 import org.grakovne.lissen.channel.audiobookshelf.common.model.bookmark.BookmarkRequest
 import org.grakovne.lissen.channel.audiobookshelf.common.model.bookmark.BookmarksItemResponse
 import org.grakovne.lissen.channel.audiobookshelf.common.model.bookmark.BookmarksResponse
@@ -37,6 +38,7 @@ import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.Headers
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -67,6 +69,12 @@ interface AudiobookshelfApiClient {
     @Path("itemId") itemId: String,
     @Tag cacheable: Cacheable = Cacheable(),
   ): Response<MediaProgressResponse>
+
+  @PATCH("api/me/progress/{itemId}")
+  suspend fun updateLibraryItemProgress(
+    @Path("itemId") itemId: String,
+    @Body request: MediaProgressUpdateRequest,
+  ): Response<Unit>
 
   @GET("status")
   suspend fun fetchServerStatus(): Response<ServerStatusResponse>
@@ -103,6 +111,7 @@ interface AudiobookshelfApiClient {
     @Query("minified") minified: String = "1",
     @Query("filter") filter: String?,
     @Query("collapseseries") collapseSeries: String = "0",
+    @Query("progressVersion") progressVersion: Long? = null,
     @Tag cacheable: Cacheable = Cacheable(),
   ): Response<LibraryItemsResponse>
 

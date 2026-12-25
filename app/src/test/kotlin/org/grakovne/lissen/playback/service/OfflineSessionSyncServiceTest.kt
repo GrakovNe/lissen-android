@@ -2,6 +2,7 @@ package org.grakovne.lissen.playback.service
 
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
@@ -21,7 +22,7 @@ import org.junit.jupiter.api.Test
 
 class OfflineSessionSyncServiceTest {
   private val offlineSessions = mockk<OfflineSessionRepository>(relaxUnitFun = true)
-  private val mediaProvider = mockk<LissenMediaProvider>()
+  private val mediaProvider = mockk<LissenMediaProvider>(relaxUnitFun = true)
   private val sessionPreferences =
     mockk<SessionPreferences>(relaxed = true) {
       every { getDeviceId() } returns "device"
@@ -160,11 +161,32 @@ class OfflineSessionSyncServiceTest {
   }
 
   @Test
+  fun `pending marks are uploaded after the sessions and retried on a transient failure`() =
+    runTest {
+      val sessions = listOf(session("a"))
+      coEvery { offlineSessions.fetch() } returns sessions andThen emptyList()
+      coEvery { mediaProvider.syncOfflineSessions(sessions, "device") } returns
+        OperationResult.Success(listOf(OfflineSessionSyncResult("a", success = true, error = null)))
+      coEvery { mediaProvider.uploadFinishedMarks() } returnsMany
+        listOf(listOf(OperationError.NetworkError), listOf(OperationError.NotFoundError), emptyList())
+
+      assertTrue(service.attemptUpload())
+      assertFalse(service.attemptUpload())
+      assertFalse(service.attemptUpload())
+
+      coVerifyOrder {
+        mediaProvider.syncOfflineSessions(sessions, "device")
+        mediaProvider.uploadFinishedMarks()
+      }
+    }
+
+  @Test
   fun `dropping all sessions delegates to the repository on the service scope`() =
     runTest {
       service.dropAllSessions().join()
 
       coVerify(exactly = 1) { offlineSessions.dropAll() }
+      coVerify(exactly = 1) { mediaProvider.dropFinishedMarks() }
     }
 
   private fun session(

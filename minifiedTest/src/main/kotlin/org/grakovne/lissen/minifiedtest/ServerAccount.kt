@@ -15,6 +15,7 @@ data class ServerProgress(
   val isFinished: Boolean,
   val currentTime: Double,
   val lastUpdate: Long,
+  val finishedAt: Long?,
 )
 
 class ServerAccount private constructor(
@@ -37,6 +38,7 @@ class ServerAccount private constructor(
       isFinished = json.getBoolean("isFinished"),
       currentTime = json.getDouble("currentTime"),
       lastUpdate = json.getLong("lastUpdate"),
+      finishedAt = json.optLong("finishedAt").takeIf { it > 0 },
     )
   }
 
@@ -47,6 +49,15 @@ class ServerAccount private constructor(
   ) {
     patch("/api/me/progress/$itemId", """{"currentTime":$currentTime}""")
     patch("/api/me/progress/$itemId", """{"isFinished":true}""")
+  }
+
+  /** Dropping the mark resets the position, so the position goes in a second request. */
+  fun unfinishAt(
+    itemId: String,
+    currentTime: Double,
+  ) {
+    patch("/api/me/progress/$itemId", """{"isFinished":false}""")
+    patch("/api/me/progress/$itemId", """{"currentTime":$currentTime}""")
   }
 
   private fun request(path: String) = Request.Builder().url(host + path).header("Authorization", "Bearer $token")

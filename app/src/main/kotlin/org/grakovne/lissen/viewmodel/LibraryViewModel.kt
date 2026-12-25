@@ -60,6 +60,9 @@ class LibraryViewModel
     private val _groups = MutableStateFlow(LibraryGroupsState())
     val groups: StateFlow<LibraryGroupsState> = _groups.asStateFlow()
 
+    val finishedChanges: StateFlow<Long> = mediaChannel.finishedChanges
+    private var handledFinishedChanges = finishedChanges.value
+
     private val prefetchSemaphore = Semaphore(MAX_CONCURRENT_PREFETCH)
 
     private val pageConfig =
@@ -214,6 +217,16 @@ class LibraryViewModel
     fun fetchPreferredLibraryType() = preferences.getPreferredLibraryType()
 
     fun hasCredentials() = session.hasCredentials()
+
+    /** Refreshes the content once per change of [finishedChanges]; the pager outlives the screen, and so does what it has seen. */
+    fun refreshOnFinishedChange(refreshPaging: () -> Unit) {
+      val changes = finishedChanges.value
+      if (changes == handledFinishedChanges) return
+
+      handledFinishedChanges = changes
+      refreshPaging()
+      viewModelScope.launch { fetchRecentListening() }
+    }
 
     suspend fun fetchRecentListening() {
       _recentBookUpdating.value = true

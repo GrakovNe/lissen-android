@@ -2,6 +2,7 @@ package org.grakovne.lissen.channel.audiobookshelf.library
 
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
@@ -9,6 +10,7 @@ import org.grakovne.lissen.channel.audiobookshelf.common.api.AudioBookshelfRepos
 import org.grakovne.lissen.channel.audiobookshelf.common.api.encodeLibraryFilter
 import org.grakovne.lissen.channel.audiobookshelf.common.converter.LibraryListResponseConverter
 import org.grakovne.lissen.channel.audiobookshelf.common.converter.LibraryPageResponseConverter
+import org.grakovne.lissen.channel.audiobookshelf.common.model.MediaProgressUpdateRequest
 import org.grakovne.lissen.channel.audiobookshelf.library.converter.LibraryFilteringRequestConverter
 import org.grakovne.lissen.channel.audiobookshelf.library.converter.LibraryOrderingRequestConverter
 import org.grakovne.lissen.channel.audiobookshelf.library.converter.LibrarySearchItemsConverter
@@ -421,6 +423,61 @@ class LibraryAudiobookshelfChannelTest {
 
       assertInstanceOf(OperationResult.Success::class.java, result)
       coVerify(exactly = 0) { repository.fetchLibraryPlaylists(any()) }
+    }
+
+  @Test
+  fun `the mark is sent with its own finish date`() =
+    runBlocking {
+      coEvery { repository.updateLibraryItemProgress("b1", any()) } returns OperationResult.Success(Unit)
+
+      channel.createFinishedMark("b1", markedAt = 7L)
+
+      coVerify(exactly = 1) { repository.updateLibraryItemProgress("b1", MediaProgressUpdateRequest(isFinished = true, finishedAt = 7L)) }
+    }
+
+  @Test
+  fun `dropping the mark restores the position the server resets with it`() =
+    runBlocking {
+      coEvery { repository.updateLibraryItemProgress("b1", any()) } returns OperationResult.Success(Unit)
+
+      assertInstanceOf(OperationResult.Success::class.java, channel.dropFinishedMark("b1", currentTime = 25.0, duration = 100.0))
+
+      coVerifyOrder {
+        repository.updateLibraryItemProgress("b1", MediaProgressUpdateRequest(isFinished = false))
+        repository.updateLibraryItemProgress("b1", MediaProgressUpdateRequest(currentTime = 25.0, progress = 0.25))
+      }
+    }
+
+  @Test
+  fun `a position at the start or the end of the book is not restored`() =
+    runBlocking {
+      coEvery { repository.updateLibraryItemProgress("b1", any()) } returns OperationResult.Success(Unit)
+
+      channel.dropFinishedMark("b1", currentTime = 0.0, duration = 100.0)
+      channel.dropFinishedMark("b1", currentTime = 95.0, duration = 100.0)
+
+      coVerify(exactly = 2) { repository.updateLibraryItemProgress("b1", any()) }
+      coVerify(exactly = 2) { repository.updateLibraryItemProgress("b1", MediaProgressUpdateRequest(isFinished = false)) }
+    }
+
+  @Test
+  fun `a failed drop does not touch the position`() =
+    runBlocking {
+      coEvery { repository.updateLibraryItemProgress("b1", any()) } returns OperationResult.Error(OperationError.NetworkError)
+
+      assertInstanceOf(OperationResult.Error::class.java, channel.dropFinishedMark("b1", currentTime = 25.0, duration = 100.0))
+
+      coVerify(exactly = 1) { repository.updateLibraryItemProgress("b1", any()) }
+    }
+
+  @Test
+  fun `a book without progress on the server is not an error`() =
+    runBlocking {
+      coEvery { repository.fetchLibraryItemProgress("b1") } returns OperationResult.Error(OperationError.NotFoundError)
+      coEvery { repository.fetchLibraryItemProgress("b2") } returns OperationResult.Error(OperationError.NetworkError)
+
+      assertEquals(OperationResult.Success(null), channel.fetchProgress("b1"))
+      assertInstanceOf(OperationResult.Error::class.java, channel.fetchProgress("b2"))
     }
 
   private fun page(

@@ -3,12 +3,14 @@ package org.grakovne.lissen.playback
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -797,6 +799,52 @@ class MediaRepositoryTest {
         repository.updateTimer(ChaptersTimerOption(2))
 
         assertEquals(PlaybackCommand.SetTimer(65.0, ChaptersTimerOption(2)), eventBus.commands.first())
+      }
+  }
+
+  @Nested
+  inner class Finished {
+    @Test
+    fun `the mark follows the playing item`() =
+      runTest {
+        every { mediaChannel.finishedFlow("podcast") } returns flowOf(true)
+        assertFalse(repository.markedFinished.first())
+
+        playing(podcast())
+
+        assertTrue(repository.markedFinished.first())
+      }
+
+    @Test
+    fun `a prepared item takes over the server state`() =
+      runTest {
+        val item = podcast()
+        playing(item)
+
+        coVerify(timeout = 1_000) { mediaChannel.updateFinished(item) }
+      }
+
+    @Test
+    fun `the mark is set at the playing position and does not touch playback`() =
+      runTest {
+        val item = podcast(progress = progress(35.0))
+        playing(item)
+        player.calls.clear()
+
+        repository.setFinished(true)
+
+        coVerify(exactly = 1) { mediaChannel.setFinished(item, true, 35.0) }
+        assertTrue(player.calls.isEmpty())
+      }
+
+    @Test
+    fun `nothing is marked without a playing item`() =
+      runTest {
+        repository.setFinished(true)
+        repository.updateFinished()
+
+        coVerify(exactly = 0) { mediaChannel.setFinished(any(), any(), any()) }
+        coVerify(exactly = 0) { mediaChannel.updateFinished(any()) }
       }
   }
 }
