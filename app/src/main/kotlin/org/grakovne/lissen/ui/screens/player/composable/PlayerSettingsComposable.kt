@@ -38,8 +38,8 @@ import org.grakovne.lissen.playback.autoskip.AutoSkipConfiguration
 import org.grakovne.lissen.ui.components.ApplicationSettingsItemComposable
 import org.grakovne.lissen.ui.components.LissenModalBottomSheet
 import org.grakovne.lissen.ui.components.SettingsPickerRow
-import org.grakovne.lissen.ui.components.SettingsToggleRow
 import org.grakovne.lissen.ui.components.SettingsSortOptionRow
+import org.grakovne.lissen.ui.components.SettingsToggleRow
 import org.grakovne.lissen.ui.components.slider.AutoSkipSlider
 import org.grakovne.lissen.ui.extensions.formatTime
 import org.grakovne.lissen.ui.extensions.spokenDuration

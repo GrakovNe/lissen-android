@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -22,7 +23,6 @@ import org.junit.Test
 import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 import org.junit.runners.MethodSorters
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import javax.inject.Inject
 
 @HiltAndroidTest
@@ -85,14 +85,23 @@ class MarkFinishedE2ETest {
 
     composeRule.onNodeWithText("Mark as finished").performClick()
     composeRule.waitUntil(timeoutMillis = TIMEOUT_MS) {
-      mediaRepository.playingBook.value?.progress?.isFinished == initial.not()
+      mediaRepository.playingBook.value
+        ?.progress
+        ?.isFinished == initial.not()
     }
 
     composeRule.onNodeWithText("Mark as finished").performClick()
     composeRule.waitUntil(timeoutMillis = TIMEOUT_MS) {
-      mediaRepository.playingBook.value?.progress?.isFinished == initial
+      mediaRepository.playingBook.value
+        ?.progress
+        ?.isFinished == initial
     }
-    assertEquals(initial, mediaRepository.playingBook.value?.progress?.isFinished)
+    assertEquals(
+      initial,
+      mediaRepository.playingBook.value
+        ?.progress
+        ?.isFinished,
+    )
   }
 
   private companion object {

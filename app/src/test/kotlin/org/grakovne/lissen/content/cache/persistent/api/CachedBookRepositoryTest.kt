@@ -810,7 +810,8 @@ class CachedBookRepositoryTest {
   @Test
   fun `setFinished true preserves the stored position`() =
     runBlocking {
-      coEvery { bookDao.fetchMediaProgress("b1") } returns MediaProgressEntity(bookId = "b1", currentTime = 42.0, isFinished = false, lastUpdate = 1L)
+      coEvery { bookDao.fetchMediaProgress("b1") } returns
+        MediaProgressEntity(bookId = "b1", currentTime = 42.0, isFinished = false, lastUpdate = 1L)
       val progressSlot = slot<MediaProgressEntity>()
       coEvery { bookDao.upsertMediaProgress(capture(progressSlot)) } returns Unit
 
@@ -825,7 +826,8 @@ class CachedBookRepositoryTest {
   @Test
   fun `setFinished false resets the stored position to zero`() =
     runBlocking {
-      coEvery { bookDao.fetchMediaProgress("b1") } returns MediaProgressEntity(bookId = "b1", currentTime = 42.0, isFinished = true, lastUpdate = 1L)
+      coEvery { bookDao.fetchMediaProgress("b1") } returns
+        MediaProgressEntity(bookId = "b1", currentTime = 42.0, isFinished = true, lastUpdate = 1L)
       val progressSlot = slot<MediaProgressEntity>()
       coEvery { bookDao.upsertMediaProgress(capture(progressSlot)) } returns Unit
 
@@ -843,7 +845,8 @@ class CachedBookRepositoryTest {
       val progressSlot = slot<MediaProgressEntity>()
       coEvery { bookDao.upsertMediaProgress(capture(progressSlot)) } returns Unit
 
-      repository.setFinished(detailedItem("b1", progress = MediaProgress(currentTime = 17.0, isFinished = false, lastUpdate = 1L)), finished = true)
+      repository
+        .setFinished(detailedItem("b1", progress = MediaProgress(currentTime = 17.0, isFinished = false, lastUpdate = 1L)), finished = true)
 
       assertTrue(progressSlot.captured.isFinished)
       assertEquals(17.0, progressSlot.captured.currentTime)

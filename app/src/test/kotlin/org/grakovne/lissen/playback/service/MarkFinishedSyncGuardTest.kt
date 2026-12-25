@@ -6,10 +6,10 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
-import io.mockk.Runs
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -27,11 +27,11 @@ import org.grakovne.lissen.domain.PlaybackSession
 import org.grakovne.lissen.domain.PlaybackSessionSource
 import org.grakovne.lissen.persistence.preferences.SessionPreferences
 import org.grakovne.lissen.playback.PlaybackFixtures.podcast
+import org.grakovne.lissen.playback.service.PlaybackService.Companion.CHAPTER_START_MS
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.grakovne.lissen.playback.service.PlaybackService.Companion.CHAPTER_START_MS
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MarkFinishedSyncGuardTest {

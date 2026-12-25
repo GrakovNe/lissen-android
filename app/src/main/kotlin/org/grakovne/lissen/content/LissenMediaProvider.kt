@@ -573,15 +573,21 @@ class LissenMediaProvider
       val progress = detailedItem.progress ?: return detailedItem
 
       return when {
-        progress.currentTime <= 0 -> if (progress.isFinished) detailedItem else detailedItem.copy(progress = null)
-        progress.currentTime >= totalDuration ->
+        progress.currentTime <= 0 -> {
+          if (progress.isFinished) detailedItem else detailedItem.copy(progress = null)
+        }
+
+        progress.currentTime >= totalDuration -> {
           if (progress.isFinished) {
             detailedItem.copy(progress = progress.copy(currentTime = 0.0))
           } else {
             detailedItem.copy(progress = null)
           }
+        }
 
-        else -> detailedItem
+        else -> {
+          detailedItem
+        }
       }
     }
 

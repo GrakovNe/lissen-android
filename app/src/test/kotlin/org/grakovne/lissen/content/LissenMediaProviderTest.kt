@@ -1119,13 +1119,15 @@ class LissenMediaProviderTest {
     @Test
     fun `fetchBook re-exports a diverged local finished state`() =
       runBlocking {
-        val remote = detailedItem("book-1", chapters = listOf(chapter("c0", 0, 60.0))).copy(
-          progress = MediaProgress(currentTime = 30.0, isFinished = false, lastUpdate = 100L),
-          libraryType = LibraryType.LIBRARY,
-        )
+        val remote =
+          detailedItem("book-1", chapters = listOf(chapter("c0", 0, 60.0))).copy(
+            progress = MediaProgress(currentTime = 30.0, isFinished = false, lastUpdate = 100L),
+            libraryType = LibraryType.LIBRARY,
+          )
         every { preferences.isForceCache() } returns false
         coEvery { mediaChannel.fetchBook("book-1") } returns OperationResult.Success(remote)
-        coEvery { localCacheRepository.fetchPlayingItemProgress("book-1") } returns MediaProgress(currentTime = 30.0, isFinished = true, lastUpdate = 200L)
+        coEvery { localCacheRepository.fetchPlayingItemProgress("book-1") } returns
+          MediaProgress(currentTime = 30.0, isFinished = true, lastUpdate = 200L)
         coEvery { mediaChannel.setFinished("book-1", true) } returns OperationResult.Success(Unit)
 
         val result = provider.fetchBook("book-1")
@@ -1137,13 +1139,15 @@ class LissenMediaProviderTest {
     @Test
     fun `fetchBook does not re-export when local and server agree`() =
       runBlocking {
-        val remote = detailedItem("book-1", chapters = listOf(chapter("c0", 0, 60.0))).copy(
-          progress = MediaProgress(currentTime = 30.0, isFinished = true, lastUpdate = 100L),
-          libraryType = LibraryType.LIBRARY,
-        )
+        val remote =
+          detailedItem("book-1", chapters = listOf(chapter("c0", 0, 60.0))).copy(
+            progress = MediaProgress(currentTime = 30.0, isFinished = true, lastUpdate = 100L),
+            libraryType = LibraryType.LIBRARY,
+          )
         every { preferences.isForceCache() } returns false
         coEvery { mediaChannel.fetchBook("book-1") } returns OperationResult.Success(remote)
-        coEvery { localCacheRepository.fetchPlayingItemProgress("book-1") } returns MediaProgress(currentTime = 30.0, isFinished = true, lastUpdate = 200L)
+        coEvery { localCacheRepository.fetchPlayingItemProgress("book-1") } returns
+          MediaProgress(currentTime = 30.0, isFinished = true, lastUpdate = 200L)
 
         provider.fetchBook("book-1")
 
@@ -1153,13 +1157,15 @@ class LissenMediaProviderTest {
     @Test
     fun `fetchBook does not re-export when positions differ`() =
       runBlocking {
-        val remote = detailedItem("book-1", chapters = listOf(chapter("c0", 0, 60.0))).copy(
-          progress = MediaProgress(currentTime = 30.0, isFinished = false, lastUpdate = 100L),
-          libraryType = LibraryType.LIBRARY,
-        )
+        val remote =
+          detailedItem("book-1", chapters = listOf(chapter("c0", 0, 60.0))).copy(
+            progress = MediaProgress(currentTime = 30.0, isFinished = false, lastUpdate = 100L),
+            libraryType = LibraryType.LIBRARY,
+          )
         every { preferences.isForceCache() } returns false
         coEvery { mediaChannel.fetchBook("book-1") } returns OperationResult.Success(remote)
-        coEvery { localCacheRepository.fetchPlayingItemProgress("book-1") } returns MediaProgress(currentTime = 31.0, isFinished = true, lastUpdate = 200L)
+        coEvery { localCacheRepository.fetchPlayingItemProgress("book-1") } returns
+          MediaProgress(currentTime = 31.0, isFinished = true, lastUpdate = 200L)
 
         provider.fetchBook("book-1")
 

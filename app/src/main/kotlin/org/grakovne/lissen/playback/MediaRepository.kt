@@ -502,8 +502,9 @@ class MediaRepository
     suspend fun updateBookmarks() = playingBookmarks.refreshFromServer()
 
     suspend fun markFinished(finished: Boolean): OperationResult<Unit> {
-      val book = _playingBook.value?.takeIf { it.libraryType == LibraryType.LIBRARY }
-        ?: return OperationResult.Error(OperationError.InternalError)
+      val book =
+        _playingBook.value?.takeIf { it.libraryType == LibraryType.LIBRARY }
+          ?: return OperationResult.Error(OperationError.InternalError)
 
       val previous = syncState.value
       if (syncState.update { if (it.markingFinished) it else it.beginMarkingFinished() } === previous) {

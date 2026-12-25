@@ -126,7 +126,9 @@ class MediaRepositoryTest {
   private val autoSkipPreferences = mockk<AutoSkipPreferences>(relaxed = true)
   private val mediaChannel = mockk<LissenMediaProvider>(relaxed = true)
   private val syncService = mockk<org.grakovne.lissen.playback.service.PlaybackSynchronizationService>(relaxed = true)
-  private val syncState = org.grakovne.lissen.playback.service.SyncStateStore()
+  private val syncState =
+    org.grakovne.lissen.playback.service
+      .SyncStateStore()
   private val steps = PlaybackSteps()
 
   private lateinit var repository: MediaRepository
@@ -813,7 +815,8 @@ class MediaRepositoryTest {
 
   @Nested
   inner class MarkFinished {
-    private fun libraryBook() = podcast(id = "book-1", progress = progress(30.0)).copy(libraryType = org.grakovne.lissen.domain.LibraryType.LIBRARY)
+    private fun libraryBook() =
+      podcast(id = "book-1", progress = progress(30.0)).copy(libraryType = org.grakovne.lissen.domain.LibraryType.LIBRARY)
 
     @Test
     fun `pauses when playing and updates the playing book`() =
@@ -825,8 +828,18 @@ class MediaRepositoryTest {
 
         assertInstanceOf(OperationResult.Success::class.java, result)
         assertTrue(player.calls.contains("pause"))
-        assertEquals(true, repository.playingBook.value?.progress?.isFinished)
-        assertEquals(30.0, repository.playingBook.value?.progress?.currentTime)
+        assertEquals(
+          true,
+          repository.playingBook.value
+            ?.progress
+            ?.isFinished,
+        )
+        assertEquals(
+          30.0,
+          repository.playingBook.value
+            ?.progress
+            ?.currentTime,
+        )
       }
 
     @Test
@@ -863,7 +876,12 @@ class MediaRepositoryTest {
         val result = repository.markFinished(true)
 
         assertInstanceOf(OperationResult.Error::class.java, result)
-        assertEquals(true, repository.playingBook.value?.progress?.isFinished)
+        assertEquals(
+          true,
+          repository.playingBook.value
+            ?.progress
+            ?.isFinished,
+        )
       }
 
     @Test
