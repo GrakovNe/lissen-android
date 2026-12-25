@@ -26,6 +26,9 @@ interface OfflineSessionDao {
   )
   suspend fun fetchById(id: String): OfflineSessionEntity?
 
+  @Query("SELECT COUNT(*) > 0 FROM offline_playback_session WHERE libraryItemId = :libraryItemId")
+  suspend fun existsForLibraryItem(libraryItemId: String): Boolean
+
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun upsert(session: OfflineSessionEntity)
 

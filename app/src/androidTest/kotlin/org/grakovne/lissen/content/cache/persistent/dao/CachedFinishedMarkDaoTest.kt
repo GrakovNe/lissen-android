@@ -9,10 +9,12 @@ import kotlinx.coroutines.runBlocking
 import org.grakovne.lissen.content.cache.persistent.LocalCacheStorage
 import org.grakovne.lissen.content.cache.persistent.entity.CachedFinishedMarkEntity
 import org.grakovne.lissen.content.cache.persistent.entity.MediaProgressEntity
+import org.grakovne.lissen.content.cache.persistent.entity.OfflineSessionEntity
 import org.grakovne.lissen.domain.FinishedMarkSyncState
 import org.grakovne.lissen.domain.FinishedMarkSyncState.PENDING_CREATE
 import org.grakovne.lissen.domain.FinishedMarkSyncState.PENDING_DELETE
 import org.grakovne.lissen.domain.FinishedMarkSyncState.SYNCED
+import org.grakovne.lissen.domain.LibraryType
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -95,6 +97,19 @@ class CachedFinishedMarkDaoTest {
     }
 
   @Test
+  fun aMarkWaitsForTheOfflineSessionsOfItsBook() =
+    runBlocking {
+      dao.upsert(mark(PENDING_CREATE))
+      db.offlineSessionDao().upsert(offlineSession())
+      assertEquals(emptyList<String>(), dao.fetchPendingIds())
+      assertTrue(db.offlineSessionDao().existsForLibraryItem(BOOK))
+
+      db.offlineSessionDao().deleteAll()
+      assertEquals(listOf(BOOK), dao.fetchPendingIds())
+      assertFalse(db.offlineSessionDao().existsForLibraryItem(BOOK))
+    }
+
+  @Test
   fun onlyNewerServerProgressIsAdopted() =
     runBlocking {
       bookDao.adoptMediaProgress(progress(finished = false, lastUpdate = 1L))
@@ -112,6 +127,22 @@ class CachedFinishedMarkDaoTest {
     syncState: FinishedMarkSyncState,
     id: String = BOOK,
   ) = CachedFinishedMarkEntity(libraryItemId = id, duration = 100.0, syncState = syncState)
+
+  private fun offlineSession() =
+    OfflineSessionEntity(
+      id = "session",
+      libraryItemId = BOOK,
+      episodeId = null,
+      libraryType = LibraryType.LIBRARY,
+      displayTitle = "Title",
+      displayAuthor = null,
+      duration = 100.0,
+      startTime = 0.0,
+      currentTime = 10.0,
+      timeListening = 10.0,
+      startedAt = 1L,
+      updatedAt = 2L,
+    )
 
   private fun progress(
     finished: Boolean,

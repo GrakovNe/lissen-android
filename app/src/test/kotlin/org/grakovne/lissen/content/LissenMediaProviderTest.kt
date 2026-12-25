@@ -1211,18 +1211,18 @@ class LissenMediaProviderTest {
       }
 
     @Test
-    fun `an offline upload is followed by the mark it dropped`() =
+    fun `an offline upload leaves the mark pending for after the last batch`() =
       runBlocking {
         val sessions = listOf(mockk<OfflineSession> { every { libraryItemId } returns "book-1" })
-        coEvery { localCacheRepository.fetchFinishedMark("book-1") } returns pending
         coEvery { mediaChannel.syncOfflineSessions(sessions, "device") } returns OperationResult.Success(emptyList())
 
         provider.syncOfflineSessions(sessions, "device")
 
         coVerifyOrder {
+          localCacheRepository.updateFinishedMark("book-1", FinishedMarkSyncState.SYNCED, FinishedMarkSyncState.PENDING_CREATE)
           mediaChannel.syncOfflineSessions(sessions, "device")
-          mediaChannel.createFinishedMark("book-1")
         }
+        coVerify(exactly = 0) { mediaChannel.createFinishedMark(any()) }
       }
 
     @Test

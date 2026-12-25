@@ -616,11 +616,12 @@ class CachedBookRepository
 
     suspend fun clearFinished(bookId: String) = bookDao.clearFinished(bookId)
 
+    /** Returns whether the item is finished now. */
     suspend fun syncProgress(
       playingItem: DetailedItem,
       progress: PlaybackProgress,
       markedFinished: Boolean = false,
-    ) {
+    ): Boolean {
       val totalDuration = playingItem.chapters.sumOf { it.duration }
       val canonicalTime = ChapterOrdering.toCanonicalPosition(playingItem, progress.currentTotalTime)
 
@@ -633,6 +634,7 @@ class CachedBookRepository
         )
 
       bookDao.upsertMediaProgress(entity)
+      return entity.isFinished
     }
 
     private fun buildOrdering(): Pair<String, String> {

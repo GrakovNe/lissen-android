@@ -58,6 +58,7 @@ class CachedFinishedMarkProviderTest {
     }
     coEvery { channel.fetchProgress(any()) } answers { respond { MediaProgress(serverPosition, serverFinished, 1L) } }
 
+    coEvery { localCacheRepository.hasOfflineSessions(any()) } returns false
     coEvery { localCacheRepository.fetchFinishedMark(any()) } answers { marks[firstArg()] }
     coEvery { localCacheRepository.fetchPendingFinishedMarks() } answers
       { marks.values.filter { it.syncState != SYNCED }.map { it.libraryItemId } }
@@ -141,7 +142,7 @@ class CachedFinishedMarkProviderTest {
         mark(SYNCED)
         serverFinished = true
 
-        provider.keepingMarks(setOf(BOOK)) { movePosition() }
+        provider.keepingMark(BOOK) { movePosition() }
 
         assertTrue(serverFinished)
         assertEquals(SYNCED, marks[BOOK]?.syncState)
@@ -152,7 +153,7 @@ class CachedFinishedMarkProviderTest {
       runBlocking {
         mark(SYNCED)
 
-        provider.keepingMarks(setOf(BOOK)) {
+        provider.keepingMark(BOOK) {
           assertEquals(PENDING_CREATE, marks[BOOK]?.syncState)
           movePosition()
         }
@@ -164,7 +165,7 @@ class CachedFinishedMarkProviderTest {
       runBlocking {
         mark(SYNCED)
 
-        val result = provider.keepingMarks(setOf(BOOK)) { OperationResult.Error<Unit>(OperationError.NotFoundError) }
+        val result = provider.keepingMark(BOOK) { OperationResult.Error<Unit>(OperationError.NotFoundError) }
 
         assertEquals(OperationError.NotFoundError, (result as OperationResult.Error).code)
         assertEquals(PENDING_CREATE, marks[BOOK]?.syncState)
@@ -177,7 +178,7 @@ class CachedFinishedMarkProviderTest {
         mark(SYNCED)
 
         val result =
-          provider.keepingMarks(setOf(BOOK)) {
+          provider.keepingMark(BOOK) {
             movePosition().also { online = false }
           }
 
@@ -190,7 +191,7 @@ class CachedFinishedMarkProviderTest {
       runBlocking {
         serverFinished = true
 
-        provider.keepingMarks(setOf(BOOK)) { movePosition() }
+        provider.keepingMark(BOOK) { movePosition() }
 
         assertFalse(serverFinished)
         coVerify(exactly = 0) { channel.createFinishedMark(any()) }
@@ -205,7 +206,7 @@ class CachedFinishedMarkProviderTest {
 
         val sync =
           launch {
-            provider.keepingMarks(setOf(BOOK)) {
+            provider.keepingMark(BOOK) {
               syncStarted.complete(Unit)
               release.await()
               movePosition()
@@ -256,6 +257,20 @@ class CachedFinishedMarkProviderTest {
         provider.refresh(BOOK)
 
         assertNull(marks[BOOK])
+        coVerify(exactly = 1) { localCacheRepository.adoptProgress(BOOK, null) }
+      }
+
+    @Test
+    fun `nothing is uploaded or adopted while the book has unsent offline sessions`() =
+      runBlocking {
+        mark(PENDING_CREATE)
+        coEvery { localCacheRepository.hasOfflineSessions(BOOK) } returns true
+
+        provider.refresh(BOOK)
+        provider.keepingMark(BOOK) { movePosition() }
+
+        assertFalse(serverFinished)
+        assertEquals(PENDING_CREATE, marks[BOOK]?.syncState)
         coVerify(exactly = 0) { localCacheRepository.adoptProgress(any(), any()) }
       }
 

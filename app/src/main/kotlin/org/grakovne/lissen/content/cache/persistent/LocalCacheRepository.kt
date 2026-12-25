@@ -53,7 +53,10 @@ class LocalCacheRepository
       val mark = cachedFinishedMarkRepository.fetchMark(detailedItem.id)
       val markedFinished = mark != null && mark.syncState != FinishedMarkSyncState.PENDING_DELETE
 
-      cachedBookRepository.syncProgress(detailedItem, progress, markedFinished)
+      val finished = cachedBookRepository.syncProgress(detailedItem, progress, markedFinished)
+
+      // the book has been listened to the end since its mark was dropped
+      if (finished) cachedFinishedMarkRepository.deleteMark(detailedItem.id, FinishedMarkSyncState.PENDING_DELETE)
       return OperationResult.Success(Unit)
     }
 
@@ -72,6 +75,8 @@ class LocalCacheRepository
       progress = progress,
       timeListened = timeListened,
     )
+
+    suspend fun hasOfflineSessions(libraryItemId: String) = offlineSessionRepository.hasSessions(libraryItemId)
 
     suspend fun dropAllOfflineSessions() = offlineSessionRepository.dropAll()
 
@@ -324,7 +329,11 @@ class LocalCacheRepository
         ),
       )
 
-      syncProgress(detailedItem, PlaybackProgress(currentTotalTime = totalPosition, currentChapterTime = 0.0))
+      cachedBookRepository.syncProgress(
+        playingItem = detailedItem,
+        progress = PlaybackProgress(currentTotalTime = totalPosition, currentChapterTime = 0.0),
+        markedFinished = finished,
+      )
     }
 
     suspend fun updateFinishedMark(
@@ -345,8 +354,12 @@ class LocalCacheRepository
 
     suspend fun dropAllFinishedMarks() = cachedFinishedMarkRepository.dropAll()
 
+    /** [progress] is null when the server has none. */
     suspend fun adoptProgress(
       libraryItemId: String,
-      progress: MediaProgress,
-    ) = cachedBookRepository.adoptProgress(libraryItemId, progress)
+      progress: MediaProgress?,
+    ) = when (progress) {
+      null -> cachedBookRepository.clearFinished(libraryItemId)
+      else -> cachedBookRepository.adoptProgress(libraryItemId, progress)
+    }
   }

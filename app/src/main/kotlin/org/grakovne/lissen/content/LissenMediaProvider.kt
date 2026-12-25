@@ -135,7 +135,7 @@ class LissenMediaProvider
 
       return when (session.sessionSource) {
         PlaybackSessionSource.REMOTE -> {
-          cachedFinishedMarkProvider.keepingMarks(setOf(detailedItem.id)) {
+          cachedFinishedMarkProvider.keepingMark(detailedItem.id) {
             provideChannelFor(detailedItem.libraryType).syncProgress(session.sessionId, progress, timeListened)
           }
         }
@@ -160,9 +160,8 @@ class LissenMediaProvider
     ): OperationResult<List<OfflineSessionSyncResult>> {
       Timber.d("Uploading ${sessions.size} offline session(s)")
 
-      return cachedFinishedMarkProvider.keepingMarks(sessions.map { it.libraryItemId }.toSet()) {
-        providePreferredChannel().syncOfflineSessions(sessions, deviceId)
-      }
+      sessions.forEach { cachedFinishedMarkProvider.expectReset(it.libraryItemId) }
+      return providePreferredChannel().syncOfflineSessions(sessions, deviceId)
     }
 
     suspend fun fetchBookCover(bookId: String): OperationResult<File> {

@@ -87,7 +87,7 @@ class OfflineSessionSyncService
 
     internal suspend fun attemptUpload(): Boolean =
       try {
-        // the marks follow the sessions, which drop them on the server
+        // the sessions drop the marks on the server
         val sessionsPending = uploadOnce(excluding = syncState.value.localSession?.sessionId)
         val marksPending = mediaProvider.uploadFinishedMarks().any { it.isTransient() }
 

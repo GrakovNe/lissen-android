@@ -17,6 +17,7 @@ import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.FinishedMarkSyncState
 import org.grakovne.lissen.domain.LibraryType
 import timber.log.Timber
+import java.util.concurrent.ConcurrentHashMap
 
 @Singleton
 class CachedFinishedMarkProvider
@@ -27,8 +28,8 @@ class CachedFinishedMarkProvider
   ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    // a mark and a progress sync undo each other on the server, so they never run at the same time
-    private val serverAccess = Mutex()
+    // a mark and a progress sync of one book undo each other on the server, so they never run at the same time
+    private val serverAccess = ConcurrentHashMap<String, Mutex>()
 
     fun finishedFlow(libraryItemId: String): Flow<Boolean> = localCacheRepository.finishedFlow(libraryItemId)
 
@@ -40,12 +41,12 @@ class CachedFinishedMarkProvider
       Timber.d("Setting finished=$finished (local-first) for ${item.id} at position=${totalPosition.toInt()}s")
       localCacheRepository.setFinished(item, finished, totalPosition)
 
-      scope.launch { serverAccess.withLock { upload(item.id) } }
+      scope.launch { exclusively(item.id) { upload(item.id) } }
     }
 
     /** Uploads a pending mark, or else takes over what the server knows. */
     suspend fun refresh(libraryItemId: String) =
-      serverAccess.withLock {
+      exclusively(libraryItemId) {
         upload(libraryItemId).foldAsync(
           onSuccess = { adoptServerState(libraryItemId) },
           onFailure = { /* keep the mark pending so it is retried */ },
@@ -56,27 +57,42 @@ class CachedFinishedMarkProvider
       localCacheRepository
         .fetchPendingFinishedMarks()
         .mapNotNull { id ->
-          serverAccess
-            .withLock { upload(id) }
+          exclusively(id) { upload(id) }
             .fold(onSuccess = { null }, onFailure = { it.code })
         }
 
     /** The server drops the mark when [sync] moves the position, so the mark is uploaded again after it. */
-    suspend fun <T> keepingMarks(
-      libraryItemIds: Set<String>,
+    suspend fun <T> keepingMark(
+      libraryItemId: String,
       sync: suspend () -> OperationResult<T>,
     ): OperationResult<T> =
-      serverAccess.withLock {
-        libraryItemIds.forEach {
-          localCacheRepository.updateFinishedMark(it, from = FinishedMarkSyncState.SYNCED, to = FinishedMarkSyncState.PENDING_CREATE)
-        }
+      exclusively(libraryItemId) {
+        expectReset(libraryItemId)
 
         sync().also { result ->
-          if (result is OperationResult.Success) libraryItemIds.forEach { upload(it) }
+          if (result is OperationResult.Success) upload(libraryItemId)
         }
       }
 
+    /** Without the mark on the server, [uploadPending] is to bring it back. */
+    suspend fun expectReset(libraryItemId: String) =
+      localCacheRepository.updateFinishedMark(
+        libraryItemId = libraryItemId,
+        from = FinishedMarkSyncState.SYNCED,
+        to = FinishedMarkSyncState.PENDING_CREATE,
+      )
+
+    private suspend fun <T> exclusively(
+      libraryItemId: String,
+      action: suspend () -> T,
+    ): T = serverAccess.computeIfAbsent(libraryItemId) { Mutex() }.withLock { action() }
+
     private suspend fun upload(libraryItemId: String): OperationResult<Unit> {
+      // the server ignores the position of a session older than its last change of the progress
+      if (localCacheRepository.hasOfflineSessions(libraryItemId)) {
+        return OperationResult.Error(OperationError.InternalError, "offline sessions go first")
+      }
+
       val mark = localCacheRepository.fetchFinishedMark(libraryItemId) ?: return OperationResult.Success(Unit)
       val channel = channelProvider.provideMediaChannel(LibraryType.LIBRARY)
 
@@ -112,7 +128,7 @@ class CachedFinishedMarkProvider
               localCacheRepository.dropFinishedMark(libraryItemId, FinishedMarkSyncState.SYNCED)
             }
 
-            progress?.let { localCacheRepository.adoptProgress(libraryItemId, it) }
+            localCacheRepository.adoptProgress(libraryItemId, progress)
           },
           onFailure = { },
         )

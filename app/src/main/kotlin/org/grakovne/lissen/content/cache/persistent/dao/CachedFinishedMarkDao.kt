@@ -13,7 +13,15 @@ interface CachedFinishedMarkDao {
   @Query("SELECT * FROM cached_finished_mark WHERE libraryItemId = :libraryItemId")
   suspend fun fetchByLibraryItemId(libraryItemId: String): CachedFinishedMarkEntity?
 
-  @Query("SELECT libraryItemId FROM cached_finished_mark WHERE syncState != 'SYNCED'")
+  /** A mark waits for the offline sessions of its book. */
+  @Query(
+    """
+    SELECT libraryItemId
+    FROM cached_finished_mark
+    WHERE syncState != 'SYNCED'
+      AND libraryItemId NOT IN (SELECT libraryItemId FROM offline_playback_session)
+    """,
+  )
   suspend fun fetchPendingIds(): List<String>
 
   /** The user's mark decides; without one, the latest known progress does. */

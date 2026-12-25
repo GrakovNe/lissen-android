@@ -48,6 +48,8 @@ class OfflineSessionRepository
 
     suspend fun fetch(): List<OfflineSession> = dao.fetchAll().map(OfflineSessionEntity::toDomain)
 
+    suspend fun hasSessions(libraryItemId: String): Boolean = dao.existsForLibraryItem(libraryItemId)
+
     suspend fun drop(ids: Collection<String>) {
       if (ids.isEmpty()) return
       dao.deleteByIds(ids.toList())

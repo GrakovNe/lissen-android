@@ -576,7 +576,6 @@ class LocalCacheRepositoryTest {
     fun `setting the mark stores it as pending and writes the position`() =
       runBlocking {
         val mark = FinishedMark("book", duration = 100.0, syncState = FinishedMarkSyncState.PENDING_CREATE)
-        coEvery { cachedFinishedMarkRepository.fetchMark("book") } returns mark
 
         repository.setFinished(item, finished = true, totalPosition = 5.0)
 
@@ -588,12 +587,33 @@ class LocalCacheRepositoryTest {
     fun `dropping the mark is stored as pending too`() =
       runBlocking {
         val mark = FinishedMark("book", duration = 100.0, syncState = FinishedMarkSyncState.PENDING_DELETE)
-        coEvery { cachedFinishedMarkRepository.fetchMark("book") } returns mark
+        coEvery { cachedBookRepository.syncProgress(item, any(), any()) } returns true
 
         repository.setFinished(item, finished = false, totalPosition = 5.0)
 
         coVerify { cachedFinishedMarkRepository.upsertMark(mark) }
         coVerify { cachedBookRepository.syncProgress(item, match { it.currentTotalTime == 5.0 }, markedFinished = false) }
+        coVerify(exactly = 0) { cachedFinishedMarkRepository.deleteMark(any(), any()) }
+      }
+
+    @Test
+    fun `listening to the end cancels a mark drop that has not reached the server`() =
+      runBlocking {
+        coEvery { cachedBookRepository.syncProgress(item, progress, any()) } returnsMany listOf(false, true)
+
+        repository.syncProgress(item, progress)
+        coVerify(exactly = 0) { cachedFinishedMarkRepository.deleteMark(any(), any()) }
+
+        repository.syncProgress(item, progress)
+        coVerify(exactly = 1) { cachedFinishedMarkRepository.deleteMark("book", FinishedMarkSyncState.PENDING_DELETE) }
+      }
+
+    @Test
+    fun `a book without progress on the server is not finished`() =
+      runBlocking {
+        repository.adoptProgress("book", null)
+
+        coVerify(exactly = 1) { cachedBookRepository.clearFinished("book") }
       }
 
     @Test
