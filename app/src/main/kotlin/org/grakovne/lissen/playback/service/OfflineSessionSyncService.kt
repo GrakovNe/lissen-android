@@ -85,7 +85,7 @@ class OfflineSessionSyncService
       }
     }
 
-    private suspend fun attemptUpload(): Boolean =
+    internal suspend fun attemptUpload(): Boolean =
       try {
         // the marks follow the sessions, which drop them on the server
         val sessionsPending = uploadOnce(excluding = syncState.value.localSession?.sessionId)

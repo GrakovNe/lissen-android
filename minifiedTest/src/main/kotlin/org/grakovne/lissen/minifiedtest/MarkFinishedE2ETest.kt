@@ -1,0 +1,87 @@
+package org.grakovne.lissen.minifiedtest
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiAutomatorTestScope
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The label never changes, so every check is made on the server or on the switch itself. */
+@RunWith(AndroidJUnit4::class)
+class MarkFinishedE2ETest {
+  @Test
+  fun mark_survivesTheRegularSync() {
+    clearApp()
+    val server = ServerAccount.login()
+    val book = server.lastBookByTitle()
+    server.unfinishAt(book.id, POSITION_SECONDS)
+
+    loggedInApp {
+      openSettingsOf(book)
+      clickElement(MARK_AS_FINISHED)
+      server.awaitProgress(book.id, "the mark must reach the server") { it.isFinished }
+      pressBack()
+
+      val marked = server.progress(book.id)
+      clickElement(By.desc("Play"))
+      waitForElement(By.desc("Pause"))
+      server.awaitProgress(book.id, "playing must report a later position and keep the mark") {
+        it.currentTime > marked.currentTime && it.isFinished
+      }
+      clickElement(By.desc("Pause"))
+      waitForElement(By.desc("Play"))
+      Thread.sleep(SETTLE_MS)
+    }
+
+    assertTrue("the last sync must not drop the mark", server.progress(book.id).isFinished)
+  }
+
+  @Test
+  fun mark_droppedKeepsThePosition() {
+    clearApp()
+    val server = ServerAccount.login()
+    val book = server.lastBookByTitle()
+    server.finishAt(book.id, POSITION_SECONDS)
+
+    loggedInApp {
+      openSettingsOf(book)
+      clickElement(MARK_AS_FINISHED)
+      server.awaitProgress(book.id, "the dropped mark must reach the server with the position") {
+        !it.isFinished && it.currentTime > 0
+      }
+    }
+
+    assertEquals("the position must stay", POSITION_SECONDS, server.progress(book.id).currentTime, 1.0)
+  }
+
+  private fun UiAutomatorTestScope.openSettingsOf(book: ServerBook) {
+    openBook(By.res("bookItem_${book.id}"))
+    waitForElement(By.text(book.title))
+    clickUntil(By.res("playerSettingsButton"), MARK_AS_FINISHED)
+    // the switch takes over the server state while the sheet opens
+    Thread.sleep(SETTLE_MS)
+  }
+
+  private fun ServerAccount.awaitProgress(
+    itemId: String,
+    message: String,
+    condition: (ServerProgress) -> Boolean,
+  ) {
+    val deadline = System.currentTimeMillis() + REPORT_TIMEOUT_MS
+    while (true) {
+      val progress = progress(itemId)
+      if (condition(progress)) return
+      if (System.currentTimeMillis() >= deadline) throw AssertionError("$message, got $progress")
+      Thread.sleep(500)
+    }
+  }
+
+  companion object {
+    private val MARK_AS_FINISHED = By.text("Mark as finished")
+    private const val POSITION_SECONDS = 40.0
+    private const val SETTLE_MS = 3_000L
+    private const val REPORT_TIMEOUT_MS = 30_000L
+  }
+}

@@ -18,6 +18,7 @@ import org.grakovne.lissen.channel.audiobookshelf.AudiobookshelfHostProvider
 import org.grakovne.lissen.channel.audiobookshelf.Host
 import org.grakovne.lissen.channel.audiobookshelf.common.client.AudiobookshelfApiClient
 import org.grakovne.lissen.channel.audiobookshelf.common.converter.LoginResponseConverter
+import org.grakovne.lissen.channel.audiobookshelf.common.model.MediaProgressUpdateRequest
 import org.grakovne.lissen.channel.audiobookshelf.common.model.metadata.LibrariesResponse
 import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
@@ -123,6 +124,30 @@ class AudioBookshelfRepositoryIntegrationTest {
       assertEquals(OperationResult.Error<LibrariesResponse>(OperationError.NotFoundError), repository.fetchLibraries())
       assertEquals(OperationResult.Error<LibrariesResponse>(OperationError.InternalError), repository.fetchLibraries())
       assertEquals(OperationResult.Error<LibrariesResponse>(OperationError.Unauthorized), repository.fetchLibraries())
+    }
+
+  @Test
+  fun `updateLibraryItemProgress patches only the given fields and accepts a plain text answer`() =
+    runBlocking {
+      repeat(2) {
+        server.enqueue(
+          MockResponse
+            .Builder()
+            .code(200)
+            .body("OK")
+            .build(),
+        )
+      }
+
+      val finished = repository.updateLibraryItemProgress("b1", MediaProgressUpdateRequest(isFinished = false))
+      repository.updateLibraryItemProgress("b1", MediaProgressUpdateRequest(currentTime = 25.0, progress = 0.25))
+
+      assertEquals(OperationResult.Success(Unit), finished)
+      val request = server.takeRequest()
+      assertEquals("PATCH", request.method)
+      assertEquals("/api/me/progress/b1", request.url.encodedPath)
+      assertEquals("""{"isFinished":false}""", request.body?.utf8())
+      assertEquals("""{"currentTime":25.0,"progress":0.25}""", server.takeRequest().body?.utf8())
     }
 
   @Test

@@ -60,6 +60,7 @@ class PlayerViewModelTest {
   private val mediaPreparingError = MutableStateFlow(false)
   private val isPlaying = MutableStateFlow(false)
   private val bookmarks = MutableStateFlow<List<Bookmark>>(emptyList())
+  private val markedFinished = MutableStateFlow(false)
   private val timerOption = MutableStateFlow<TimerOption?>(null)
   private val timerRemaining = MutableStateFlow<Long?>(null)
   private val preferredLibraryType = MutableStateFlow(LibraryType.LIBRARY)
@@ -85,6 +86,7 @@ class PlayerViewModelTest {
     every { mediaRepository.mediaPreparingError } returns mediaPreparingError
     every { mediaRepository.isPlaying } returns isPlaying
     every { mediaRepository.bookmarks } returns bookmarks
+    every { mediaRepository.markedFinished } returns markedFinished
     every { mediaRepository.timerOption } returns timerOption
     every { mediaRepository.timerRemaining } returns timerRemaining
 
@@ -677,4 +679,27 @@ class PlayerViewModelTest {
     createdAt = 0L,
     updatedAt = 0L,
   )
+
+  @Nested
+  inner class Finished {
+    @Test
+    fun `the mark follows the repository`() =
+      runTest(testDispatcher) {
+        backgroundScope.launch { viewModel.markedFinished.collect {} }
+        assertFalse(viewModel.markedFinished.value)
+
+        markedFinished.value = true
+
+        assertTrue(viewModel.markedFinished.value)
+      }
+
+    @Test
+    fun `setting and refreshing the mark go to the repository`() {
+      viewModel.setFinished(true)
+      viewModel.updateFinished()
+
+      coVerify(exactly = 1) { mediaRepository.setFinished(true) }
+      coVerify(exactly = 1) { mediaRepository.updateFinished() }
+    }
+  }
 }

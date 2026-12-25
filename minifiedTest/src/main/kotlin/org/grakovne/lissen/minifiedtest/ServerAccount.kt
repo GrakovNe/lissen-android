@@ -49,6 +49,15 @@ class ServerAccount private constructor(
     patch("/api/me/progress/$itemId", """{"isFinished":true}""")
   }
 
+  /** Dropping the mark resets the position, so the position goes in a second request. */
+  fun unfinishAt(
+    itemId: String,
+    currentTime: Double,
+  ) {
+    patch("/api/me/progress/$itemId", """{"isFinished":false}""")
+    patch("/api/me/progress/$itemId", """{"currentTime":$currentTime}""")
+  }
+
   private fun request(path: String) = Request.Builder().url(host + path).header("Authorization", "Bearer $token")
 
   private fun get(path: String): String = request(path).build().send()

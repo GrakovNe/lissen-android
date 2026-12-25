@@ -1,0 +1,305 @@
+package org.grakovne.lissen.content.cache.temporary
+
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
+import org.grakovne.lissen.channel.audiobookshelf.AudiobookshelfChannelProvider
+import org.grakovne.lissen.channel.common.MediaChannel
+import org.grakovne.lissen.channel.common.OperationError
+import org.grakovne.lissen.channel.common.OperationResult
+import org.grakovne.lissen.content.cache.persistent.LocalCacheRepository
+import org.grakovne.lissen.domain.FinishedMark
+import org.grakovne.lissen.domain.FinishedMarkSyncState
+import org.grakovne.lissen.domain.FinishedMarkSyncState.PENDING_CREATE
+import org.grakovne.lissen.domain.FinishedMarkSyncState.PENDING_DELETE
+import org.grakovne.lissen.domain.FinishedMarkSyncState.SYNCED
+import org.grakovne.lissen.domain.LibraryType
+import org.grakovne.lissen.domain.MediaProgress
+import org.grakovne.lissen.playback.PlaybackFixtures.podcast
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Test
+
+/** Against a server that drops the mark on every position change, as Audiobookshelf does. */
+class CachedFinishedMarkProviderTest {
+  private val channel = mockk<MediaChannel>()
+  private val channelProvider = mockk<AudiobookshelfChannelProvider>()
+  private val localCacheRepository = mockk<LocalCacheRepository>(relaxUnitFun = true)
+
+  private val marks = mutableMapOf<String, FinishedMark>()
+
+  private var online = true
+  private var serverFinished = false
+  private var serverPosition = 0.0
+
+  private val item = podcast(id = BOOK).copy(libraryType = LibraryType.LIBRARY)
+
+  private lateinit var provider: CachedFinishedMarkProvider
+
+  @BeforeEach
+  fun setUp() {
+    every { channelProvider.provideMediaChannel(LibraryType.LIBRARY) } returns channel
+
+    coEvery { channel.createFinishedMark(any()) } answers { respond { serverFinished = true } }
+    coEvery { channel.dropFinishedMark(any(), any(), any()) } answers {
+      respond {
+        serverFinished = false
+        serverPosition = secondArg()
+      }
+    }
+    coEvery { channel.fetchProgress(any()) } answers { respond { MediaProgress(serverPosition, serverFinished, 1L) } }
+
+    coEvery { localCacheRepository.fetchFinishedMark(any()) } answers { marks[firstArg()] }
+    coEvery { localCacheRepository.fetchPendingFinishedMarks() } answers
+      { marks.values.filter { it.syncState != SYNCED }.map { it.libraryItemId } }
+    coEvery { localCacheRepository.fetchPlayingItemProgress(any()) } returns MediaProgress(42.0, false, 1L)
+    coEvery { localCacheRepository.setFinished(any(), any(), any()) } answers { mark(if (secondArg()) PENDING_CREATE else PENDING_DELETE) }
+    coEvery { localCacheRepository.updateFinishedMark(any(), any(), any()) } answers {
+      if (marks[firstArg()]?.syncState == secondArg<FinishedMarkSyncState>()) mark(thirdArg())
+    }
+    coEvery { localCacheRepository.dropFinishedMark(any(), any()) } answers {
+      if (marks[firstArg()]?.syncState == secondArg<FinishedMarkSyncState>()) marks.remove(firstArg())
+    }
+
+    provider = CachedFinishedMarkProvider(channelProvider, localCacheRepository)
+  }
+
+  @Nested
+  inner class SetFinished {
+    @Test
+    fun `a mark reaches the server`() =
+      runBlocking {
+        provider.setFinished(item, finished = true, totalPosition = 42.0)
+        provider.uploadPending()
+
+        assertTrue(serverFinished)
+        assertEquals(SYNCED, marks[BOOK]?.syncState)
+      }
+
+    @Test
+    fun `a dropped mark leaves the server with the local position`() =
+      runBlocking {
+        serverFinished = true
+
+        provider.setFinished(item, finished = false, totalPosition = 42.0)
+        provider.uploadPending()
+
+        assertFalse(serverFinished)
+        assertEquals(42.0, serverPosition)
+        assertNull(marks[BOOK])
+      }
+
+    @Test
+    fun `an offline mark stays pending until the server is back`() =
+      runBlocking {
+        online = false
+        provider.setFinished(item, finished = true, totalPosition = 42.0)
+
+        assertEquals(listOf(OperationError.NetworkError), provider.uploadPending())
+        assertEquals(PENDING_CREATE, marks[BOOK]?.syncState)
+
+        online = true
+
+        assertEquals(emptyList<OperationError>(), provider.uploadPending())
+        assertTrue(serverFinished)
+        assertEquals(SYNCED, marks[BOOK]?.syncState)
+      }
+
+    @Test
+    fun `a decision reversed while its upload runs is uploaded next`() =
+      runBlocking {
+        mark(PENDING_CREATE)
+        coEvery { channel.createFinishedMark(BOOK) } answers {
+          serverFinished = true
+          mark(PENDING_DELETE)
+          OperationResult.Success(Unit)
+        }
+
+        provider.uploadPending()
+        assertEquals(PENDING_DELETE, marks[BOOK]?.syncState)
+
+        provider.uploadPending()
+        assertFalse(serverFinished)
+        assertNull(marks[BOOK])
+      }
+  }
+
+  @Nested
+  inner class RegularSync {
+    @Test
+    fun `the mark survives a sync that moves the position`() =
+      runBlocking {
+        mark(SYNCED)
+        serverFinished = true
+
+        provider.keepingMarks(setOf(BOOK)) { movePosition() }
+
+        assertTrue(serverFinished)
+        assertEquals(SYNCED, marks[BOOK]?.syncState)
+      }
+
+    @Test
+    fun `the mark is already pending while the sync runs, so a killed process still restores it`() =
+      runBlocking {
+        mark(SYNCED)
+
+        provider.keepingMarks(setOf(BOOK)) {
+          assertEquals(PENDING_CREATE, marks[BOOK]?.syncState)
+          movePosition()
+        }
+        Unit
+      }
+
+    @Test
+    fun `a failed sync keeps the mark pending and its error`() =
+      runBlocking {
+        mark(SYNCED)
+
+        val result = provider.keepingMarks(setOf(BOOK)) { OperationResult.Error<Unit>(OperationError.NotFoundError) }
+
+        assertEquals(OperationError.NotFoundError, (result as OperationResult.Error).code)
+        assertEquals(PENDING_CREATE, marks[BOOK]?.syncState)
+        coVerify(exactly = 0) { channel.createFinishedMark(any()) }
+      }
+
+    @Test
+    fun `a failed mark upload does not fail the sync`() =
+      runBlocking {
+        mark(SYNCED)
+
+        val result =
+          provider.keepingMarks(setOf(BOOK)) {
+            movePosition().also { online = false }
+          }
+
+        assertEquals(OperationResult.Success(Unit), result)
+        assertEquals(PENDING_CREATE, marks[BOOK]?.syncState)
+      }
+
+    @Test
+    fun `a book without the user's mark is left as the sync made it`() =
+      runBlocking {
+        serverFinished = true
+
+        provider.keepingMarks(setOf(BOOK)) { movePosition() }
+
+        assertFalse(serverFinished)
+        coVerify(exactly = 0) { channel.createFinishedMark(any()) }
+        coVerify(exactly = 0) { channel.dropFinishedMark(any(), any(), any()) }
+      }
+
+    @Test
+    fun `a mark set while a sync runs waits for it and stays`() =
+      runBlocking {
+        val syncStarted = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+
+        val sync =
+          launch {
+            provider.keepingMarks(setOf(BOOK)) {
+              syncStarted.complete(Unit)
+              release.await()
+              movePosition()
+            }
+          }
+        syncStarted.await()
+        provider.setFinished(item, finished = true, totalPosition = 42.0)
+        yield()
+        assertFalse(serverFinished)
+
+        release.complete(Unit)
+        sync.join()
+
+        assertTrue(serverFinished)
+        assertEquals(SYNCED, marks[BOOK]?.syncState)
+      }
+  }
+
+  @Nested
+  inner class Refresh {
+    @Test
+    fun `the server progress is adopted`() =
+      runBlocking {
+        serverFinished = true
+
+        provider.refresh(BOOK)
+
+        coVerify(exactly = 1) { localCacheRepository.adoptProgress(BOOK, MediaProgress(0.0, true, 1L)) }
+        assertNull(marks[BOOK])
+      }
+
+    @Test
+    fun `a synced mark dropped elsewhere is dropped here`() =
+      runBlocking {
+        mark(SYNCED)
+
+        provider.refresh(BOOK)
+
+        assertNull(marks[BOOK])
+      }
+
+    @Test
+    fun `a synced mark of a book whose progress was removed is dropped`() =
+      runBlocking {
+        mark(SYNCED)
+        coEvery { channel.fetchProgress(BOOK) } returns OperationResult.Success(null)
+
+        provider.refresh(BOOK)
+
+        assertNull(marks[BOOK])
+        coVerify(exactly = 0) { localCacheRepository.adoptProgress(any(), any()) }
+      }
+
+    @Test
+    fun `a pending mark is uploaded before the server is asked`() =
+      runBlocking {
+        mark(PENDING_CREATE)
+
+        provider.refresh(BOOK)
+
+        assertTrue(serverFinished)
+        assertEquals(SYNCED, marks[BOOK]?.syncState)
+      }
+
+    @Test
+    fun `an unreachable server changes nothing`() =
+      runBlocking {
+        mark(PENDING_DELETE)
+        online = false
+
+        provider.refresh(BOOK)
+
+        assertEquals(PENDING_DELETE, marks[BOOK]?.syncState)
+        coVerify(exactly = 0) { localCacheRepository.adoptProgress(any(), any()) }
+      }
+  }
+
+  private fun mark(syncState: FinishedMarkSyncState) {
+    marks[BOOK] = FinishedMark(libraryItemId = BOOK, duration = 1_000.0, syncState = syncState)
+  }
+
+  private fun movePosition(): OperationResult<Unit> =
+    respond {
+      serverPosition += 5
+      serverFinished = false
+    }
+
+  private fun <T> respond(action: () -> T): OperationResult<T> =
+    when (online) {
+      true -> OperationResult.Success(action())
+      false -> OperationResult.Error(OperationError.NetworkError)
+    }
+
+  private companion object {
+    private const val BOOK = "book"
+  }
+}
