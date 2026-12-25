@@ -27,6 +27,7 @@ class ApiClient(
         .Builder()
         .baseUrl(host.fixUriScheme())
         .client(httpClient)
+        .addConverterFactory(UnitConverterFactory())
         .addConverterFactory(MoshiConverterFactory.create(moshi))
         .build()
     }.getOrNull()

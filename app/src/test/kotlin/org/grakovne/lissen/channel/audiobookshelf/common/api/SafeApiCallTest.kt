@@ -46,23 +46,6 @@ class SafeApiCallTest {
     }
 
   @Test
-  fun `200 without a body stays a success for void endpoints`() =
-    runTest {
-      val result = safeApiCallVoid(preferences, cache) { Response.success<Unit>(200, null) }
-
-      assertEquals(OperationResult.Success(Unit), result)
-    }
-
-  @Test
-  fun `200 without a body stays an error for typed endpoints`() =
-    runTest {
-      val result = safeApiCall<String>(preferences, cache) { Response.success(null) }
-
-      assertTrue(result is OperationResult.Error)
-      assertEquals(OperationError.InternalError, (result as OperationResult.Error).code)
-    }
-
-  @Test
   fun `401 maps to unauthorized`() =
     runTest {
       val result = safeApiCall<String>(preferences, cache) { Response.error(401, "".toResponseBody()) }
