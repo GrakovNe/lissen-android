@@ -320,6 +320,7 @@ class LocalCacheRepository
       cachedFinishedMarkRepository.upsertMark(
         FinishedMark(
           libraryItemId = detailedItem.id,
+          currentTime = totalPosition,
           duration = detailedItem.chapters.sumOf { it.duration },
           syncState =
             when (finished) {

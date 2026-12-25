@@ -11,6 +11,7 @@ import org.grakovne.lissen.domain.FinishedMarkSyncState
 @Entity(tableName = "cached_finished_mark")
 data class CachedFinishedMarkEntity(
   @PrimaryKey val libraryItemId: String,
+  val currentTime: Double,
   val duration: Double,
   val syncState: FinishedMarkSyncState,
 )

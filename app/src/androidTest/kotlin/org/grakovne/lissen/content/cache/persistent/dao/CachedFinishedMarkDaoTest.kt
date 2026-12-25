@@ -110,23 +110,25 @@ class CachedFinishedMarkDaoTest {
     }
 
   @Test
-  fun onlyNewerServerProgressIsAdopted() =
+  fun theServerDecidesWhetherTheBookIsFinishedButOnlyANewerPositionIsTaken() =
     runBlocking {
       bookDao.adoptMediaProgress(progress(finished = false, lastUpdate = 1L))
       assertNull("a book never played here gets no row", bookDao.fetchMediaProgress(BOOK))
 
       bookDao.adoptMediaProgress(progress(finished = true, lastUpdate = 2L))
-      bookDao.adoptMediaProgress(progress(finished = false, lastUpdate = 1L))
-      assertEquals(true, bookDao.fetchMediaProgress(BOOK)?.isFinished)
+      assertEquals(progress(finished = true, lastUpdate = 2L), bookDao.fetchMediaProgress(BOOK))
 
-      bookDao.adoptMediaProgress(progress(finished = false, lastUpdate = 3L))
-      assertEquals(false, bookDao.fetchMediaProgress(BOOK)?.isFinished)
+      bookDao.adoptMediaProgress(progress(finished = false, lastUpdate = 1L).copy(currentTime = 5.0))
+      assertEquals(progress(finished = false, lastUpdate = 2L), bookDao.fetchMediaProgress(BOOK))
+
+      bookDao.adoptMediaProgress(progress(finished = false, lastUpdate = 3L).copy(currentTime = 5.0))
+      assertEquals(5.0, bookDao.fetchMediaProgress(BOOK)?.currentTime)
     }
 
   private fun mark(
     syncState: FinishedMarkSyncState,
     id: String = BOOK,
-  ) = CachedFinishedMarkEntity(libraryItemId = id, duration = 100.0, syncState = syncState)
+  ) = CachedFinishedMarkEntity(libraryItemId = id, currentTime = 10.0, duration = 100.0, syncState = syncState)
 
   private fun offlineSession() =
     OfflineSessionEntity(

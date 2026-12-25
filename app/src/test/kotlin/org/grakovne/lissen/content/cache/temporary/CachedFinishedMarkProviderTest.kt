@@ -5,6 +5,8 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
@@ -100,6 +102,17 @@ class CachedFinishedMarkProviderTest {
       }
 
     @Test
+    fun `a dropped mark brings its own position when the local progress is gone`() =
+      runBlocking {
+        coEvery { localCacheRepository.fetchPlayingItemProgress(BOOK) } returns null
+        mark(PENDING_DELETE)
+
+        provider.uploadPending()
+
+        assertEquals(17.0, serverPosition)
+      }
+
+    @Test
     fun `an offline mark stays pending until the server is back`() =
       runBlocking {
         online = false
@@ -143,6 +156,7 @@ class CachedFinishedMarkProviderTest {
         serverFinished = true
 
         provider.keepingMark(BOOK) { movePosition() }
+        provider.uploadPending()
 
         assertTrue(serverFinished)
         assertEquals(SYNCED, marks[BOOK]?.syncState)
@@ -158,6 +172,27 @@ class CachedFinishedMarkProviderTest {
           movePosition()
         }
         Unit
+      }
+
+    @Test
+    fun `the mark comes back on its own after a sync cancelled on its way`() =
+      runBlocking {
+        mark(SYNCED)
+        serverFinished = true
+        val reached = CompletableDeferred<Unit>()
+
+        val sync =
+          launch {
+            provider.keepingMark(BOOK) {
+              movePosition()
+              reached.complete(Unit)
+              awaitCancellation()
+            }
+          }
+        reached.await()
+        sync.cancelAndJoin()
+
+        coVerify(timeout = 1_000, exactly = 1) { channel.createFinishedMark(BOOK) }
       }
 
     @Test
@@ -219,6 +254,7 @@ class CachedFinishedMarkProviderTest {
 
         release.complete(Unit)
         sync.join()
+        provider.uploadPending()
 
         assertTrue(serverFinished)
         assertEquals(SYNCED, marks[BOOK]?.syncState)
@@ -299,7 +335,7 @@ class CachedFinishedMarkProviderTest {
   }
 
   private fun mark(syncState: FinishedMarkSyncState) {
-    marks[BOOK] = FinishedMark(libraryItemId = BOOK, duration = 1_000.0, syncState = syncState)
+    marks[BOOK] = FinishedMark(libraryItemId = BOOK, currentTime = 17.0, duration = 1_000.0, syncState = syncState)
   }
 
   private fun movePosition(): OperationResult<Unit> =

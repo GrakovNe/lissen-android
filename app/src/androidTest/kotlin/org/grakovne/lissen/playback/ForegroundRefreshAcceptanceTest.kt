@@ -56,6 +56,7 @@ class ForegroundRefreshAcceptanceTest : RealPlayerTest() {
       fetched.set(true)
       OperationResult.Success(item.copy(progress = MediaProgress(currentTime = 35.0, isFinished = false, lastUpdate = 1L)))
     }
+    coEvery { mediaProvider.updateFinished(any()) } returns Unit
     coEvery { mediaProvider.syncProgress(any(), any(), any(), any(), any()) } returns OperationResult.Success(Unit)
     coEvery { mediaProvider.startPlayback(any(), any(), any(), any(), any()) } returns
       OperationResult.Success(PlaybackSession.remote("s1", item.id))

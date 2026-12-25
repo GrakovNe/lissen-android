@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 27,
-    "identityHash": "44d1ba105d250ed81b326d9d45f67db4",
+    "identityHash": "24b54b3ad32b3501a320c3fa92e99b0f",
     "entities": [
       {
         "tableName": "detailed_books",
@@ -673,12 +673,18 @@
       },
       {
         "tableName": "cached_finished_mark",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`libraryItemId` TEXT NOT NULL, `duration` REAL NOT NULL, `syncState` TEXT NOT NULL, PRIMARY KEY(`libraryItemId`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`libraryItemId` TEXT NOT NULL, `currentTime` REAL NOT NULL, `duration` REAL NOT NULL, `syncState` TEXT NOT NULL, PRIMARY KEY(`libraryItemId`))",
         "fields": [
           {
             "fieldPath": "libraryItemId",
             "columnName": "libraryItemId",
             "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "currentTime",
+            "columnName": "currentTime",
+            "affinity": "REAL",
             "notNull": true
           },
           {
@@ -704,7 +710,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '44d1ba105d250ed81b326d9d45f67db4')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '24b54b3ad32b3501a320c3fa92e99b0f')"
     ]
   }
 }

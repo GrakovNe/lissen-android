@@ -614,7 +614,7 @@ class CachedBookRepository
       ),
     )
 
-    suspend fun clearFinished(bookId: String) = bookDao.clearFinished(bookId)
+    suspend fun clearFinished(bookId: String) = bookDao.updateFinished(bookId, finished = false)
 
     /** Returns whether the item is finished now. */
     suspend fun syncProgress(

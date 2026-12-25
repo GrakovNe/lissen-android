@@ -575,7 +575,7 @@ class LocalCacheRepositoryTest {
     @Test
     fun `setting the mark stores it as pending and writes the position`() =
       runBlocking {
-        val mark = FinishedMark("book", duration = 100.0, syncState = FinishedMarkSyncState.PENDING_CREATE)
+        val mark = FinishedMark("book", currentTime = 5.0, duration = 100.0, syncState = FinishedMarkSyncState.PENDING_CREATE)
 
         repository.setFinished(item, finished = true, totalPosition = 5.0)
 
@@ -586,7 +586,7 @@ class LocalCacheRepositoryTest {
     @Test
     fun `dropping the mark is stored as pending too`() =
       runBlocking {
-        val mark = FinishedMark("book", duration = 100.0, syncState = FinishedMarkSyncState.PENDING_DELETE)
+        val mark = FinishedMark("book", currentTime = 5.0, duration = 100.0, syncState = FinishedMarkSyncState.PENDING_DELETE)
         coEvery { cachedBookRepository.syncProgress(item, any(), any()) } returns true
 
         repository.setFinished(item, finished = false, totalPosition = 5.0)
@@ -620,7 +620,7 @@ class LocalCacheRepositoryTest {
     fun `a regular sync keeps a marked book finished`() =
       runBlocking {
         coEvery { cachedFinishedMarkRepository.fetchMark("book") } returns
-          FinishedMark("book", duration = 100.0, syncState = FinishedMarkSyncState.SYNCED)
+          FinishedMark("book", currentTime = 5.0, duration = 100.0, syncState = FinishedMarkSyncState.SYNCED)
 
         repository.syncProgress(item, progress)
 

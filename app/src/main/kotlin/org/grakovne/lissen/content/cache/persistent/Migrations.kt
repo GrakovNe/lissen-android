@@ -503,6 +503,7 @@ val MIGRATION_26_27 =
         """
         CREATE TABLE IF NOT EXISTS cached_finished_mark (
             libraryItemId TEXT NOT NULL PRIMARY KEY,
+            currentTime REAL NOT NULL,
             duration REAL NOT NULL,
             syncState TEXT NOT NULL
         )

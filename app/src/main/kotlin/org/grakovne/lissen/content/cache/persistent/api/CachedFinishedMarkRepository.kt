@@ -19,7 +19,14 @@ class CachedFinishedMarkRepository
     suspend fun fetchMark(libraryItemId: String): FinishedMark? =
       dao
         .fetchByLibraryItemId(libraryItemId)
-        ?.let { FinishedMark(libraryItemId = it.libraryItemId, duration = it.duration, syncState = it.syncState) }
+        ?.let {
+          FinishedMark(
+            libraryItemId = it.libraryItemId,
+            currentTime = it.currentTime,
+            duration = it.duration,
+            syncState = it.syncState,
+          )
+        }
 
     suspend fun fetchPendingIds(): List<String> = dao.fetchPendingIds()
 
@@ -27,6 +34,7 @@ class CachedFinishedMarkRepository
       dao.upsert(
         CachedFinishedMarkEntity(
           libraryItemId = mark.libraryItemId,
+          currentTime = mark.currentTime,
           duration = mark.duration,
           syncState = mark.syncState,
         ),

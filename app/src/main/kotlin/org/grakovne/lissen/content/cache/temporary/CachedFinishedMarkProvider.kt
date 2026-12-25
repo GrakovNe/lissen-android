@@ -41,7 +41,7 @@ class CachedFinishedMarkProvider
       Timber.d("Setting finished=$finished (local-first) for ${item.id} at position=${totalPosition.toInt()}s")
       localCacheRepository.setFinished(item, finished, totalPosition)
 
-      scope.launch { exclusively(item.id) { upload(item.id) } }
+      uploadAsync(item.id)
     }
 
     /** Uploads a pending mark, or else takes over what the server knows. */
@@ -69,8 +69,12 @@ class CachedFinishedMarkProvider
       exclusively(libraryItemId) {
         expectReset(libraryItemId)
 
-        sync().also { result ->
-          if (result is OperationResult.Success) upload(libraryItemId)
+        // a sync cancelled by a switch to another book may have reached the server too
+        var delivered = true
+        try {
+          sync().also { delivered = it is OperationResult.Success }
+        } finally {
+          if (delivered) uploadAsync(libraryItemId)
         }
       }
 
@@ -81,6 +85,10 @@ class CachedFinishedMarkProvider
         from = FinishedMarkSyncState.SYNCED,
         to = FinishedMarkSyncState.PENDING_CREATE,
       )
+
+    private fun uploadAsync(libraryItemId: String) {
+      scope.launch { exclusively(libraryItemId) { upload(libraryItemId) } }
+    }
 
     private suspend fun <T> exclusively(
       libraryItemId: String,
@@ -111,7 +119,7 @@ class CachedFinishedMarkProvider
           channel
             .dropFinishedMark(
               libraryItemId = libraryItemId,
-              currentTime = localCacheRepository.fetchPlayingItemProgress(libraryItemId)?.currentTime ?: 0.0,
+              currentTime = localCacheRepository.fetchPlayingItemProgress(libraryItemId)?.currentTime ?: mark.currentTime,
               duration = mark.duration,
             ).map { localCacheRepository.dropFinishedMark(libraryItemId, mark.syncState) }
         }
