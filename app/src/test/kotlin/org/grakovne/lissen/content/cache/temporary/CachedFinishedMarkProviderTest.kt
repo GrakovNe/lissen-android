@@ -183,7 +183,7 @@ class CachedFinishedMarkProviderTest {
 
         val sync =
           launch {
-            provider.keepingMark(BOOK) {
+            provider.keepingMark<Unit>(BOOK) {
               movePosition()
               reached.complete(Unit)
               awaitCancellation()

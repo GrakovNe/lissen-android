@@ -1204,6 +1204,7 @@ class LissenMediaProviderTest {
 
         provider.syncProgress(PlaybackSession.remote("session-1", "book-1"), book, 0, progress, 42.0)
 
+        coVerify(timeout = 1_000) { mediaChannel.createFinishedMark("book-1") }
         coVerifyOrder {
           mediaChannel.syncProgress("session-1", progress, 42.0)
           mediaChannel.createFinishedMark("book-1")
