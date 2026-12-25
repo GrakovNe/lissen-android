@@ -31,7 +31,7 @@ class CachedFinishedMarkRepository
 
     suspend fun fetchPendingIds(): List<String> = dao.fetchPendingIds()
 
-    suspend fun fetchMarkedIds(): Set<String> = dao.fetchMarkedIds().toSet()
+    suspend fun fetchUnsentIds(): Set<String> = dao.fetchUnsentIds().toSet()
 
     suspend fun upsertMark(mark: FinishedMark) {
       dao.upsert(

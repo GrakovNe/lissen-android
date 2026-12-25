@@ -131,30 +131,23 @@ class AudioBookshelfRepositoryIntegrationTest {
     }
 
   @Test
-  fun `a list filtered by the progress gets past the server cache once the progress is changed`() =
+  fun `every reload of a list filtered by the progress gets past the server cache`() =
     runBlocking {
-      suspend fun requestedVersion(filter: String?): String? {
+      suspend fun requestedVersion(
+        filter: String?,
+        page: Int = 0,
+      ): String? {
         server.enqueue(json("""{"results":[],"page":0,"total":0}"""))
-        repository.fetchLibraryItems("lib-1", 20, 0, "title", "0", filter)
+        repository.fetchLibraryItems("lib-1", 20, page, "title", "0", filter)
         return server.takeRequest().url.queryParameter("progressVersion")
       }
       val byProgress = encodeLibraryFilter(LibraryFilters.PROGRESS, LibraryFilters.NOT_FINISHED)
 
-      val before = requestedVersion(byProgress)
-      assertNotNull(before)
-      assertEquals(before, requestedVersion(byProgress))
+      val loaded = requestedVersion(byProgress)
+      assertNotNull(loaded)
+      assertEquals(loaded, requestedVersion(byProgress, page = 1))
+      assertNotEquals(loaded, requestedVersion(byProgress))
 
-      server.enqueue(
-        MockResponse
-          .Builder()
-          .code(200)
-          .body("OK")
-          .build(),
-      )
-      repository.updateLibraryItemProgress("b1", MediaProgressUpdateRequest(isFinished = false))
-      server.takeRequest()
-
-      assertNotEquals(before, requestedVersion(byProgress))
       assertNull(requestedVersion(null))
       assertNull(requestedVersion(encodeLibraryFilter(LibraryFilters.GENRES, "Fantasy")))
     }

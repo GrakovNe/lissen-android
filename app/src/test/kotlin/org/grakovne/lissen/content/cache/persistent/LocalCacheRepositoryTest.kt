@@ -614,14 +614,23 @@ class LocalCacheRepositoryTest {
       }
 
     @Test
-    fun `listening to the end cancels a mark drop that has not reached the server`() =
+    fun `only listening to the end again cancels a mark drop that has not reached the server`() =
       runBlocking {
-        coEvery { cachedBookRepository.syncProgress(item, progress, any()) } returnsMany listOf(false, true)
+        val dropped =
+          FinishedMark("book", currentTime = 99.5, duration = 100.0, markedAt = 7L, syncState = FinishedMarkSyncState.PENDING_DELETE)
+        coEvery { cachedFinishedMarkRepository.fetchMark("book") } returns dropped
+        coEvery { cachedBookRepository.syncProgress(item, any(), any()) } answers { secondArg<PlaybackProgress>().currentTotalTime >= 99.0 }
 
-        repository.syncProgress(item, progress)
+        repository.syncProgress(item, progress.copy(currentTotalTime = 99.5))
+        repository.syncProgress(item, progress.copy(currentTotalTime = 99.9))
         coVerify(exactly = 0) { cachedFinishedMarkRepository.deleteMark(any(), any()) }
+        coVerify(exactly = 2) { cachedBookRepository.clearFinished("book") }
 
-        repository.syncProgress(item, progress)
+        repository.syncProgress(item, progress.copy(currentTotalTime = 40.0))
+        coVerify(exactly = 1) { cachedFinishedMarkRepository.upsertMark(dropped.copy(currentTime = 40.0)) }
+        coEvery { cachedFinishedMarkRepository.fetchMark("book") } returns dropped.copy(currentTime = 40.0)
+
+        repository.syncProgress(item, progress.copy(currentTotalTime = 100.0))
         coVerify(exactly = 1) { cachedFinishedMarkRepository.deleteMark("book", FinishedMarkSyncState.PENDING_DELETE) }
       }
 

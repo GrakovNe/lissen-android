@@ -35,7 +35,7 @@ import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private const val FINISHED_POSITION_EPSILON = 1.0
+internal const val FINISHED_POSITION_EPSILON = 1.0
 
 private const val SQLITE_VARIABLES_LIMIT = 999
 

@@ -88,7 +88,7 @@ class LissenMediaProvider
     /** Grows when the user's own marks change, here or on the server; a sync restoring a mark does not count. */
     val finishedChanges: StateFlow<Long> get() = cachedFinishedMarkProvider.changes
 
-    suspend fun fetchMarkedFinishedIds(): Set<String> = localCacheRepository.fetchMarkedFinishedIds()
+    suspend fun fetchUnsentFinishedIds(): Set<String> = localCacheRepository.fetchUnsentFinishedIds()
 
     suspend fun setFinished(
       item: DetailedItem,

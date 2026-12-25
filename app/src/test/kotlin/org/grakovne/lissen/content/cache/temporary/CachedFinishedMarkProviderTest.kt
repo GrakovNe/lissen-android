@@ -87,7 +87,7 @@ class CachedFinishedMarkProviderTest {
       expected
     }
     coEvery { localCacheRepository.dropFinishedMark(any(), any()) } answers {
-      if (marks[firstArg()]?.syncState == secondArg<FinishedMarkSyncState>()) marks.remove(firstArg())
+      (marks[firstArg()]?.syncState == secondArg<FinishedMarkSyncState>()).also { if (it) marks.remove(firstArg()) }
     }
 
     provider = CachedFinishedMarkProvider(channelProvider, localCacheRepository)
@@ -440,8 +440,23 @@ class CachedFinishedMarkProviderTest {
         mark(SYNCED)
 
         provider.refresh(BOOK)
-
         assertNull(marks[BOOK])
+        assertEquals(1L, provider.changes.value)
+
+        provider.refresh(BOOK)
+        assertEquals(1L, provider.changes.value)
+      }
+
+    @Test
+    fun `a synced mark confirmed by the server is not a change`() =
+      runBlocking {
+        mark(SYNCED)
+        serverFinished = true
+
+        provider.refresh(BOOK)
+
+        assertEquals(SYNCED, marks[BOOK]?.syncState)
+        assertEquals(0L, provider.changes.value)
       }
 
     @Test

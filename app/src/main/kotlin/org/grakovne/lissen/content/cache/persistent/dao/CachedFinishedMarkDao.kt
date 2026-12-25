@@ -24,8 +24,8 @@ interface CachedFinishedMarkDao {
   )
   suspend fun fetchPendingIds(): List<String>
 
-  @Query("SELECT libraryItemId FROM cached_finished_mark WHERE syncState != 'PENDING_DELETE'")
-  suspend fun fetchMarkedIds(): List<String>
+  @Query("SELECT libraryItemId FROM cached_finished_mark WHERE syncState = 'PENDING_CREATE'")
+  suspend fun fetchUnsentIds(): List<String>
 
   /** The user's mark decides; without one, the latest known progress does. */
   @Query(

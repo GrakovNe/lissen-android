@@ -85,6 +85,17 @@ class MarkFinishedE2ETest {
       clickElement(MARK_AS_FINISHED)
       leavePlayer()
       scrollUntilVisible(bookItem)
+
+      openSettingsOf(book)
+      clickElement(MARK_AS_FINISHED)
+      leavePlayer()
+      waitUntilAbsent(bookItem, REPORT_TIMEOUT_MS)
+      server.awaitProgress(book.id, "the mark must reach the server") { it.isFinished }
+
+      // dropped on another device
+      server.unfinishAt(book.id, POSITION_SECONDS)
+      repeat(PULLS) { device.swipe(device.displayWidth / 2, device.displayHeight / 3, device.displayWidth / 2, device.displayHeight * 4 / 5, 20) }
+      scrollUntilVisible(bookItem)
     }
   }
 
@@ -120,6 +131,7 @@ class MarkFinishedE2ETest {
   companion object {
     private val MARK_AS_FINISHED = By.text("Mark as finished")
     private val HIDE_FINISHED = By.text("Hide finished")
+    private const val PULLS = 8
     private const val POSITION_SECONDS = 40.0
     private const val SETTLE_MS = 3_000L
     private const val REPORT_TIMEOUT_MS = 30_000L

@@ -34,7 +34,8 @@ class CachedFinishedMarkProvider
   ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    // a mark and a progress sync of one book undo each other on the server, so they never run at the same time
+    // a mark and a progress sync of one book undo each other on the server, so they never run at the same time;
+    // never cleaned up: a lock is tiny, and there are at most as many as books synced since the start
     private val serverAccess = ConcurrentHashMap<String, Mutex>()
 
     // marks a sync has dropped on the server: bringing them back changes nothing for the user
@@ -42,7 +43,7 @@ class CachedFinishedMarkProvider
 
     private val _changes = MutableStateFlow(0L)
 
-    /** Grows when the user changes a mark and once more when that change reaches the server. */
+    /** Grows when the user changes a mark, here or elsewhere, and once more when a change made here reaches the server. */
     val changes: StateFlow<Long> = _changes.asStateFlow()
 
     fun finishedFlow(libraryItemId: String): Flow<Boolean> = localCacheRepository.finishedFlow(libraryItemId)
@@ -187,11 +188,12 @@ class CachedFinishedMarkProvider
         .fetchProgress(libraryItemId)
         .foldAsync(
           onSuccess = { progress ->
-            if (progress?.isFinished != true) {
-              localCacheRepository.dropFinishedMark(libraryItemId, FinishedMarkSyncState.SYNCED)
-            }
+            val droppedElsewhere =
+              progress?.isFinished != true &&
+                localCacheRepository.dropFinishedMark(libraryItemId, FinishedMarkSyncState.SYNCED)
 
             localCacheRepository.adoptProgress(libraryItemId, progress)
+            if (droppedElsewhere) _changes.update { it + 1 }
           },
           onFailure = { },
         )

@@ -6,7 +6,6 @@ import org.grakovne.lissen.common.LibraryPagingSource
 import org.grakovne.lissen.common.supportsHideCompleted
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.content.cache.persistent.api.hideCompletedApplies
-import org.grakovne.lissen.domain.Library
 import org.grakovne.lissen.domain.LibraryEntry
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
 
@@ -36,6 +35,11 @@ class LibraryDefaultPagingSource(
     // everything up to the page on screen comes at once, so the scroll position survives a refresh
     val fromStart = params is LoadParams.Refresh
 
+    val hideFinished =
+      hideCompletedApplies(preferences.getHideCompleted(), library.type) &&
+        preferences.getLibraryGrouping(library.id).supportsHideCompleted()
+    val unsent = if (hideFinished) mediaChannel.fetchUnsentFinishedIds() else emptySet()
+
     return mediaChannel
       .fetchLibrary(
         libraryId = library.id,
@@ -49,7 +53,13 @@ class LibraryDefaultPagingSource(
           onTotalCountChanged.invoke(result.totalItems)
 
           LoadResult.Page(
-            data = withoutMarkedFinished(library, result.items),
+            data =
+              when (hideFinished) {
+                // a mark may reach the server, or be dropped there by a sync, while the page is loading
+                true -> result.items.without(unsent + mediaChannel.fetchUnsentFinishedIds())
+
+                false -> result.items
+              },
             prevKey = prevKey,
             nextKey = nextPage,
           )
@@ -60,17 +70,6 @@ class LibraryDefaultPagingSource(
       )
   }
 
-  /** The server learns about a mark later than the user sets it, and forgets it for a while on every sync. */
-  private suspend fun withoutMarkedFinished(
-    library: Library,
-    items: List<LibraryEntry>,
-  ): List<LibraryEntry> {
-    val hidden =
-      hideCompletedApplies(preferences.getHideCompleted(), library.type) &&
-        preferences.getLibraryGrouping(library.id).supportsHideCompleted()
-    if (!hidden) return items
-
-    val marked = mediaChannel.fetchMarkedFinishedIds()
-    return items.filterNot { it is LibraryEntry.BookEntry && it.book.id in marked }
-  }
+  /** The server itself hides the finished books it knows about. */
+  private fun List<LibraryEntry>.without(ids: Set<String>) = filterNot { it is LibraryEntry.BookEntry && it.book.id in ids }
 }

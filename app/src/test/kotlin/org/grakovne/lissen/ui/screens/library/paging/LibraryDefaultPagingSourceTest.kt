@@ -31,13 +31,21 @@ class LibraryDefaultPagingSourceTest {
   fun setUp() {
     show(hideCompleted = true)
     coEvery { mediaChannel.fetchLibrary(LIBRARY, any(), any()) } answers { OperationResult.Success(books.page(secondArg(), thirdArg())) }
-    coEvery { mediaChannel.fetchMarkedFinishedIds() } returns setOf("b1", "b2", "b5")
+    coEvery { mediaChannel.fetchUnsentFinishedIds() } returns setOf("b1", "b2", "b5")
   }
 
   @Test
   fun `marked books are left out of the filtered library`() =
     runTest {
       assertEquals(listOf("b3", "b4", "b6", "b7"), load(size = 10).ids())
+    }
+
+  @Test
+  fun `a mark uploaded or dropped by a sync while the page is loading still hides the book`() =
+    runTest {
+      coEvery { mediaChannel.fetchUnsentFinishedIds() } returnsMany listOf(setOf("b1"), setOf("b2"))
+
+      assertEquals(listOf("b3", "b4", "b5", "b6", "b7"), load(size = 10).ids())
     }
 
   @Test

@@ -11,6 +11,7 @@ import org.grakovne.lissen.content.cache.persistent.api.CachedBookRepository
 import org.grakovne.lissen.content.cache.persistent.api.CachedBookmarkRepository
 import org.grakovne.lissen.content.cache.persistent.api.CachedFinishedMarkRepository
 import org.grakovne.lissen.content.cache.persistent.api.CachedLibraryRepository
+import org.grakovne.lissen.content.cache.persistent.api.FINISHED_POSITION_EPSILON
 import org.grakovne.lissen.content.cache.persistent.api.OfflineSessionRepository
 import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.Bookmark
@@ -56,15 +57,29 @@ class LocalCacheRepository
     ): OperationResult<Unit> {
       storage.withTransaction {
         val mark = cachedFinishedMarkRepository.fetchMark(detailedItem.id)
-        val markedFinished = mark != null && mark.syncState != FinishedMarkSyncState.PENDING_DELETE
+        val dropped = mark?.takeIf { it.syncState == FinishedMarkSyncState.PENDING_DELETE }
 
-        val finished = cachedBookRepository.syncProgress(detailedItem, progress, markedFinished)
+        val finished = cachedBookRepository.syncProgress(detailedItem, progress, markedFinished = mark != null && dropped == null)
 
-        // the book has been listened to the end since its mark was dropped
-        if (finished && !markedFinished) cachedFinishedMarkRepository.deleteMark(detailedItem.id, FinishedMarkSyncState.PENDING_DELETE)
+        if (dropped != null) followDroppedMark(dropped, progress.currentTotalTime, finished)
       }
 
       return OperationResult.Success(Unit)
+    }
+
+    /** A drop holds until the book is listened to the end again; a tap at the very end is not undone by staying there. */
+    private suspend fun followDroppedMark(
+      mark: FinishedMark,
+      position: Double,
+      finished: Boolean,
+    ) {
+      val droppedAtTheEnd = mark.currentTime >= mark.duration - FINISHED_POSITION_EPSILON
+
+      when {
+        finished && droppedAtTheEnd -> cachedBookRepository.clearFinished(mark.libraryItemId)
+        finished -> cachedFinishedMarkRepository.deleteMark(mark.libraryItemId, mark.syncState)
+        position < mark.currentTime -> cachedFinishedMarkRepository.upsertMark(mark.copy(currentTime = position))
+      }
     }
 
     suspend fun recordOfflineSession(
@@ -319,7 +334,7 @@ class LocalCacheRepository
 
     suspend fun fetchPendingFinishedMarks() = cachedFinishedMarkRepository.fetchPendingIds()
 
-    suspend fun fetchMarkedFinishedIds(): Set<String> = cachedFinishedMarkRepository.fetchMarkedIds()
+    suspend fun fetchUnsentFinishedIds(): Set<String> = cachedFinishedMarkRepository.fetchUnsentIds()
 
     suspend fun setFinished(
       detailedItem: DetailedItem,
@@ -359,15 +374,16 @@ class LocalCacheRepository
       markedAt: Long? = null,
     ) = cachedFinishedMarkRepository.updateSyncState(libraryItemId = libraryItemId, from = from, to = to, markedAt = markedAt)
 
-    /** A mark that has left [syncState] meanwhile is a newer decision, and it stays. */
+    /** A mark that has left [syncState] meanwhile is a newer decision, and it stays. Returns whether the mark is dropped. */
     suspend fun dropFinishedMark(
       libraryItemId: String,
       syncState: FinishedMarkSyncState,
-    ) = storage.withTransaction {
-      if (cachedFinishedMarkRepository.deleteMark(libraryItemId, syncState)) {
-        cachedBookRepository.clearFinished(libraryItemId)
+    ): Boolean =
+      storage.withTransaction {
+        cachedFinishedMarkRepository
+          .deleteMark(libraryItemId, syncState)
+          .also { dropped -> if (dropped) cachedBookRepository.clearFinished(libraryItemId) }
       }
-    }
 
     suspend fun isFinishedMarkDropPending(libraryItemId: String): Boolean =
       fetchFinishedMark(libraryItemId)?.syncState == FinishedMarkSyncState.PENDING_DELETE

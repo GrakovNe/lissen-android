@@ -109,7 +109,7 @@ class LibraryGridScreenTest {
     coEvery { media.fetchLibraries() } returns OperationResult.Success(listOf(library))
     coEvery { media.fetchRecentListenedBooks("lib") } returns OperationResult.Success(emptyList())
     every { media.finishedChanges } returns finishedChanges
-    coEvery { media.fetchMarkedFinishedIds() } answers { markedFinished }
+    coEvery { media.fetchUnsentFinishedIds() } answers { markedFinished }
     // the server has not heard of the marks: it keeps returning every book
     coEvery { media.fetchLibrary("lib", any(), any()) } coAnswers {
       libraryLoads.incrementAndGet()

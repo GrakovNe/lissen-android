@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.grakovne.lissen.content.cache.persistent.api.CachedBookRepository
@@ -96,10 +97,29 @@ class FinishedMarkTransactionTest {
   @Test
   fun aMarkDroppedAtTheVeryEndLeavesTheBookUnfinished() =
     runBlocking {
+      repository.setFinished(book, finished = false, totalPosition = 99.5)
+      assertEquals(false, db.cachedBookDao().fetchMediaProgress(BOOK)?.isFinished)
+
+      syncAt(100.0)
+      assertEquals(FinishedMarkSyncState.PENDING_DELETE, db.cachedFinishedMarkDao().fetchByLibraryItemId(BOOK)?.syncState)
+      assertEquals(false, db.cachedBookDao().fetchMediaProgress(BOOK)?.isFinished)
+      assertEquals(false, repository.finishedFlow(BOOK).first())
+    }
+
+  @Test
+  fun aBookListenedToTheEndAgainAfterTheDropIsFinished() =
+    runBlocking {
       repository.setFinished(book, finished = false, totalPosition = 100.0)
 
-      assertEquals(false, db.cachedBookDao().fetchMediaProgress(BOOK)?.isFinished)
+      syncAt(20.0)
+      syncAt(100.0)
+
+      assertEquals(null, db.cachedFinishedMarkDao().fetchByLibraryItemId(BOOK))
+      assertEquals(true, repository.finishedFlow(BOOK).first())
     }
+
+  private suspend fun syncAt(position: Double) =
+    repository.syncProgress(book, PlaybackProgress(currentChapterTime = position, currentTotalTime = position))
 
   @Test
   fun aBookMarkedWhileTheServerProgressIsAdoptedStaysFinished() =
@@ -109,8 +129,7 @@ class FinishedMarkTransactionTest {
       assertEquals(true, db.cachedBookDao().fetchMediaProgress(BOOK)?.isFinished)
     }
 
-  private suspend fun syncWithATap(finished: Boolean) =
-    withATap(finished) { repository.syncProgress(book, PlaybackProgress(currentChapterTime = 11.0, currentTotalTime = 11.0)) }
+  private suspend fun syncWithATap(finished: Boolean) = withATap(finished) { syncAt(11.0) }
 
   private suspend fun withATap(
     finished: Boolean,
