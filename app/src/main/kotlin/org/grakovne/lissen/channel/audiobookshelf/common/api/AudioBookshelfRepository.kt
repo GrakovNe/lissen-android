@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.StatFs
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.ResponseBody
@@ -56,6 +58,12 @@ class AudioBookshelfRepository
     @param:ApplicationContext private val context: Context,
     private val audioBookShelfApiService: AudioBookShelfApiService,
   ) {
+    /**
+     * The server caches a list by its URL and does not renew it when the progress changes, so a list
+     * filtered by the progress gets a new URL. Starts with the clock: the server outlives the app.
+     */
+    private val progressVersion = MutableStateFlow(System.currentTimeMillis())
+
     suspend fun provideHttpClient(): OkHttpClient? = audioBookShelfApiService.provideHttpClient()
 
     suspend fun fetchLibraries(): OperationResult<LibrariesResponse> =
@@ -128,6 +136,7 @@ class AudioBookshelfRepository
           desc = direction,
           filter = filter,
           collapseSeries = if (collapseSeries) "1" else "0",
+          progressVersion = progressVersion.value.takeIf { filter?.startsWith("${LibraryFilters.PROGRESS}.") == true },
         )
       }
 
@@ -275,12 +284,13 @@ class AudioBookshelfRepository
       itemId: String,
       request: MediaProgressUpdateRequest,
     ): OperationResult<Unit> =
-      audioBookShelfApiService.makeRequest {
-        it.updateLibraryItemProgress(
-          itemId = itemId,
-          request = request,
-        )
-      }
+      audioBookShelfApiService
+        .makeRequest {
+          it.updateLibraryItemProgress(
+            itemId = itemId,
+            request = request,
+          )
+        }.map { progressVersion.update { maxOf(it + 1, System.currentTimeMillis()) } }
 
     suspend fun fetchUserInfoResponse(): OperationResult<UserResponse> =
       audioBookShelfApiService

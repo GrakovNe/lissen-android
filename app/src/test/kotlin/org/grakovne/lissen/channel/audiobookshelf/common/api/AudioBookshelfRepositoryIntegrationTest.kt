@@ -20,12 +20,16 @@ import org.grakovne.lissen.channel.audiobookshelf.common.client.AudiobookshelfAp
 import org.grakovne.lissen.channel.audiobookshelf.common.converter.LoginResponseConverter
 import org.grakovne.lissen.channel.audiobookshelf.common.model.MediaProgressUpdateRequest
 import org.grakovne.lissen.channel.audiobookshelf.common.model.metadata.LibrariesResponse
+import org.grakovne.lissen.channel.common.LibraryFilters
 import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.persistence.preferences.ConnectionPreferences
 import org.grakovne.lissen.persistence.preferences.SessionPreferences
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -124,6 +128,35 @@ class AudioBookshelfRepositoryIntegrationTest {
       assertEquals(OperationResult.Error<LibrariesResponse>(OperationError.NotFoundError), repository.fetchLibraries())
       assertEquals(OperationResult.Error<LibrariesResponse>(OperationError.InternalError), repository.fetchLibraries())
       assertEquals(OperationResult.Error<LibrariesResponse>(OperationError.Unauthorized), repository.fetchLibraries())
+    }
+
+  @Test
+  fun `a list filtered by the progress gets past the server cache once the progress is changed`() =
+    runBlocking {
+      suspend fun requestedVersion(filter: String?): String? {
+        server.enqueue(json("""{"results":[],"page":0,"total":0}"""))
+        repository.fetchLibraryItems("lib-1", 20, 0, "title", "0", filter)
+        return server.takeRequest().url.queryParameter("progressVersion")
+      }
+      val byProgress = encodeLibraryFilter(LibraryFilters.PROGRESS, LibraryFilters.NOT_FINISHED)
+
+      val before = requestedVersion(byProgress)
+      assertNotNull(before)
+      assertEquals(before, requestedVersion(byProgress))
+
+      server.enqueue(
+        MockResponse
+          .Builder()
+          .code(200)
+          .body("OK")
+          .build(),
+      )
+      repository.updateLibraryItemProgress("b1", MediaProgressUpdateRequest(isFinished = false))
+      server.takeRequest()
+
+      assertNotEquals(before, requestedVersion(byProgress))
+      assertNull(requestedVersion(null))
+      assertNull(requestedVersion(encodeLibraryFilter(LibraryFilters.GENRES, "Fantasy")))
     }
 
   @Test

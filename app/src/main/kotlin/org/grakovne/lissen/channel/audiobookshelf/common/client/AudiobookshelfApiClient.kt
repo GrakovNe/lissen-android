@@ -111,6 +111,7 @@ interface AudiobookshelfApiClient {
     @Query("minified") minified: String = "1",
     @Query("filter") filter: String?,
     @Query("collapseseries") collapseSeries: String = "0",
+    @Query("progressVersion") progressVersion: Long? = null,
     @Tag cacheable: Cacheable = Cacheable(),
   ): Response<LibraryItemsResponse>
 
