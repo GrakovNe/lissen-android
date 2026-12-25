@@ -151,6 +151,20 @@
                 android:resource="@xml/player_cover_small_widget_info" />
         </receiver>
 
+        <!-- Glance trampolines are only used for lazy-list items in widgets; lissen widgets
+             have none, so disable both: a launch without ACTION_INTENT crashes the app. -->
+        <activity
+            android:name="androidx.glance.appwidget.action.InvisibleActionTrampolineActivity"
+            android:enabled="false"
+            tools:node="merge"
+            tools:replace="android:enabled" />
+
+        <activity
+            android:name="androidx.glance.appwidget.action.ActionTrampolineActivity"
+            android:enabled="false"
+            tools:node="merge"
+            tools:replace="android:enabled" />
+
         <provider
             android:name=".content.ExternalCoverProvider"
             android:authorities="${applicationId}.cover"
