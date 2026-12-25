@@ -94,6 +94,14 @@ class FinishedMarkTransactionTest {
     }
 
   @Test
+  fun aMarkDroppedAtTheVeryEndLeavesTheBookUnfinished() =
+    runBlocking {
+      repository.setFinished(book, finished = false, totalPosition = 100.0)
+
+      assertEquals(false, db.cachedBookDao().fetchMediaProgress(BOOK)?.isFinished)
+    }
+
+  @Test
   fun aBookMarkedWhileTheServerProgressIsAdoptedStaysFinished() =
     runBlocking {
       withATap(finished = true) { repository.adoptProgress(BOOK, MediaProgress(currentTime = 5.0, isFinished = false, lastUpdate = 1L)) }

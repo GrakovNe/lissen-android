@@ -346,6 +346,9 @@ class LocalCacheRepository
           progress = PlaybackProgress(currentTotalTime = totalPosition, currentChapterTime = 0.0),
           markedFinished = finished,
         )
+
+        // the position at the very end would keep the book finished
+        if (!finished) cachedBookRepository.clearFinished(detailedItem.id)
       }
     }
 
