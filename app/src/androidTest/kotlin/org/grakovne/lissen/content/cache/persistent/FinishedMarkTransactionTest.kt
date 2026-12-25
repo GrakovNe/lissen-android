@@ -18,6 +18,7 @@ import org.grakovne.lissen.content.cache.persistent.entity.CachedFinishedMarkEnt
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.FinishedMarkSyncState
 import org.grakovne.lissen.domain.LibraryType
+import org.grakovne.lissen.domain.MediaProgress
 import org.grakovne.lissen.domain.PlaybackProgress
 import org.grakovne.lissen.domain.PlayingChapter
 import org.junit.After
@@ -92,18 +93,31 @@ class FinishedMarkTransactionTest {
       assertEquals(false, db.cachedBookDao().fetchMediaProgress(BOOK)?.isFinished)
     }
 
-  private suspend fun syncWithATap(finished: Boolean) =
-    coroutineScope {
-      var tap: Job? = null
-      onMarkRead = {
-        tap = this@coroutineScope.launch(Dispatchers.IO) { repository.setFinished(book, finished, totalPosition = 10.0) }
-        // long enough for the tap to be stored first if nothing holds it
-        delay(TAP_MS)
-      }
+  @Test
+  fun aBookMarkedWhileTheServerProgressIsAdoptedStaysFinished() =
+    runBlocking {
+      withATap(finished = true) { repository.adoptProgress(BOOK, MediaProgress(currentTime = 5.0, isFinished = false, lastUpdate = 1L)) }
 
-      repository.syncProgress(book, PlaybackProgress(currentChapterTime = 11.0, currentTotalTime = 11.0))
-      tap?.join()
+      assertEquals(true, db.cachedBookDao().fetchMediaProgress(BOOK)?.isFinished)
     }
+
+  private suspend fun syncWithATap(finished: Boolean) =
+    withATap(finished) { repository.syncProgress(book, PlaybackProgress(currentChapterTime = 11.0, currentTotalTime = 11.0)) }
+
+  private suspend fun withATap(
+    finished: Boolean,
+    action: suspend () -> Unit,
+  ) = coroutineScope {
+    var tap: Job? = null
+    onMarkRead = {
+      tap = this@coroutineScope.launch(Dispatchers.IO) { repository.setFinished(book, finished, totalPosition = 10.0) }
+      // long enough for the tap to be stored first if nothing holds it
+      delay(TAP_MS)
+    }
+
+    action()
+    tap?.join()
+  }
 
   private val book =
     DetailedItem(

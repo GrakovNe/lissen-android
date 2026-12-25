@@ -191,9 +191,7 @@ class CachedFinishedMarkProvider
               localCacheRepository.dropFinishedMark(libraryItemId, FinishedMarkSyncState.SYNCED)
             }
 
-            // toggled while the server was answering
-            val toggled = localCacheRepository.fetchFinishedMark(libraryItemId)?.let { it.syncState != FinishedMarkSyncState.SYNCED }
-            if (toggled != true) localCacheRepository.adoptProgress(libraryItemId, progress)
+            localCacheRepository.adoptProgress(libraryItemId, progress)
           },
           onFailure = { },
         )

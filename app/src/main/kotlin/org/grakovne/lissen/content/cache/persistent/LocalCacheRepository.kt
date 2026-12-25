@@ -371,12 +371,20 @@ class LocalCacheRepository
 
     suspend fun dropAllFinishedMarks() = cachedFinishedMarkRepository.dropAll()
 
-    /** [progress] is null when the server has none. */
+    /**
+     * [progress] is null when the server has none. A mark still to be uploaded was set while the
+     * server was answering, so the answer is outdated.
+     */
     suspend fun adoptProgress(
       libraryItemId: String,
       progress: MediaProgress?,
-    ) = when (progress) {
-      null -> cachedBookRepository.clearFinished(libraryItemId)
-      else -> cachedBookRepository.adoptProgress(libraryItemId, progress)
+    ) = storage.withTransaction {
+      val mark = cachedFinishedMarkRepository.fetchMark(libraryItemId)
+
+      when {
+        mark != null && mark.syncState != FinishedMarkSyncState.SYNCED -> Unit
+        progress == null -> cachedBookRepository.clearFinished(libraryItemId)
+        else -> cachedBookRepository.adoptProgress(libraryItemId, progress)
+      }
     }
   }

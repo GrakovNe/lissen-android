@@ -638,6 +638,19 @@ class LocalCacheRepositoryTest {
       }
 
     @Test
+    fun `a server answer older than the user's tap is not adopted`() =
+      runBlocking {
+        coEvery { cachedFinishedMarkRepository.fetchMark("book") } returns
+          FinishedMark("book", currentTime = 5.0, duration = 100.0, markedAt = 7L, syncState = FinishedMarkSyncState.PENDING_CREATE)
+
+        repository.adoptProgress("book", MediaProgress(currentTime = 5.0, isFinished = false, lastUpdate = 1L))
+        repository.adoptProgress("book", null)
+
+        coVerify(exactly = 0) { cachedBookRepository.adoptProgress(any(), any()) }
+        coVerify(exactly = 0) { cachedBookRepository.clearFinished(any()) }
+      }
+
+    @Test
     fun `a book without progress on the server is not finished`() =
       runBlocking {
         repository.adoptProgress("book", null)
