@@ -400,6 +400,19 @@ class LissenMediaProviderTest {
       }
 
     @Test
+    fun `position 0 left by an interrupted drop of the mark does not replace the cached one`() =
+      runBlocking {
+        val stored = item.copy(progress = MediaProgress(currentTime = 0.0, isFinished = false, lastUpdate = 2_000L))
+        coEvery { localCacheRepository.isFinishedMarkDropPending("book-1") } returns true
+        coEvery { localCacheRepository.fetchPlayingItemProgress("book-1") } returns
+          MediaProgress(currentTime = 150.0, isFinished = false, lastUpdate = 1_000L)
+
+        val result = provider.withLatestProgress(stored)
+
+        assertEquals(150.0, result.progress?.currentTime)
+      }
+
+    @Test
     fun `without a cached progress the stored one stays`() =
       runBlocking {
         val stored = item.copy(progress = MediaProgress(currentTime = 30.0, isFinished = false, lastUpdate = 1_000L))

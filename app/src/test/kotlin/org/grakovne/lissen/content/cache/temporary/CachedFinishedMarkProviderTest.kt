@@ -42,6 +42,7 @@ class CachedFinishedMarkProviderTest {
   private var online = true
   private var serverFinished = false
   private var serverPosition = 0.0
+  private var serverUpdate = 1L
 
   private val item = podcast(id = BOOK).copy(libraryType = LibraryType.LIBRARY)
 
@@ -58,7 +59,7 @@ class CachedFinishedMarkProviderTest {
         serverPosition = secondArg()
       }
     }
-    coEvery { channel.fetchProgress(any()) } answers { respond { MediaProgress(serverPosition, serverFinished, 1L) } }
+    coEvery { channel.fetchProgress(any()) } answers { respond { MediaProgress(serverPosition, serverFinished, serverUpdate) } }
 
     coEvery { localCacheRepository.hasOfflineSessions(any()) } returns false
     coEvery { localCacheRepository.fetchFinishedMark(any()) } answers { marks[firstArg()] }
@@ -110,6 +111,33 @@ class CachedFinishedMarkProviderTest {
         provider.uploadPending()
 
         assertEquals(17.0, serverPosition)
+      }
+
+    @Test
+    fun `a mark dropped here offline does not rewind a book listened to elsewhere since`() =
+      runBlocking {
+        mark(PENDING_DELETE)
+        serverPosition = 500.0
+        serverUpdate = 2L
+
+        provider.uploadPending()
+
+        assertEquals(500.0, serverPosition)
+        assertNull(marks[BOOK])
+        coVerify(exactly = 1) { localCacheRepository.adoptProgress(BOOK, MediaProgress(500.0, false, 2L)) }
+      }
+
+    @Test
+    fun `a drop interrupted halfway is finished on the next try`() =
+      runBlocking {
+        mark(PENDING_DELETE)
+        serverPosition = 0.0
+        serverUpdate = 2L
+
+        provider.uploadPending()
+
+        assertEquals(42.0, serverPosition)
+        assertNull(marks[BOOK])
       }
 
     @Test
@@ -272,6 +300,20 @@ class CachedFinishedMarkProviderTest {
 
         coVerify(exactly = 1) { localCacheRepository.adoptProgress(BOOK, MediaProgress(0.0, true, 1L)) }
         assertNull(marks[BOOK])
+      }
+
+    @Test
+    fun `an answer older than the user's tap is not adopted`() =
+      runBlocking {
+        coEvery { channel.fetchProgress(BOOK) } answers {
+          mark(PENDING_CREATE)
+          OperationResult.Success(MediaProgress(42.0, false, 1L))
+        }
+
+        provider.refresh(BOOK)
+
+        assertEquals(PENDING_CREATE, marks[BOOK]?.syncState)
+        coVerify(exactly = 0) { localCacheRepository.adoptProgress(any(), any()) }
       }
 
     @Test

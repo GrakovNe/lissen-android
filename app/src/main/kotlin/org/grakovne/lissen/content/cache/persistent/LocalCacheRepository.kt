@@ -353,6 +353,9 @@ class LocalCacheRepository
       }
     }
 
+    suspend fun isFinishedMarkDropPending(libraryItemId: String): Boolean =
+      fetchFinishedMark(libraryItemId)?.syncState == FinishedMarkSyncState.PENDING_DELETE
+
     suspend fun dropAllFinishedMarks() = cachedFinishedMarkRepository.dropAll()
 
     /** [progress] is null when the server has none. */

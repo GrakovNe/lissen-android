@@ -599,7 +599,10 @@ class LissenMediaProvider
 
     private suspend fun mergeLocalItemProgress(detailedItem: DetailedItem): DetailedItem {
       val cachedProgress = localCacheRepository.fetchPlayingItemProgress(detailedItem.id)
-      val channelProgress = detailedItem.progress
+      val channelProgress =
+        detailedItem.progress
+          // an interrupted drop of the mark leaves position 0 on the server until it is retried
+          ?.takeUnless { it.currentTime <= 0 && localCacheRepository.isFinishedMarkDropPending(detailedItem.id) }
 
       val updatedProgress =
         listOfNotNull(cachedProgress, channelProgress)

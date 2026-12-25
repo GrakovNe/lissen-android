@@ -14,8 +14,10 @@ import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.content.cache.persistent.LocalCacheRepository
 import org.grakovne.lissen.domain.DetailedItem
+import org.grakovne.lissen.domain.FinishedMark
 import org.grakovne.lissen.domain.FinishedMarkSyncState
 import org.grakovne.lissen.domain.LibraryType
+import org.grakovne.lissen.domain.MediaProgress
 import timber.log.Timber
 import java.util.concurrent.ConcurrentHashMap
 
@@ -69,7 +71,8 @@ class CachedFinishedMarkProvider
       exclusively(libraryItemId) {
         expectReset(libraryItemId)
 
-        // a sync cancelled by a switch to another book may have reached the server too
+        // a sync cancelled by a switch to another book may have reached the server too; a failed one
+        // is about to become an offline session, which has to reach the server before the mark
         var delivered = true
         try {
           sync().also { delivered = it is OperationResult.Success }
@@ -117,14 +120,37 @@ class CachedFinishedMarkProvider
 
         FinishedMarkSyncState.PENDING_DELETE -> {
           channel
-            .dropFinishedMark(
-              libraryItemId = libraryItemId,
-              currentTime = localCacheRepository.fetchPlayingItemProgress(libraryItemId)?.currentTime ?: mark.currentTime,
-              duration = mark.duration,
-            ).map { localCacheRepository.dropFinishedMark(libraryItemId, mark.syncState) }
+            .fetchProgress(libraryItemId)
+            .flatMap { dropOnServer(mark, it) }
         }
       }
     }
+
+    private suspend fun dropOnServer(
+      mark: FinishedMark,
+      serverProgress: MediaProgress?,
+    ): OperationResult<Unit> {
+      val localProgress = localCacheRepository.fetchPlayingItemProgress(mark.libraryItemId)
+
+      // listened to elsewhere since: the server has dropped the mark itself and knows a newer position
+      if (serverProgress != null && serverProgress.isResumedAfter(localProgress)) {
+        localCacheRepository.dropFinishedMark(mark.libraryItemId, mark.syncState)
+        localCacheRepository.adoptProgress(mark.libraryItemId, serverProgress)
+        return OperationResult.Success(Unit)
+      }
+
+      return channelProvider
+        .provideMediaChannel(LibraryType.LIBRARY)
+        .dropFinishedMark(
+          libraryItemId = mark.libraryItemId,
+          currentTime = localProgress?.currentTime ?: mark.currentTime,
+          duration = mark.duration,
+        ).map { localCacheRepository.dropFinishedMark(mark.libraryItemId, mark.syncState) }
+    }
+
+    // position 0 is what a drop interrupted halfway leaves on the server
+    private fun MediaProgress.isResumedAfter(local: MediaProgress?) =
+      !isFinished && currentTime > 0 && lastUpdate > (local?.lastUpdate ?: 0)
 
     private suspend fun adoptServerState(libraryItemId: String) =
       channelProvider
@@ -136,7 +162,9 @@ class CachedFinishedMarkProvider
               localCacheRepository.dropFinishedMark(libraryItemId, FinishedMarkSyncState.SYNCED)
             }
 
-            localCacheRepository.adoptProgress(libraryItemId, progress)
+            // toggled while the server was answering
+            val toggled = localCacheRepository.fetchFinishedMark(libraryItemId)?.let { it.syncState != FinishedMarkSyncState.SYNCED }
+            if (toggled != true) localCacheRepository.adoptProgress(libraryItemId, progress)
           },
           onFailure = { },
         )
