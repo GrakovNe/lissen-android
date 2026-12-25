@@ -33,8 +33,8 @@
     <string name="settings_screen_custom_headers_title">Anpassade rubriker</string>
     <string name="custom_header_hint_name">Nyckel</string>
     <string name="settings_screen_server_version">Server version</string>
-    <string name="timer_option_after_current_episode">När avsnittet slutar</string>
-    <string name="timer_option_after_current_chapter">När kapitlet slutar</string>
+    <string name="timer_option_after_current_episode">I slutet av avsnittet</string>
+    <string name="timer_option_after_current_chapter">I slutet av kapitlet</string>
     <plurals name="timer_option_after_time">
         <item quantity="one">%d minut</item>
         <item quantity="other">%d minuter</item>
@@ -303,4 +303,14 @@
     <string name="local_route_add">Lägg till adress</string>
     <string name="a11y_delete_local_route">Ta bort lokal adress</string>
     <string name="player_cover_small_widget_label">Spelas nu (liten)</string>
+    <string name="timer_option_after_next_chapter">I slutet av nästa kapitel</string>
+    <string name="timer_option_after_next_episode">I slutet av nästa avsnitt</string>
+    <plurals name="timer_option_after_chapters">
+        <item quantity="one">Efter %d kapitel</item>
+        <item quantity="other">Efter %d kapitel</item>
+    </plurals>
+    <plurals name="timer_option_after_episodes">
+        <item quantity="one">Efter %d avsnitt</item>
+        <item quantity="other">Efter %d avsnitt</item>
+    </plurals>
 </resources>
