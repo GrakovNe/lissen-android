@@ -1,189 +1,49 @@
-# Mark as finished (#226) — план и дизайн
+# Mark as finished (#226)
 
-Статус: план на утверждение. UI уже реализован локально (только UI, без
-синхронизации) и проверен на эмуляторе; бэкенд не трогали.
+Ручная отметка «Mark as finished» для книг (`LibraryType.LIBRARY`), только в
+`PlayerSettingsComposable`. Состояние — `playingBook.progress.isFinished`,
+во время запроса ряд отключается через `isMarkingFinished`.
 
-## Проблема
+## Поведение Audiobookshelf
 
-Issue #226: при доигрывании книги до конца `isFinished` на сервере не
-всегда выставляется; пользователь просит ручную кнопку «Mark as finished»
-как в веб-UI Audiobookshelf.
-
-## Дизайн UI (принято)
-
-- Единственная точка: `PlayerSettingsComposable` (sheet по иконке Settings
-  в top bar плеера). `MediaDetailComposable` остаётся read-only, нижний
-  бар и транспорт не трогаем.
-- Ряд `SettingsToggleRow` — второй в sheet'е, после Auto-skip, виден только
-  для `LibraryType.LIBRARY`.
-- Подпись не меняется: всегда `Mark as finished` (RU: «Отметить как
-  прослушанную»). Состояние показывает сам тоггл.
-- Состояние — из `playingBook.progress.isFinished` (не локальный
-  оверрайд), pending — `isMarkingFinished` отключает ряд.
-
-## Что выяснено по серверу (Audiobookshelf)
-
-- Отдельного эндпоинта «mark finished» нет. Есть
-  `PATCH /api/me/progress/:libraryItemId[/:episodeId]`
-  (`MeController.createUpdateMediaProgress`); тело целиком кладётся в
-  payload.
-- `MediaProgress.applyProgressUpdate()` уважает явный `isFinished`:
-  при `true` ставит `finishedAt` и `progress=1`, `currentTime` не трогает,
-  если его не прислать. При `false` сбрасывает `finishedAt`, `progress=0`
-  **и `currentTime=0`** — сервер принудительно удаляет `currentTime`
-  из payload, сохранить позицию нельзя.
-- Через session-sync (`POST /api/session/:id/sync`) флаг поставить
-  надёжно нельзя: сервер сам метит finished по порогу библиотеки
-  (`markAsFinishedTimeRemaining` / `markAsFinishedPercentComplete`) и
-  **снимает пометку при любом изменении `currentTime`**. Пометка через
-  sync испарится при следующем тике синхронизации.
-- Открытие сессии на finished-книге стартует с позиции 0.
-
-## Что выяснено по приложению
-
-- Стек для вызова уже есть и повторяет bookmark-поток:
-  `MediaChannel` → `AudiobookshelfChannel` → `AudioBookshelfRepository` →
-  `AudiobookshelfApiClient` (Retrofit). `AudiobookshelfChannel` — базовая
-  реализация, наследуются library- и podcast-каналы.
-- `PlaybackSynchronizationService` пишет локальный прогресс на каждый
-  тик (`CachedBookRepository.syncProgress`, `isFinished` выводится из
-  позиции); `mergeLocalItemProgress` берёт свежий прогресс по
-  `lastUpdate`.
-- Нюанс: `LissenMediaProvider.trimProgress()` обнуляет `progress` при
-  `currentTime >= duration` и при `<= 0` — `isFinished` у только что
-  открытой finished-книги теряется.
-- Закладки — образец local-first: `CachedBookmarkProvider` пишет
-  локально с состоянием `PENDING_*`, пробует экспорт сразу, при неудаче
-  оставляет pending и догоняет при следующем `fetchBookmarks`.
+- `PATCH /api/me/progress/{itemId}` с `{isFinished: true}` не меняет
+  `currentTime`. С `{isFinished: false}` сервер сбрасывает `currentTime` в 0
+  и игнорирует `currentTime` из того же запроса; следующий PATCH только с
+  `currentTime` применяется.
+- Изменение `currentTime` у законченной книги снимает отметку, если до конца
+  далеко; меньше порога (по умолчанию 10 с) сервер ставит отметку сам.
+- Session-sync сам метит/снимает finished по позиции, поэтому при пометке
+  плеер ставится на паузу, а позиция паркуется в `SyncState`.
 
 ## Решения
 
-1. **Вызов:** `PATCH /api/me/progress/{libraryItemId}` с телом только
-   `{isFinished}`. `currentTime` ни при пометке, ни при снятии не
-   присылать.
-2. **Пауза при пометке:** если играет — пауза до PATCH, иначе следующий
-   sync-тиск снимет пометку. Снятие пометки паузы не требует. Дополнительно
-   — флаг `markingFinished` в `SyncStateStore`, `runSync()` пропускает
-   проход, пока флаг выставлен.
-3. **Local-first, как закладки:** локальная строка `media_progress`
-   пишется сразу (пометка: `currentTime` сохраняется; снятие: `0.0`,
-   `lastUpdate=now`), экспорт на сервер — best-effort. При неудаче
-   локальное состояние остаётся, а экспорт повторяется при следующем
-   `fetchBook`: если локальный прогресс свежее серверного и
-   `isFinished` расходится, догоняем PATCH. Отдельной очереди и миграции
-   схемы не заводим.
-4. **Снятие пометки сбрасывает серверную позицию в 0** — поведение
-   сервера, зеркалим локально; игрока при этом не seek'аем.
-5. **Подкасты вне v1:** сервер поддерживает `/:episodeId`, но там
-   finished — на эпизод. UI гейтит по `LIBRARY`.
-6. **`trimProgress`:** не выбрасывать `progress`, если `isFinished`:
-   при `>= duration` сбрасывать `currentTime` в 0 (как сервер при старте
-   сессии), при `<= 0` сохранять. Иначе toggle врёт для finished книг.
-
-## Архитектура реализации
-
-1. `AudiobookshelfApiClient` + модель `FinishedProgressRequest(isFinished)`
-   + `AudioBookshelfRepository.updateMediaProgress` через `makeRequest`.
-2. `MediaChannel.setFinished(itemId, finished)` — реализация в
-   `AudiobookshelfChannel`.
-3. `CachedBookRepository.setFinished` / `LocalCacheRepository.setFinished`:
-   `upsertMediaProgress` с сохранением/обнулением `currentTime` и
-   `lastUpdate=now`.
-4. `LissenMediaProvider.setFinished(book, finished)`: локальная запись,
-   попытка экспорта, повтор экспорта при расхождении при `fetchBook`.
-5. `MediaRepository.markFinished()`: пауза, флаг `markingFinished`,
-   вызов провайдера, на успехе обновление `_playingBook` копией с новым
-   `MediaProgress`.
-6. `PlayerViewModel` / `PlayerScreen`: убрать `localFinished`-оверрайд,
-   `isFinished` только из `playingBook.progress`, `isMarkingFinished`
-   отключает ряд, ошибка — Toast по `SharedFlow`.
-7. `SyncStateStore.markingFinished` + guard в `runSync()`.
-
-## Фазы работы
-
-### 1. Красные тесты
-
-Сначала тесты без реализации (подтвердить, что красные на старом коде):
-
-- `CachedBookRepositoryTest`: `setFinished` сохраняет позицию при
-  пометке, обнуляет при снятии, ставит `lastUpdate`.
-- `LissenMediaProviderTest`: `trimProgress` сохраняет `isFinished`;
-  `setFinished` пишет локально и пробует экспорт; повтор экспорта при
-  расхождении локального и серверного прогресса.
-- `PlayerViewModelTest`: pending во время запроса, неуспех не меняет
-  состояние.
-- Канал: маппинг `setFinished` в PATCH с телом только `{isFinished}`.
-
-### 2. Реализация
-
-По слоям выше, до зелёных тестов. Полный прогон юнит-тестов и сборки.
-
-### 3. E2E и минифицированные тесты
-
-- E2E в стиле `FinishedSuggestionE2ETest`: открыть книгу, открыть
-  Settings, переключить toggle, убедиться, что подпись и состояние
-  поменялись.
-- Минифицированный тест в `minifiedTest` по аналогии с
-  `PlayerTabsFlowE2ETest`.
-- Прогон E2E несколько раз подряд для проверки стабильности.
-
-### 4. Итеративное ревью (минимум 3 раунда, агенты запрещены)
-
-Векторы каждого раунда:
-
-- работает ли фича;
-- работает ли фича на граничных случаях;
-- является ли код минимальным и можно ли упростить без ухудшения
-  архитектурного решения;
-- тестируем ли код;
-- является ли код расширяемым;
-- написан ли код в стиле проекта;
-- проходят ли тесты после итерации.
-
-Каждый раунд — скептическая оценка найденных замечаний: low чинить
-только если фикс не делает код хуже, чем найденный смелл. После каждой
-итерации — коммит и пуш.
-
-### 5. Приёмка вручную против реального сервера
-
-Повторять до тех пор, пока все семь пунктов не пройдут одновременно:
-
-1. Хеппи-пасс: пометка и снятие пометки на обычной книге.
-2. Локально скачанная книга помечается прослушанной и экспортирует
-   своё состояние на сервер при возможности (как закладки; сложнее
-   этого не надо).
-3. Гонка с сервером: пометка во время воспроизведения не испаряется
-   при синхронизации.
-4. Книга изначально помечена завершённой: приложение это уважает и
-   может менять состояние.
-5. Ошибка сети не ломает приложение и не руинит состояние книги.
-6. Синхронизация работает, регресса нет.
-7. UI консистентен, предсказуем и плавнен для пользователя.
-
-По находкам — чинить код, дописывать на них тесты и повторять полную
-приёмку.
-
-### 6. Ревью тестов
-
-- покрыта ли фича тестами;
-- тестируют ли тесты реальный код (не моки);
-- нет ли дублирования продакшн-кода в тестах;
-- написаны ли тесты в стиле проекта;
-- есть ли юнит, e2e и минифицированные тесты;
-- минимален ли код тестов и можно ли его упростить без ухудшения
-  качества архитектурного решения.
-
-Каждый раунд — скептическая оценка замечаний, low чинить только если
-фикс не делает код хуже, чем найденный смелл.
-
-### 7. MR
-
-Зафиксировать код фичи, открыть MR и прислать ссылку в чат.
-
-## Указания по работе
-
-- Лимита на время и токены нет, работай тщательно и не срезай углы.
-- Агенты запрещены, все делаешь сам.
-- Коммить и пуш так часто, как можешь.
-- Минимум комментариев в коде.
-- Работаешь автономно и решения принимаешь сам.
+- Local-first: локальная строка `media_progress` пишется сразу
+  (`CachedBookRepository.setFinished`), экспорт на сервер — best-effort.
+  Пометка сохраняет позицию; снятие сохраняет текущую позицию плеера.
+- Отложенный экспорт: поле `media_progress.pendingFinished` (nullable,
+  миграция 26→27). `setFinished` ставит `pendingFinished = finished`,
+  успех экспорта очищает его атомарно (`UPDATE ... WHERE pendingFinished = :expected`).
+  Ошибка оставляет поле.
+- Экспорт `true`: один PATCH `{isFinished: true}`. Экспорт `false`: PATCH
+  `{isFinished: false}`, затем PATCH `{currentTime: сохранённая позиция}`,
+  если позиция не 0 и до конца не меньше 10 с. Поле очищается только после
+  успеха всех нужных запросов.
+- Повтор только в `LissenMediaProvider.fetchBook` после успешного ответа
+  сервера и только для `LIBRARY`: нет прогресса на сервере — экспортировать;
+  сервер новее локальной отметки по `lastUpdate` — очистить поле и принять
+  серверное состояние. `mergeLocalItemProgress` сети не ходит;
+  `withLatestProgress` и `fetchBookFromServer` повтор не делают.
+- `CachedBookRepository.syncProgress` очищает `pendingFinished = true`
+  (книгу слушают дальше), `pendingFinished = false` сохраняет. Все записи
+  `MediaProgressEntity` (включая `upsertCachedBook`) сохраняют существующее
+  `pendingFinished`, кроме `syncProgress` и `setFinished`.
+- Позиция при `finished = true` — из более свежего по `lastUpdate`
+  источника: строка в БД или `item.progress`. После обычного sync
+  `isFinished` в `playingBook.progress` пересчитывается тем же правилом,
+  что и в `CachedBookRepository.syncProgress` (позиция ≥ длительность − 1 с).
+- `MediaRepository.markFinished` выполняется в скоупе репозитория
+  (отмена вызывающего не отменяет операцию), параллельные вызовы
+  отклоняются атомарным флагом; парк и прогресс применяются только если
+  книга не сменилась.
+- `trimProgress` не выбрасывает `progress` у finished-книг.
+- Подкасты вне задачи: UI и репозиторий гейтятся по `LIBRARY`.

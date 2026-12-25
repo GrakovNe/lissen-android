@@ -52,7 +52,15 @@ class LocalCacheRepository
     suspend fun setFinished(
       item: DetailedItem,
       finished: Boolean,
-    ) = cachedBookRepository.setFinished(item, finished)
+      currentTime: Double? = null,
+    ) = cachedBookRepository.setFinished(item, finished, currentTime)
+
+    suspend fun fetchPendingFinished(bookId: String) = cachedBookRepository.fetchPendingFinished(bookId)
+
+    suspend fun clearPendingFinished(
+      bookId: String,
+      expected: Boolean,
+    ) = cachedBookRepository.clearPendingFinished(bookId, expected)
 
     suspend fun recordOfflineSession(
       sessionId: String,

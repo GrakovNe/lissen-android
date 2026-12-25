@@ -3,10 +3,12 @@ package org.grakovne.lissen.playback
 import androidx.annotation.VisibleForTesting
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.util.UnstableApi
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -36,6 +38,7 @@ import org.grakovne.lissen.playback.service.PlaybackSynchronizationService
 import org.grakovne.lissen.playback.service.SyncStateStore
 import org.grakovne.lissen.playback.service.calculateChapterIndex
 import timber.log.Timber
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -112,6 +115,8 @@ class MediaRepository
 
     private val playingBookmarks by lazy { PlayingBookmarks(mediaChannel, playingBook, scope, ioDispatcher) }
     val bookmarks: StateFlow<List<Bookmark>> get() = playingBookmarks.bookmarks
+
+    private val markingFinishedGuard = AtomicBoolean(false)
 
     @Volatile
     private var queueRebuildInFlight = false
@@ -501,22 +506,27 @@ class MediaRepository
 
     suspend fun updateBookmarks() = playingBookmarks.refreshFromServer()
 
-    suspend fun markFinished(finished: Boolean): OperationResult<Unit> {
+    suspend fun markFinished(finished: Boolean): OperationResult<Unit> =
+      scope.async<OperationResult<Unit>> { doMarkFinished(finished) }.await()
+
+    private suspend fun doMarkFinished(finished: Boolean): OperationResult<Unit> {
       val book =
         _playingBook.value?.takeIf { it.libraryType == LibraryType.LIBRARY }
           ?: return OperationResult.Error(OperationError.InternalError)
 
-      val previous = syncState.value
-      if (syncState.update { if (it.markingFinished) it else it.beginMarkingFinished() } === previous) {
+      if (markingFinishedGuard.compareAndSet(false, true).not()) {
         return OperationResult.Error(OperationError.InternalError)
       }
 
+      syncState.update { it.beginMarkingFinished() }
       try {
         if (isPlaying.value) pause()
         syncService.awaitSyncIdle()
 
-        val result = withContext(ioDispatcher) { mediaChannel.setFinished(book, finished) }
-        syncState.update { it.park(PlaybackGeometry.totalPosition(book, player.currentMediaItemIndex, player.currentPositionMs / 1000.0)) }
+        val playerPosition = PlaybackGeometry.totalPosition(book, player.currentMediaItemIndex, player.currentPositionMs / 1000.0)
+        val result = withContext(ioDispatcher) { mediaChannel.setFinished(book, finished, if (finished.not()) playerPosition else null) }
+
+        if (finished && _playingBook.value?.id == book.id) syncState.update { it.park(playerPosition) }
 
         _playingBook.value =
           _playingBook.value
@@ -524,7 +534,7 @@ class MediaRepository
             ?.copy(
               progress =
                 MediaProgress(
-                  currentTime = if (finished) book.progress?.currentTime ?: totalPosition.value else 0.0,
+                  currentTime = if (finished) book.progress?.currentTime ?: totalPosition.value else playerPosition,
                   isFinished = finished,
                   lastUpdate = System.currentTimeMillis(),
                 ),
@@ -532,8 +542,14 @@ class MediaRepository
             ?: _playingBook.value
 
         return result
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        Timber.e(e, "Failed to mark ${book.id} as finished=$finished")
+        return OperationResult.Error(OperationError.InternalError)
       } finally {
         syncState.update { it.endMarkingFinished() }
+        markingFinishedGuard.set(false)
       }
     }
 
@@ -586,12 +602,20 @@ class MediaRepository
     private fun updateProgress(book: DetailedItem) {
       if (player.isConnected.not()) return
 
-      _totalPosition.value =
+      val totalPosition =
         PlaybackGeometry.totalPosition(
           book = book,
           mediaItemIndex = player.currentMediaItemIndex,
           filePosition = player.currentPositionMs / 1000.0,
         )
+      _totalPosition.value = totalPosition
+
+      _playingBook.value?.takeIf { it.id == book.id }?.progress?.let { progress ->
+        val finished = totalPosition >= book.chapters.sumOf { it.duration } - FINISHED_POSITION_EPSILON
+        if ((player.isPlaying || totalPosition > 0.0) && progress.isFinished != finished) {
+          _playingBook.value = _playingBook.value?.copy(progress = progress.copy(isFinished = finished))
+        }
+      }
 
       updateCurrentTrackData()
     }
@@ -722,6 +746,7 @@ class MediaRepository
     }
 
     private companion object {
+      private const val FINISHED_POSITION_EPSILON = 1.0
       private const val PROGRESS_UPDATE_INTERVAL_MS = 500L
 
       private fun getSeekTime(seconds: Int?): Long = seconds?.toLong() ?: 30L

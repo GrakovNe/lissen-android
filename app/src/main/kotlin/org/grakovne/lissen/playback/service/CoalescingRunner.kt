@@ -1,6 +1,8 @@
 package org.grakovne.lissen.playback.service
 
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.yield
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicReference
 
@@ -40,6 +42,22 @@ internal class CoalescingRunner<T : Any> {
       if (pending.get() == null && mandatoryQueue.isEmpty()) {
         return
       }
+    }
+  }
+
+  /** Waits until a drain in flight has finished and nothing is left waiting. */
+  suspend fun awaitIdle() {
+    while (true) {
+      if (mutex.tryLock()) {
+        try {
+          if (pending.get() == null && mandatoryQueue.isEmpty()) return
+        } finally {
+          mutex.unlock()
+        }
+      } else {
+        mutex.withLock {}
+      }
+      yield()
     }
   }
 }

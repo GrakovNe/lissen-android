@@ -808,6 +808,24 @@ class CachedBookRepositoryTest {
     }
 
   @Test
+  fun `syncProgress clears a pending finished mark but keeps a pending unmark`() =
+    runBlocking {
+      val item = detailedItem("b1")
+      val progressSlot = slot<MediaProgressEntity>()
+      coEvery { bookDao.upsertMediaProgress(capture(progressSlot)) } returns Unit
+
+      coEvery { bookDao.fetchMediaProgress("b1") } returns
+        MediaProgressEntity(bookId = "b1", currentTime = 10.0, isFinished = true, lastUpdate = 1L, pendingFinished = true)
+      repository.syncProgress(item, PlaybackProgress(currentChapterTime = 12.0, currentTotalTime = 12.0))
+      assertEquals(null, progressSlot.captured.pendingFinished)
+
+      coEvery { bookDao.fetchMediaProgress("b1") } returns
+        MediaProgressEntity(bookId = "b1", currentTime = 10.0, isFinished = true, lastUpdate = 1L, pendingFinished = false)
+      repository.syncProgress(item, PlaybackProgress(currentChapterTime = 12.0, currentTotalTime = 12.0))
+      assertEquals(false, progressSlot.captured.pendingFinished)
+    }
+
+  @Test
   fun `setFinished true preserves the stored position`() =
     runBlocking {
       coEvery { bookDao.fetchMediaProgress("b1") } returns
@@ -824,7 +842,23 @@ class CachedBookRepositoryTest {
     }
 
   @Test
-  fun `setFinished false resets the stored position to zero`() =
+  fun `setFinished false keeps the player position and marks the export pending`() =
+    runBlocking {
+      coEvery { bookDao.fetchMediaProgress("b1") } returns
+        MediaProgressEntity(bookId = "b1", currentTime = 42.0, isFinished = true, lastUpdate = 1L)
+      val progressSlot = slot<MediaProgressEntity>()
+      coEvery { bookDao.upsertMediaProgress(capture(progressSlot)) } returns Unit
+
+      repository.setFinished(detailedItem("b1"), finished = false, currentTime = 55.0)
+
+      assertFalse(progressSlot.captured.isFinished)
+      assertEquals(55.0, progressSlot.captured.currentTime)
+      assertEquals(false, progressSlot.captured.pendingFinished)
+      assertTrue(progressSlot.captured.lastUpdate > 1L)
+    }
+
+  @Test
+  fun `setFinished false falls back to the stored position without a player position`() =
     runBlocking {
       coEvery { bookDao.fetchMediaProgress("b1") } returns
         MediaProgressEntity(bookId = "b1", currentTime = 42.0, isFinished = true, lastUpdate = 1L)
@@ -834,8 +868,25 @@ class CachedBookRepositoryTest {
       repository.setFinished(detailedItem("b1"), finished = false)
 
       assertFalse(progressSlot.captured.isFinished)
-      assertEquals(0.0, progressSlot.captured.currentTime)
-      assertTrue(progressSlot.captured.lastUpdate > 1L)
+      assertEquals(42.0, progressSlot.captured.currentTime)
+    }
+
+  @Test
+  fun `setFinished true takes the fresher of the stored row and the item progress`() =
+    runBlocking {
+      coEvery { bookDao.fetchMediaProgress("b1") } returns
+        MediaProgressEntity(bookId = "b1", currentTime = 100.0, isFinished = false, lastUpdate = 1L)
+      val progressSlot = slot<MediaProgressEntity>()
+      coEvery { bookDao.upsertMediaProgress(capture(progressSlot)) } returns Unit
+
+      repository.setFinished(
+        detailedItem("b1", progress = MediaProgress(currentTime = 300.0, isFinished = false, lastUpdate = 2L)),
+        finished = true,
+      )
+
+      assertTrue(progressSlot.captured.isFinished)
+      assertEquals(300.0, progressSlot.captured.currentTime)
+      assertEquals(true, progressSlot.captured.pendingFinished)
     }
 
   @Test

@@ -14,6 +14,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -822,7 +823,7 @@ class MediaRepositoryTest {
     fun `pauses when playing and updates the playing book`() =
       runTest {
         playing(libraryBook(), playing = true)
-        coEvery { mediaChannel.setFinished(libraryBook(), true) } returns OperationResult.Success(Unit)
+        coEvery { mediaChannel.setFinished(libraryBook(), true, null) } returns OperationResult.Success(Unit)
 
         val result = repository.markFinished(true)
 
@@ -846,7 +847,7 @@ class MediaRepositoryTest {
     fun `parks the player position so the next sync cannot undo the mark`() =
       runTest {
         playing(libraryBook())
-        coEvery { mediaChannel.setFinished(any(), any()) } returns OperationResult.Success(Unit)
+        coEvery { mediaChannel.setFinished(any(), any(), any()) } returns OperationResult.Success(Unit)
 
         repository.markFinished(true)
 
@@ -857,13 +858,13 @@ class MediaRepositoryTest {
     fun `waits for in-flight syncs before writing the mark`() =
       runTest {
         playing(libraryBook())
-        coEvery { mediaChannel.setFinished(any(), any()) } returns OperationResult.Success(Unit)
+        coEvery { mediaChannel.setFinished(any(), any(), any()) } returns OperationResult.Success(Unit)
 
         repository.markFinished(true)
 
         coVerifyOrder {
           syncService.awaitSyncIdle()
-          mediaChannel.setFinished(any(), true)
+          mediaChannel.setFinished(any(), true, any())
         }
       }
 
@@ -871,7 +872,7 @@ class MediaRepositoryTest {
     fun `updates the playing book even when the export fails`() =
       runTest {
         playing(libraryBook())
-        coEvery { mediaChannel.setFinished(any(), any()) } returns OperationResult.Error(OperationError.NetworkError)
+        coEvery { mediaChannel.setFinished(any(), any(), any()) } returns OperationResult.Error(OperationError.NetworkError)
 
         val result = repository.markFinished(true)
 
@@ -892,14 +893,14 @@ class MediaRepositoryTest {
         val result = repository.markFinished(true)
 
         assertInstanceOf(OperationResult.Error::class.java, result)
-        coVerify(exactly = 0) { mediaChannel.setFinished(any(), any()) }
+        coVerify(exactly = 0) { mediaChannel.setFinished(any(), any(), any()) }
       }
 
     @Test
     fun `rejects a concurrent call`() =
       runTest {
         playing(libraryBook())
-        coEvery { mediaChannel.setFinished(any(), any()) } coAnswers {
+        coEvery { mediaChannel.setFinished(any(), any(), any()) } coAnswers {
           delay(1_000)
           OperationResult.Success(Unit)
         }
@@ -910,6 +911,106 @@ class MediaRepositoryTest {
 
         assertInstanceOf(OperationResult.Error::class.java, second)
         assertInstanceOf(OperationResult.Success::class.java, first.await())
+      }
+
+    @Test
+    fun `does not park the position when unmarking`() =
+      runTest {
+        playing(libraryBook())
+        coEvery { mediaChannel.setFinished(any(), any(), any()) } returns OperationResult.Success(Unit)
+
+        repository.markFinished(false)
+
+        assertEquals(null, syncState.value.parkedPosition)
+        assertEquals(
+          30.0,
+          repository.playingBook.value
+            ?.progress
+            ?.currentTime,
+        )
+        assertEquals(
+          false,
+          repository.playingBook.value
+            ?.progress
+            ?.isFinished,
+        )
+      }
+
+    @Test
+    fun `a book switched during the mark keeps its own state`() =
+      runTest {
+        playing(libraryBook())
+        coEvery { mediaChannel.setFinished(any(), any(), any()) } coAnswers {
+          delay(1_000)
+          OperationResult.Success(Unit)
+        }
+
+        val first = async { repository.markFinished(true) }
+        runCurrent()
+        val other = podcast(id = "book-2", progress = progress(10.0)).copy(libraryType = org.grakovne.lissen.domain.LibraryType.LIBRARY)
+        repository.registerPlayingBook(other)
+        first.await()
+
+        assertEquals("book-2", repository.playingBook.value?.id)
+        assertEquals(
+          false,
+          repository.playingBook.value
+            ?.progress
+            ?.isFinished,
+        )
+        assertEquals(null, syncState.value.parkedPosition)
+      }
+
+    @Test
+    fun `cancelling the caller does not cancel the mark`() =
+      runTest {
+        playing(libraryBook())
+        var completed = false
+        coEvery { mediaChannel.setFinished(any(), any(), any()) } coAnswers {
+          delay(1_000)
+          completed = true
+          OperationResult.Success(Unit)
+        }
+
+        val job = async { repository.markFinished(true) }
+        runCurrent()
+        job.cancel()
+        advanceUntilIdle()
+
+        assertTrue(completed)
+        assertEquals(
+          true,
+          repository.playingBook.value
+            ?.progress
+            ?.isFinished,
+        )
+      }
+
+    @Test
+    fun `progress updates flip isFinished like the local sync does`() =
+      runTest {
+        val book = podcast(id = "book-1", progress = progress(30.0)).copy(libraryType = org.grakovne.lissen.domain.LibraryType.LIBRARY)
+        playing(book)
+        player.currentMediaItemIndex = 0
+        player.currentPositionMs = 119_500L
+        player.listener.onPositionDiscontinuity(byPlayback = false)
+
+        assertEquals(
+          true,
+          repository.playingBook.value
+            ?.progress
+            ?.isFinished,
+        )
+
+        player.currentPositionMs = 30_000L
+        player.listener.onPositionDiscontinuity(byPlayback = false)
+
+        assertEquals(
+          false,
+          repository.playingBook.value
+            ?.progress
+            ?.isFinished,
+        )
       }
   }
 }

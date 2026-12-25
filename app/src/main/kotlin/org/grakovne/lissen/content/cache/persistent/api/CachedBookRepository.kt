@@ -607,6 +607,7 @@ class CachedBookRepository
     ) {
       val totalDuration = playingItem.chapters.sumOf { it.duration }
       val canonicalTime = ChapterOrdering.toCanonicalPosition(playingItem, progress.currentTotalTime)
+      val pending = bookDao.fetchMediaProgress(playingItem.id)?.pendingFinished
 
       val entity =
         MediaProgressEntity(
@@ -614,6 +615,7 @@ class CachedBookRepository
           currentTime = canonicalTime,
           isFinished = progress.currentTotalTime >= totalDuration - FINISHED_POSITION_EPSILON,
           lastUpdate = Instant.now().toEpochMilli(),
+          pendingFinished = pending?.takeIf { it.not() },
         )
 
       bookDao.upsertMediaProgress(entity)
@@ -622,22 +624,44 @@ class CachedBookRepository
     suspend fun setFinished(
       item: DetailedItem,
       finished: Boolean,
+      currentTime: Double? = null,
     ) {
       val stored = bookDao.fetchMediaProgress(item.id)
+      val itemProgress = item.progress
+
+      val position =
+        when (finished) {
+          true -> {
+            when {
+              stored != null && itemProgress != null && itemProgress.lastUpdate > stored.lastUpdate -> itemProgress.currentTime
+              stored != null -> stored.currentTime
+              itemProgress != null -> itemProgress.currentTime
+              else -> 0.0
+            }
+          }
+
+          false -> {
+            currentTime ?: stored?.currentTime ?: itemProgress?.currentTime ?: 0.0
+          }
+        }
 
       bookDao.upsertMediaProgress(
         MediaProgressEntity(
           bookId = item.id,
-          currentTime =
-            when (finished) {
-              true -> stored?.currentTime ?: item.progress?.currentTime ?: 0.0
-              false -> 0.0
-            },
+          currentTime = position,
           isFinished = finished,
           lastUpdate = Instant.now().toEpochMilli(),
+          pendingFinished = finished,
         ),
       )
     }
+
+    suspend fun fetchPendingFinished(bookId: String): Boolean? = bookDao.fetchMediaProgress(bookId)?.pendingFinished
+
+    suspend fun clearPendingFinished(
+      bookId: String,
+      expected: Boolean,
+    ) = bookDao.clearPendingFinished(bookId, expected)
 
     private fun buildOrdering(): Pair<String, String> {
       val option =

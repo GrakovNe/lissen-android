@@ -144,4 +144,9 @@ interface MediaChannel {
     itemId: String,
     finished: Boolean,
   ): OperationResult<Unit>
+
+  suspend fun setCurrentTime(
+    itemId: String,
+    currentTime: Double,
+  ): OperationResult<Unit> = OperationResult.Error(OperationError.InternalError)
 }

@@ -1,6 +1,7 @@
 package org.grakovne.lissen.content
 
 import android.net.Uri
+import kotlinx.coroutines.CancellationException
 import org.grakovne.lissen.channel.audiobookshelf.AudiobookshelfChannelProvider
 import org.grakovne.lissen.channel.audiobookshelf.common.api.ConditionalCache
 import org.grakovne.lissen.channel.common.ChannelAuthService
@@ -132,10 +133,30 @@ class LissenMediaProvider
     suspend fun setFinished(
       book: DetailedItem,
       finished: Boolean,
+      currentTime: Double? = null,
     ): OperationResult<Unit> {
       Timber.d("Setting finished=$finished for ${book.id}")
-      localCacheRepository.setFinished(book, finished)
-      return provideChannelFor(book.libraryType).setFinished(book.id, finished)
+      localCacheRepository.setFinished(book, finished, currentTime)
+
+      return exportFinished(book, finished).also {
+        if (it is OperationResult.Success) localCacheRepository.clearPendingFinished(book.id, finished)
+      }
+    }
+
+    private suspend fun exportFinished(
+      book: DetailedItem,
+      finished: Boolean,
+    ): OperationResult<Unit> {
+      val channel = provideChannelFor(book.libraryType)
+      val first = channel.setFinished(book.id, finished)
+      if (first is OperationResult.Error) return first
+      if (finished) return first
+
+      val position = localCacheRepository.fetchPlayingItemProgress(book.id)?.currentTime ?: return first
+      val totalDuration = book.chapters.sumOf { it.duration }
+      if (position == 0.0 || totalDuration - position < FINISHED_THRESHOLD_S) return first
+
+      return channel.setCurrentTime(book.id, position)
     }
 
     suspend fun syncOfflineSessions(
@@ -388,10 +409,13 @@ class LissenMediaProvider
             provideChannelFor(libraryType)
               .fetchBook(bookId)
               .map { ChapterOrdering.canonical(it) }
-              .map { mergeLocalItemProgress(it) }
               .foldAsync(
-                onSuccess = { OperationResult.Success(it) },
-                onFailure = { error -> fetchCachedBook(bookId) ?: error },
+                onSuccess = { serverItem ->
+                  val merged = mergeLocalItemProgress(serverItem)
+                  if (serverItem.libraryType == LibraryType.LIBRARY) retryPendingFinished(serverItem, merged)
+                  OperationResult.Success(merged)
+                },
+                onFailure = { error -> fetchCachedBook(bookId) ?: OperationResult.Error(error.code, error.message) },
               )
           },
         )
@@ -609,25 +633,32 @@ class LissenMediaProvider
         """.trimIndent(),
       )
 
-      if (cachedProgress != null && channelProgress != null && detailedItem.libraryType == LibraryType.LIBRARY &&
-        cachedProgress.lastUpdate > channelProgress.lastUpdate &&
-        isDivergedManualMark(cachedProgress, channelProgress)
-      ) {
-        provideChannelFor(detailedItem.libraryType).setFinished(detailedItem.id, cachedProgress.isFinished)
-      }
-
       return detailedItem.copy(progress = updatedProgress)
     }
 
-    private fun isDivergedManualMark(
-      local: MediaProgress,
-      server: MediaProgress,
-    ): Boolean =
-      when {
-        local.isFinished && server.isFinished.not() -> local.currentTime == server.currentTime
-        local.isFinished.not() && server.isFinished -> local.currentTime == 0.0 && server.currentTime != 0.0
-        else -> false
+    private suspend fun retryPendingFinished(
+      serverItem: DetailedItem,
+      merged: DetailedItem,
+    ) {
+      try {
+        val pending = localCacheRepository.fetchPendingFinished(serverItem.id) ?: return
+        val local = localCacheRepository.fetchPlayingItemProgress(serverItem.id)
+        val serverProgress = serverItem.progress
+
+        if (serverProgress != null && local != null && serverProgress.lastUpdate > local.lastUpdate) {
+          localCacheRepository.clearPendingFinished(serverItem.id, pending)
+          return
+        }
+
+        if (exportFinished(merged, pending) is OperationResult.Success) {
+          localCacheRepository.clearPendingFinished(serverItem.id, pending)
+        }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        Timber.e(e, "Failed to retry a pending finished mark for ${serverItem.id}")
       }
+    }
 
     private inline fun <T> cacheOrChannel(
       local: () -> T,
@@ -650,5 +681,6 @@ class LissenMediaProvider
 
     private companion object {
       private const val FALLBACK_PROGRESS_TIMESTAMP = 946728000000L
+      private const val FINISHED_THRESHOLD_S = 10.0
     }
   }

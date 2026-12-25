@@ -183,6 +183,11 @@ abstract class AudiobookshelfChannel(
     finished: Boolean,
   ): OperationResult<Unit> = dataRepository.updateMediaProgress(itemId, finished)
 
+  override suspend fun setCurrentTime(
+    itemId: String,
+    currentTime: Double,
+  ): OperationResult<Unit> = dataRepository.updateMediaProgressCurrentTime(itemId, currentTime)
+
   override suspend fun fetchServerVersion(): OperationResult<String?> =
     dataRepository
       .fetchServerStatus()

@@ -495,3 +495,10 @@ val MIGRATION_25_26 =
       db.execSQL("CREATE INDEX IF NOT EXISTS index_book_playlists_playlistId ON book_playlists (playlistId)")
     }
   }
+
+val MIGRATION_26_27 =
+  object : Migration(26, 27) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+      db.execSQL("ALTER TABLE media_progress ADD COLUMN pendingFinished INTEGER")
+    }
+  }

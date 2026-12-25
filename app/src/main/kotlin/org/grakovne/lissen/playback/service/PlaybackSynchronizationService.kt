@@ -16,8 +16,6 @@ import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.common.RunningComponent
@@ -231,20 +229,17 @@ class PlaybackSynchronizationService
       serviceScope.launch { drainSyncs(currentItem) }
     }
 
-    private val syncMutex = Mutex()
-
     private suspend fun runSync() {
-      if (syncMutex.tryLock().not()) return
-      try {
-        runSyncLocked()
-      } finally {
-        syncMutex.unlock()
-      }
-    }
-
-    private suspend fun runSyncLocked() {
       val overallProgress = getProgress(exoPlayer) ?: return
       val currentItem = syncState.value.item ?: return
+
+      Timber.d("Trying to sync $overallProgress for ${currentItem.id}")
+
+      // before the guards below: a pause that lands on the very start still ends the listening stretch
+      listeningMark = accumulateListening(listeningMark, exoPlayer.isPlaying, SystemClock.elapsedRealtime())
+      // before the guards below: an early pause after play from the start must still report
+      if (exoPlayer.playWhenReady) syncState.update { it.engage() }
+
       if (syncState.value.markingFinished) return
       syncState.value.parkedPosition?.let { parked ->
         val current = currentPosition(currentItem)
@@ -254,13 +249,6 @@ class PlaybackSynchronizationService
         }
         if (current != null) syncState.update { it.unpark() }
       }
-
-      Timber.d("Trying to sync $overallProgress for ${currentItem.id}")
-
-      // before the return below: a pause that lands on the very start still ends the listening stretch
-      listeningMark = accumulateListening(listeningMark, exoPlayer.isPlaying, SystemClock.elapsedRealtime())
-      // before the return below: an early pause after play from the start must still report
-      if (exoPlayer.playWhenReady) syncState.update { it.engage() }
 
       if (overallProgress.currentTotalTime == 0.0) {
         Timber.d("Skipping sync for ${currentItem.id} due to playing doesn't started ")
@@ -296,33 +284,26 @@ class PlaybackSynchronizationService
       drainSyncs(currentItem)
     }
 
-    private val drainMutex = Mutex()
-
     /** Waits out a sync drain already in flight, so a caller can act on the server state after it. */
-    suspend fun awaitSyncIdle() =
-      syncMutex.withLock {
-        drainMutex.withLock {}
-      }
+    suspend fun awaitSyncIdle() = syncRunner.awaitIdle()
 
     private suspend fun drainSyncs(currentItem: DetailedItem) =
-      drainMutex.withLock {
-        withContext(ioDispatcher) {
-          syncRunner.drain { snapshot ->
-            val item = snapshot.itemOr(currentItem)
+      withContext(ioDispatcher) {
+        syncRunner.drain { snapshot ->
+          val item = snapshot.itemOr(currentItem)
 
-            when (item.id) {
-              currentItem.id -> {
-                try {
-                  performSync(item, snapshot)
-                } catch (e: Exception) {
-                  Timber.e(e, "Error during sync")
-                }
+          when (item.id) {
+            currentItem.id -> {
+              try {
+                performSync(item, snapshot)
+              } catch (e: Exception) {
+                Timber.e(e, "Error during sync")
               }
+            }
 
-              // the item was left before its report went out: a session opened for it would never close
-              else -> {
-                Timber.d("Dropping a report for ${item.id}: ${currentItem.id} is playing now")
-              }
+            // the item was left before its report went out: a session opened for it would never close
+            else -> {
+              Timber.d("Dropping a report for ${item.id}: ${currentItem.id} is playing now")
             }
           }
         }

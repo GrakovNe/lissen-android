@@ -1094,119 +1094,213 @@ class LissenMediaProviderTest {
     @Test
     fun `writes locally and exports to the channel on success`() =
       runBlocking {
-        coEvery { localCacheRepository.setFinished(any(), any()) } returns Unit
+        coEvery { localCacheRepository.setFinished(any(), any(), any()) } returns Unit
         coEvery { mediaChannel.setFinished("book-1", true) } returns OperationResult.Success(Unit)
 
         val result = provider.setFinished(detailedItem("book-1"), finished = true)
 
         assertInstanceOf(OperationResult.Success::class.java, result)
-        coVerify { localCacheRepository.setFinished(any(), true) }
+        coVerify { localCacheRepository.setFinished(any(), true, null) }
         coVerify { mediaChannel.setFinished("book-1", true) }
+        coVerify { localCacheRepository.clearPendingFinished("book-1", true) }
       }
 
     @Test
-    fun `keeps the local write when the export fails`() =
+    fun `keeps the local write and the pending mark when the export fails`() =
       runBlocking {
-        coEvery { localCacheRepository.setFinished(any(), any()) } returns Unit
+        coEvery { localCacheRepository.setFinished(any(), any(), any()) } returns Unit
         coEvery { mediaChannel.setFinished("book-1", true) } returns OperationResult.Error(OperationError.NetworkError)
 
         val result = provider.setFinished(detailedItem("book-1"), finished = true)
 
         assertInstanceOf(OperationResult.Error::class.java, result)
-        coVerify { localCacheRepository.setFinished(any(), true) }
+        coVerify { localCacheRepository.setFinished(any(), true, null) }
+        coVerify(exactly = 0) { localCacheRepository.clearPendingFinished(any(), any()) }
       }
 
     @Test
-    fun `fetchBook re-exports a diverged local finished state`() =
+    fun `unmarking exports the saved position after clearing the finished mark`() =
       runBlocking {
-        val remote =
-          detailedItem("book-1", chapters = listOf(chapter("c0", 0, 60.0))).copy(
-            progress = MediaProgress(currentTime = 30.0, isFinished = false, lastUpdate = 100L),
-            libraryType = LibraryType.LIBRARY,
+        coEvery { localCacheRepository.setFinished(any(), any(), any()) } returns Unit
+        coEvery { localCacheRepository.fetchPlayingItemProgress("book-1") } returns
+          MediaProgress(currentTime = 42.0, isFinished = false, lastUpdate = 200L)
+        coEvery { mediaChannel.setFinished("book-1", false) } returns OperationResult.Success(Unit)
+        coEvery { mediaChannel.setCurrentTime("book-1", 42.0) } returns OperationResult.Success(Unit)
+
+        val result =
+          provider.setFinished(
+            detailedItem("book-1", chapters = listOf(chapter("c0", 0, 120.0))),
+            finished = false,
+            currentTime = 42.0,
           )
+
+        assertInstanceOf(OperationResult.Success::class.java, result)
+        coVerify { localCacheRepository.setFinished(any(), false, 42.0) }
+        coVerifyOrder {
+          mediaChannel.setFinished("book-1", false)
+          mediaChannel.setCurrentTime("book-1", 42.0)
+        }
+        coVerify { localCacheRepository.clearPendingFinished("book-1", false) }
+      }
+
+    @Test
+    fun `unmarking near the end skips the position restore`() =
+      runBlocking {
+        coEvery { localCacheRepository.setFinished(any(), any(), any()) } returns Unit
+        coEvery { localCacheRepository.fetchPlayingItemProgress("book-1") } returns
+          MediaProgress(currentTime = 115.0, isFinished = false, lastUpdate = 200L)
+        coEvery { mediaChannel.setFinished("book-1", false) } returns OperationResult.Success(Unit)
+
+        provider.setFinished(
+          detailedItem("book-1", chapters = listOf(chapter("c0", 0, 120.0))),
+          finished = false,
+          currentTime = 115.0,
+        )
+
+        coVerify(exactly = 0) { mediaChannel.setCurrentTime(any(), any()) }
+      }
+
+    @Test
+    fun `a failed position restore keeps the pending mark until the retry succeeds`() =
+      runBlocking {
+        coEvery { localCacheRepository.setFinished(any(), any(), any()) } returns Unit
+        coEvery { localCacheRepository.fetchPlayingItemProgress("book-1") } returns
+          MediaProgress(currentTime = 42.0, isFinished = false, lastUpdate = 200L)
+        coEvery { mediaChannel.setFinished("book-1", false) } returns OperationResult.Success(Unit)
+        coEvery { mediaChannel.setCurrentTime("book-1", 42.0) } returns OperationResult.Error(OperationError.NetworkError)
+
+        val first =
+          provider.setFinished(detailedItem("book-1", chapters = listOf(chapter("c0", 0, 120.0))), finished = false, currentTime = 42.0)
+
+        assertInstanceOf(OperationResult.Error::class.java, first)
+        coVerify(exactly = 0) { localCacheRepository.clearPendingFinished(any(), any()) }
+
+        coEvery { mediaChannel.setCurrentTime("book-1", 42.0) } returns OperationResult.Success(Unit)
+        coEvery { localCacheRepository.fetchPendingFinished("book-1") } returns false
         every { preferences.isForceCache() } returns false
-        coEvery { mediaChannel.fetchBook("book-1") } returns OperationResult.Success(remote)
+        coEvery {
+          mediaChannel.fetchBook("book-1")
+        } returns
+          OperationResult.Success(
+            detailedItem("book-1", chapters = listOf(chapter("c0", 0, 120.0))).copy(
+              progress = MediaProgress(currentTime = 30.0, isFinished = true, lastUpdate = 100L),
+              libraryType = LibraryType.LIBRARY,
+            ),
+          )
+
+        provider.fetchBook("book-1")
+
+        coVerify { mediaChannel.setFinished("book-1", false) }
+        coVerify { localCacheRepository.clearPendingFinished("book-1", false) }
+      }
+
+    @Test
+    fun `fetchBook exports a pending mark when the server has no progress`() =
+      runBlocking {
+        every { preferences.isForceCache() } returns false
+        coEvery { mediaChannel.fetchBook("book-1") } returns
+          OperationResult.Success(
+            detailedItem("book-1", chapters = listOf(chapter("c0", 0, 120.0))).copy(
+              progress = null,
+              libraryType = LibraryType.LIBRARY,
+            ),
+          )
+        coEvery { localCacheRepository.fetchPlayingItemProgress("book-1") } returns
+          MediaProgress(currentTime = 0.0, isFinished = true, lastUpdate = 200L)
+        coEvery { localCacheRepository.fetchPendingFinished("book-1") } returns true
+        coEvery { mediaChannel.setFinished("book-1", true) } returns OperationResult.Success(Unit)
+
+        provider.fetchBook("book-1")
+
+        coVerify { mediaChannel.setFinished("book-1", true) }
+        coVerify { localCacheRepository.clearPendingFinished("book-1", true) }
+      }
+
+    @Test
+    fun `fetchBook drops a pending mark when the server progress is newer`() =
+      runBlocking {
+        every { preferences.isForceCache() } returns false
+        coEvery { mediaChannel.fetchBook("book-1") } returns
+          OperationResult.Success(
+            detailedItem("book-1", chapters = listOf(chapter("c0", 0, 120.0))).copy(
+              progress = MediaProgress(currentTime = 50.0, isFinished = false, lastUpdate = 300L),
+              libraryType = LibraryType.LIBRARY,
+            ),
+          )
         coEvery { localCacheRepository.fetchPlayingItemProgress("book-1") } returns
           MediaProgress(currentTime = 30.0, isFinished = true, lastUpdate = 200L)
+        coEvery { localCacheRepository.fetchPendingFinished("book-1") } returns true
+
+        val result = provider.fetchBook("book-1")
+
+        assertEquals(50.0, (result as OperationResult.Success).data.progress?.currentTime)
+        coVerify(exactly = 0) { mediaChannel.setFinished(any(), any()) }
+        coVerify(exactly = 0) { mediaChannel.setCurrentTime(any(), any()) }
+        coVerify { localCacheRepository.clearPendingFinished("book-1", true) }
+      }
+
+    @Test
+    fun `fetchBook exports a pending mark when the local state is newer`() =
+      runBlocking {
+        every { preferences.isForceCache() } returns false
+        coEvery { mediaChannel.fetchBook("book-1") } returns
+          OperationResult.Success(
+            detailedItem("book-1", chapters = listOf(chapter("c0", 0, 120.0))).copy(
+              progress = MediaProgress(currentTime = 30.0, isFinished = false, lastUpdate = 100L),
+              libraryType = LibraryType.LIBRARY,
+            ),
+          )
+        coEvery { localCacheRepository.fetchPlayingItemProgress("book-1") } returns
+          MediaProgress(currentTime = 30.0, isFinished = true, lastUpdate = 200L)
+        coEvery { localCacheRepository.fetchPendingFinished("book-1") } returns true
         coEvery { mediaChannel.setFinished("book-1", true) } returns OperationResult.Success(Unit)
 
         val result = provider.fetchBook("book-1")
 
         assertEquals(true, (result as OperationResult.Success).data.progress?.isFinished)
         coVerify { mediaChannel.setFinished("book-1", true) }
+        coVerify { localCacheRepository.clearPendingFinished("book-1", true) }
       }
 
     @Test
-    fun `fetchBook does not re-export when local and server agree`() =
+    fun `fetchBook does not export without a pending mark`() =
       runBlocking {
-        val remote =
-          detailedItem("book-1", chapters = listOf(chapter("c0", 0, 60.0))).copy(
-            progress = MediaProgress(currentTime = 30.0, isFinished = true, lastUpdate = 100L),
-            libraryType = LibraryType.LIBRARY,
-          )
         every { preferences.isForceCache() } returns false
-        coEvery { mediaChannel.fetchBook("book-1") } returns OperationResult.Success(remote)
+        coEvery { mediaChannel.fetchBook("book-1") } returns
+          OperationResult.Success(
+            detailedItem("book-1", chapters = listOf(chapter("c0", 0, 120.0))).copy(
+              progress = MediaProgress(currentTime = 30.0, isFinished = true, lastUpdate = 100L),
+              libraryType = LibraryType.LIBRARY,
+            ),
+          )
         coEvery { localCacheRepository.fetchPlayingItemProgress("book-1") } returns
           MediaProgress(currentTime = 30.0, isFinished = true, lastUpdate = 200L)
+        coEvery { localCacheRepository.fetchPendingFinished("book-1") } returns null
 
         provider.fetchBook("book-1")
 
         coVerify(exactly = 0) { mediaChannel.setFinished(any(), any()) }
+        coVerify(exactly = 0) { mediaChannel.setCurrentTime(any(), any()) }
       }
 
     @Test
-    fun `fetchBook does not re-export when positions differ`() =
+    fun `withLatestProgress and fetchBookFromServer do not export a pending mark`() =
       runBlocking {
-        val remote =
-          detailedItem("book-1", chapters = listOf(chapter("c0", 0, 60.0))).copy(
+        val item =
+          detailedItem("book-1", chapters = listOf(chapter("c0", 0, 120.0))).copy(
             progress = MediaProgress(currentTime = 30.0, isFinished = false, lastUpdate = 100L),
             libraryType = LibraryType.LIBRARY,
           )
-        every { preferences.isForceCache() } returns false
-        coEvery { mediaChannel.fetchBook("book-1") } returns OperationResult.Success(remote)
         coEvery { localCacheRepository.fetchPlayingItemProgress("book-1") } returns
-          MediaProgress(currentTime = 31.0, isFinished = true, lastUpdate = 200L)
+          MediaProgress(currentTime = 30.0, isFinished = true, lastUpdate = 200L)
+        coEvery { mediaChannel.fetchBook("book-1") } returns OperationResult.Success(item)
 
-        provider.fetchBook("book-1")
+        provider.withLatestProgress(item)
+        provider.fetchBookFromServer("book-1")
 
         coVerify(exactly = 0) { mediaChannel.setFinished(any(), any()) }
-      }
-
-    @Test
-    fun `fetchBook re-exports a diverged local unmark`() =
-      runBlocking {
-        val remote =
-          detailedItem("book-1", chapters = listOf(chapter("c0", 0, 60.0))).copy(
-            progress = MediaProgress(currentTime = 30.0, isFinished = true, lastUpdate = 100L),
-            libraryType = LibraryType.LIBRARY,
-          )
-        every { preferences.isForceCache() } returns false
-        coEvery { mediaChannel.fetchBook("book-1") } returns OperationResult.Success(remote)
-        coEvery { localCacheRepository.fetchPlayingItemProgress("book-1") } returns
-          MediaProgress(currentTime = 0.0, isFinished = false, lastUpdate = 200L)
-        coEvery { mediaChannel.setFinished("book-1", false) } returns OperationResult.Success(Unit)
-
-        provider.fetchBook("book-1")
-
-        coVerify { mediaChannel.setFinished("book-1", false) }
-      }
-
-    @Test
-    fun `fetchBook does not re-export a server mark the local sync has not caught up with`() =
-      runBlocking {
-        val remote =
-          detailedItem("book-1", chapters = listOf(chapter("c0", 0, 60.0))).copy(
-            progress = MediaProgress(currentTime = 30.0, isFinished = true, lastUpdate = 100L),
-            libraryType = LibraryType.LIBRARY,
-          )
-        every { preferences.isForceCache() } returns false
-        coEvery { mediaChannel.fetchBook("book-1") } returns OperationResult.Success(remote)
-        coEvery { localCacheRepository.fetchPlayingItemProgress("book-1") } returns
-          MediaProgress(currentTime = 30.0, isFinished = false, lastUpdate = 200L)
-
-        provider.fetchBook("book-1")
-
-        coVerify(exactly = 0) { mediaChannel.setFinished(any(), any()) }
+        coVerify(exactly = 0) { mediaChannel.setCurrentTime(any(), any()) }
+        coVerify(exactly = 0) { localCacheRepository.fetchPendingFinished(any()) }
       }
 
     @Test

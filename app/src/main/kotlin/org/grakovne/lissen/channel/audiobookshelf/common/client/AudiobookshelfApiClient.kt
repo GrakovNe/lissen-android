@@ -2,6 +2,7 @@ package org.grakovne.lissen.channel.audiobookshelf.common.client
 
 import okhttp3.ResponseBody
 import org.grakovne.lissen.channel.audiobookshelf.common.api.Cacheable
+import org.grakovne.lissen.channel.audiobookshelf.common.model.CurrentTimeProgressRequest
 import org.grakovne.lissen.channel.audiobookshelf.common.model.FinishedProgressRequest
 import org.grakovne.lissen.channel.audiobookshelf.common.model.MediaProgressResponse
 import org.grakovne.lissen.channel.audiobookshelf.common.model.bookmark.BookmarkRequest
@@ -74,6 +75,12 @@ interface AudiobookshelfApiClient {
   suspend fun updateMediaProgress(
     @Path("itemId") itemId: String,
     @Body request: FinishedProgressRequest,
+  ): Response<Unit>
+
+  @PATCH("api/me/progress/{itemId}")
+  suspend fun updateMediaProgressCurrentTime(
+    @Path("itemId") itemId: String,
+    @Body request: CurrentTimeProgressRequest,
   ): Response<Unit>
 
   @GET("status")

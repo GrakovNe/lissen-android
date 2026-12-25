@@ -176,6 +176,7 @@ data class MediaProgressEntity(
   val currentTime: Double,
   val isFinished: Boolean,
   val lastUpdate: Long,
+  val pendingFinished: Boolean? = null,
 ) : Serializable
 
 @Keep

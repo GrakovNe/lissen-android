@@ -28,7 +28,7 @@ import org.grakovne.lissen.content.cache.persistent.entity.OfflineSessionEntity
     CachedBookmarkEntity::class,
     OfflineSessionEntity::class,
   ],
-  version = 26,
+  version = 27,
   exportSchema = true,
 )
 abstract class LocalCacheStorage : RoomDatabase() {

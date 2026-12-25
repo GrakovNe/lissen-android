@@ -10,6 +10,7 @@ import okhttp3.ResponseBody
 import okio.Buffer
 import okio.buffer
 import okio.sink
+import org.grakovne.lissen.channel.audiobookshelf.common.model.CurrentTimeProgressRequest
 import org.grakovne.lissen.channel.audiobookshelf.common.model.FinishedProgressRequest
 import org.grakovne.lissen.channel.audiobookshelf.common.model.MediaProgressResponse
 import org.grakovne.lissen.channel.audiobookshelf.common.model.bookmark.BookmarkRequest
@@ -244,12 +245,13 @@ class AudioBookshelfRepository
         }
 
     suspend fun dropBookmark(bookmark: Bookmark): OperationResult<Unit> =
-      audioBookShelfApiService.makeRequest {
-        it.dropBookmarks(
-          libraryItemId = bookmark.libraryItemId,
-          totalTime = bookmark.totalPosition.toInt(),
-        )
-      }
+      audioBookShelfApiService
+        .makeRequest {
+          it.dropBookmarks(
+            libraryItemId = bookmark.libraryItemId,
+            totalTime = bookmark.totalPosition.toInt(),
+          )
+        }
 
     suspend fun fetchServerStatus(): OperationResult<ServerStatusResponse> =
       audioBookShelfApiService.makeRequest {
@@ -278,6 +280,17 @@ class AudioBookshelfRepository
         it.updateMediaProgress(
           itemId = itemId,
           request = FinishedProgressRequest(finished),
+        )
+      }
+
+    suspend fun updateMediaProgressCurrentTime(
+      itemId: String,
+      currentTime: Double,
+    ): OperationResult<Unit> =
+      audioBookShelfApiService.makeRequest {
+        it.updateMediaProgressCurrentTime(
+          itemId = itemId,
+          request = CurrentTimeProgressRequest(currentTime),
         )
       }
 

@@ -156,6 +156,7 @@ interface CachedBookDao {
             currentTime = progress.currentTime,
             isFinished = progress.isFinished,
             lastUpdate = progress.lastUpdate,
+            pendingFinished = fetchMediaProgress(book.id)?.pendingFinished,
           )
         }
 
@@ -312,6 +313,12 @@ interface CachedBookDao {
 
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun upsertMediaProgress(progress: MediaProgressEntity)
+
+  @Query("UPDATE media_progress SET pendingFinished = NULL WHERE bookId = :bookId AND pendingFinished = :expected")
+  suspend fun clearPendingFinished(
+    bookId: String,
+    expected: Boolean,
+  )
 
   @Transaction
   @Query("SELECT * FROM media_progress WHERE bookId = :bookId")

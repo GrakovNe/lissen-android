@@ -462,6 +462,38 @@ class LocalCacheStorageMigrationTest {
   }
 
   @Test
+  fun migrate26To27_addsNullablePendingFinished_andKeepsExistingRows() {
+    helper.createDatabase(TEST_DB, 26).use { db ->
+      db.execSQL(
+        """
+        INSERT INTO detailed_books (id, title, duration, createdAt, updatedAt)
+        VALUES ('book-1', 'Dune', 0, 0, 0)
+        """.trimIndent(),
+      )
+      db.execSQL(
+        """
+        INSERT INTO media_progress (bookId, currentTime, isFinished, lastUpdate)
+        VALUES ('book-1', 42.0, 0, 7)
+        """.trimIndent(),
+      )
+    }
+
+    val db = helper.runMigrationsAndValidate(TEST_DB, 27, true, MIGRATION_26_27)
+
+    db.query("SELECT currentTime, pendingFinished FROM media_progress WHERE bookId = 'book-1'").use { cursor ->
+      assertTrue(cursor.moveToFirst())
+      assertEquals(42.0, cursor.getDouble(cursor.getColumnIndexOrThrow("currentTime")), 0.0)
+      assertTrue(cursor.isNull(cursor.getColumnIndexOrThrow("pendingFinished")))
+    }
+
+    db.execSQL("UPDATE media_progress SET pendingFinished = 1 WHERE bookId = 'book-1'")
+    db.query("SELECT pendingFinished FROM media_progress WHERE bookId = 'book-1'").use { cursor ->
+      assertTrue(cursor.moveToFirst())
+      assertEquals(1, cursor.getInt(cursor.getColumnIndexOrThrow("pendingFinished")))
+    }
+  }
+
+  @Test
   fun migrate20To21_createsLibraryAndSeriesIndexes_usedByQueries() {
     helper.createDatabase(TEST_DB, 20).close()
 
