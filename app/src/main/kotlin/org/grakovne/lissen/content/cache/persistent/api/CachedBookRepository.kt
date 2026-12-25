@@ -23,6 +23,7 @@ import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.LibraryEntry
 import org.grakovne.lissen.domain.LibraryType
+import org.grakovne.lissen.domain.MediaProgress
 import org.grakovne.lissen.domain.PagedItems
 import org.grakovne.lissen.domain.PlaybackProgress
 import org.grakovne.lissen.domain.PlayingChapter
@@ -601,9 +602,24 @@ class CachedBookRepository
         .map { it.bookId }
         .toSet()
 
+    suspend fun adoptProgress(
+      bookId: String,
+      progress: MediaProgress,
+    ) = bookDao.adoptMediaProgress(
+      MediaProgressEntity(
+        bookId = bookId,
+        currentTime = progress.currentTime,
+        isFinished = progress.isFinished,
+        lastUpdate = progress.lastUpdate,
+      ),
+    )
+
+    suspend fun clearFinished(bookId: String) = bookDao.clearFinished(bookId)
+
     suspend fun syncProgress(
       playingItem: DetailedItem,
       progress: PlaybackProgress,
+      markedFinished: Boolean = false,
     ) {
       val totalDuration = playingItem.chapters.sumOf { it.duration }
       val canonicalTime = ChapterOrdering.toCanonicalPosition(playingItem, progress.currentTotalTime)
@@ -612,7 +628,7 @@ class CachedBookRepository
         MediaProgressEntity(
           bookId = playingItem.id,
           currentTime = canonicalTime,
-          isFinished = progress.currentTotalTime >= totalDuration - FINISHED_POSITION_EPSILON,
+          isFinished = markedFinished || progress.currentTotalTime >= totalDuration - FINISHED_POSITION_EPSILON,
           lastUpdate = Instant.now().toEpochMilli(),
         )
 

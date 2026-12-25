@@ -321,6 +321,18 @@ interface CachedBookDao {
   @Query("SELECT * FROM media_progress WHERE bookId IN (:bookIds)")
   suspend fun fetchMediaProgress(bookIds: List<String>): List<MediaProgressEntity>
 
+  /** A book never played here gets a row only for its finished mark. */
+  @Transaction
+  suspend fun adoptMediaProgress(progress: MediaProgressEntity) {
+    val stored = fetchMediaProgress(progress.bookId)
+    val outdated = stored?.let { it.lastUpdate < progress.lastUpdate } ?: progress.isFinished
+
+    if (outdated) upsertMediaProgress(progress)
+  }
+
+  @Query("UPDATE media_progress SET isFinished = 0 WHERE bookId = :bookId")
+  suspend fun clearFinished(bookId: String)
+
   @Delete
   suspend fun deleteBook(book: BookEntity)
 

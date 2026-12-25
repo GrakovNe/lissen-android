@@ -8,14 +8,18 @@ import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.common.effectiveIn
 import org.grakovne.lissen.content.cache.persistent.api.CachedBookRepository
 import org.grakovne.lissen.content.cache.persistent.api.CachedBookmarkRepository
+import org.grakovne.lissen.content.cache.persistent.api.CachedFinishedMarkRepository
 import org.grakovne.lissen.content.cache.persistent.api.CachedLibraryRepository
 import org.grakovne.lissen.content.cache.persistent.api.OfflineSessionRepository
 import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.Bookmark
 import org.grakovne.lissen.domain.DetailedItem
+import org.grakovne.lissen.domain.FinishedMark
+import org.grakovne.lissen.domain.FinishedMarkSyncState
 import org.grakovne.lissen.domain.Library
 import org.grakovne.lissen.domain.LibraryEntry
 import org.grakovne.lissen.domain.LibraryType
+import org.grakovne.lissen.domain.MediaProgress
 import org.grakovne.lissen.domain.PagedItems
 import org.grakovne.lissen.domain.PlaybackProgress
 import org.grakovne.lissen.domain.RecentBook
@@ -31,6 +35,7 @@ class LocalCacheRepository
     private val cachedBookRepository: CachedBookRepository,
     private val cachedLibraryRepository: CachedLibraryRepository,
     private val cachedBookmarkRepository: CachedBookmarkRepository,
+    private val cachedFinishedMarkRepository: CachedFinishedMarkRepository,
     private val offlineSessionRepository: OfflineSessionRepository,
   ) {
     fun provideFileUri(
@@ -45,7 +50,10 @@ class LocalCacheRepository
       detailedItem: DetailedItem,
       progress: PlaybackProgress,
     ): OperationResult<Unit> {
-      cachedBookRepository.syncProgress(detailedItem, progress)
+      val mark = cachedFinishedMarkRepository.fetchMark(detailedItem.id)
+      val markedFinished = mark != null && mark.syncState != FinishedMarkSyncState.PENDING_DELETE
+
+      cachedBookRepository.syncProgress(detailedItem, progress, markedFinished)
       return OperationResult.Success(Unit)
     }
 
@@ -292,4 +300,53 @@ class LocalCacheRepository
     ) {
       cachedBookmarkRepository.deleteBookmark(libraryItemId, totalPosition)
     }
+
+    fun finishedFlow(libraryItemId: String) = cachedFinishedMarkRepository.finishedFlow(libraryItemId)
+
+    suspend fun fetchFinishedMark(libraryItemId: String) = cachedFinishedMarkRepository.fetchMark(libraryItemId)
+
+    suspend fun fetchPendingFinishedMarks() = cachedFinishedMarkRepository.fetchPendingIds()
+
+    suspend fun setFinished(
+      detailedItem: DetailedItem,
+      finished: Boolean,
+      totalPosition: Double,
+    ) {
+      cachedFinishedMarkRepository.upsertMark(
+        FinishedMark(
+          libraryItemId = detailedItem.id,
+          duration = detailedItem.chapters.sumOf { it.duration },
+          syncState =
+            when (finished) {
+              true -> FinishedMarkSyncState.PENDING_CREATE
+              false -> FinishedMarkSyncState.PENDING_DELETE
+            },
+        ),
+      )
+
+      syncProgress(detailedItem, PlaybackProgress(currentTotalTime = totalPosition, currentChapterTime = 0.0))
+    }
+
+    suspend fun updateFinishedMark(
+      libraryItemId: String,
+      from: FinishedMarkSyncState,
+      to: FinishedMarkSyncState,
+    ) = cachedFinishedMarkRepository.updateSyncState(libraryItemId = libraryItemId, from = from, to = to)
+
+    /** A mark that has left [syncState] meanwhile is a newer decision, and it stays. */
+    suspend fun dropFinishedMark(
+      libraryItemId: String,
+      syncState: FinishedMarkSyncState,
+    ) {
+      if (cachedFinishedMarkRepository.deleteMark(libraryItemId, syncState)) {
+        cachedBookRepository.clearFinished(libraryItemId)
+      }
+    }
+
+    suspend fun dropAllFinishedMarks() = cachedFinishedMarkRepository.dropAll()
+
+    suspend fun adoptProgress(
+      libraryItemId: String,
+      progress: MediaProgress,
+    ) = cachedBookRepository.adoptProgress(libraryItemId, progress)
   }

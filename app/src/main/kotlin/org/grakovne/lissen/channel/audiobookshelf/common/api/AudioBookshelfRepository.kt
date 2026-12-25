@@ -11,6 +11,7 @@ import okio.Buffer
 import okio.buffer
 import okio.sink
 import org.grakovne.lissen.channel.audiobookshelf.common.model.MediaProgressResponse
+import org.grakovne.lissen.channel.audiobookshelf.common.model.MediaProgressUpdateRequest
 import org.grakovne.lissen.channel.audiobookshelf.common.model.bookmark.BookmarkRequest
 import org.grakovne.lissen.channel.audiobookshelf.common.model.bookmark.BookmarksItemResponse
 import org.grakovne.lissen.channel.audiobookshelf.common.model.bookmark.BookmarksResponse
@@ -267,6 +268,17 @@ class AudioBookshelfRepository
       audioBookShelfApiService.makeRequest {
         it.fetchLibraryItemProgress(
           itemId = itemId,
+        )
+      }
+
+    suspend fun updateLibraryItemProgress(
+      itemId: String,
+      request: MediaProgressUpdateRequest,
+    ): OperationResult<Unit> =
+      audioBookShelfApiService.makeRequest {
+        it.updateLibraryItemProgress(
+          itemId = itemId,
+          request = request,
         )
       }
 

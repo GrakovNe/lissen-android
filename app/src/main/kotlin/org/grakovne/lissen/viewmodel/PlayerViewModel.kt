@@ -86,6 +86,19 @@ class PlayerViewModel
 
     val bookmarks: StateFlow<List<Bookmark>> = mediaRepository.bookmarks
 
+    val markedFinished: StateFlow<Boolean> =
+      mediaRepository.markedFinished
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun setFinished(finished: Boolean) {
+      Timber.d("User action: setFinished $finished for ${book.value?.id}")
+      viewModelScope.launch { mediaRepository.setFinished(finished) }
+    }
+
+    fun updateFinished() {
+      viewModelScope.launch { mediaRepository.updateFinished() }
+    }
+
     fun createBookmark(title: String? = null) {
       Timber.d("User action: createBookmark at position=${totalPosition.value.toInt()}s")
       viewModelScope.launch {

@@ -145,6 +145,7 @@
     <string name="episode_ordering_descending">По убыванию</string>
     <string name="player_settings_auto_skip">Автопропуск</string>
     <string name="player_settings_skip_disabled">Отключён</string>
+    <string name="player_settings_mark_finished">Отметить книгу прослушанной</string>
     <string name="player_settings_intro_value">В начале %1$s</string>
     <string name="player_settings_outro_value">В конце %1$s</string>
     <string name="downloads_menu_download_book">Скачать</string>

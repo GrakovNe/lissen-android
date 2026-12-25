@@ -1,0 +1,49 @@
+package org.grakovne.lissen.content.cache.persistent.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+import org.grakovne.lissen.content.cache.persistent.entity.CachedFinishedMarkEntity
+import org.grakovne.lissen.domain.FinishedMarkSyncState
+
+@Dao
+interface CachedFinishedMarkDao {
+  @Query("SELECT * FROM cached_finished_mark WHERE libraryItemId = :libraryItemId")
+  suspend fun fetchByLibraryItemId(libraryItemId: String): CachedFinishedMarkEntity?
+
+  @Query("SELECT libraryItemId FROM cached_finished_mark WHERE syncState != 'SYNCED'")
+  suspend fun fetchPendingIds(): List<String>
+
+  /** The user's mark decides; without one, the latest known progress does. */
+  @Query(
+    """
+    SELECT COALESCE(
+      (SELECT syncState != 'PENDING_DELETE' FROM cached_finished_mark WHERE libraryItemId = :libraryItemId),
+      (SELECT isFinished FROM media_progress WHERE bookId = :libraryItemId),
+      0
+    )
+    """,
+  )
+  fun finishedFlow(libraryItemId: String): Flow<Boolean>
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun upsert(mark: CachedFinishedMarkEntity)
+
+  @Query("UPDATE cached_finished_mark SET syncState = :to WHERE libraryItemId = :libraryItemId AND syncState = :from")
+  suspend fun updateSyncState(
+    libraryItemId: String,
+    from: FinishedMarkSyncState,
+    to: FinishedMarkSyncState,
+  )
+
+  @Query("DELETE FROM cached_finished_mark WHERE libraryItemId = :libraryItemId AND syncState = :syncState")
+  suspend fun delete(
+    libraryItemId: String,
+    syncState: FinishedMarkSyncState,
+  ): Int
+
+  @Query("DELETE FROM cached_finished_mark")
+  suspend fun deleteAll()
+}

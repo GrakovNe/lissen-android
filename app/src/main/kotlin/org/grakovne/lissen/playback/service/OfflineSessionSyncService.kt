@@ -25,7 +25,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
 
-/** Uploads completed offline playback sessions while the device is online and logged in. */
+/** Uploads completed offline playback sessions and pending finished marks while the device is online and logged in. */
 @Singleton
 class OfflineSessionSyncService
   @Inject
@@ -70,7 +70,11 @@ class OfflineSessionSyncService
     }
 
     /** For a logout: there is no account left to upload the rows to. */
-    fun dropAllSessions(): Job = scope.launch { offlineSessions.dropAll() }
+    fun dropAllSessions(): Job =
+      scope.launch {
+        offlineSessions.dropAll()
+        mediaProvider.dropFinishedMarks()
+      }
 
     /** Retries are limited by connectivity, not by count: losing the network cancels this. */
     private suspend fun retryUntilSettled() {
@@ -83,7 +87,11 @@ class OfflineSessionSyncService
 
     private suspend fun attemptUpload(): Boolean =
       try {
-        uploadOnce(excluding = syncState.value.localSession?.sessionId)
+        // the marks follow the sessions, which drop them on the server
+        val sessionsPending = uploadOnce(excluding = syncState.value.localSession?.sessionId)
+        val marksPending = mediaProvider.uploadFinishedMarks().any { it.isTransient() }
+
+        sessionsPending || marksPending
       } catch (cancelled: CancellationException) {
         throw cancelled
       } catch (error: Exception) {
