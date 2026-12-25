@@ -56,7 +56,7 @@ class LocalCacheRepository
       val finished = cachedBookRepository.syncProgress(detailedItem, progress, markedFinished)
 
       // the book has been listened to the end since its mark was dropped
-      if (finished) cachedFinishedMarkRepository.deleteMark(detailedItem.id, FinishedMarkSyncState.PENDING_DELETE)
+      if (finished && !markedFinished) cachedFinishedMarkRepository.deleteMark(detailedItem.id, FinishedMarkSyncState.PENDING_DELETE)
       return OperationResult.Success(Unit)
     }
 

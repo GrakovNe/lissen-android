@@ -609,6 +609,18 @@ class LocalCacheRepositoryTest {
       }
 
     @Test
+    fun `a mark dropped while a sync is being stored is kept`() =
+      runBlocking {
+        coEvery { cachedFinishedMarkRepository.fetchMark("book") } returns
+          FinishedMark("book", currentTime = 5.0, duration = 100.0, syncState = FinishedMarkSyncState.SYNCED)
+        coEvery { cachedBookRepository.syncProgress(item, progress, any()) } returns true
+
+        repository.syncProgress(item, progress)
+
+        coVerify(exactly = 0) { cachedFinishedMarkRepository.deleteMark(any(), any()) }
+      }
+
+    @Test
     fun `a book without progress on the server is not finished`() =
       runBlocking {
         repository.adoptProgress("book", null)
