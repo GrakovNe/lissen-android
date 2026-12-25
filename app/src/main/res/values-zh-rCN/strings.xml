@@ -297,4 +297,14 @@
     <string name="library_view_grid">网格</string>
     <string name="library_view_list">列表</string>
     <string name="library_grid_collapse">收起</string>
+    <string name="timer_option_after_next_chapter">下一章节结束时</string>
+    <string name="timer_option_after_next_episode">下一集结束时</string>
+    <plurals name="timer_option_after_chapters">
+        <item quantity="one">Efter %d kapitel</item>
+        <item quantity="other">%d 章后</item>
+    </plurals>
+    <plurals name="timer_option_after_episodes">
+        <item quantity="one">Efter %d avsnitt</item>
+        <item quantity="other">%d 集后</item>
+    </plurals>
 </resources>
