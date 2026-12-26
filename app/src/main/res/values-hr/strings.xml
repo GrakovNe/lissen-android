@@ -44,8 +44,8 @@
     <string name="custom_headers_title">Prilagođena zaglavlja</string>
     <string name="library_screen_podcast_title">Podcasti</string>
     <string name="settings_screen_server_version">Verzija poslužitelja</string>
-    <string name="timer_option_after_current_chapter">Kada završi poglavlje</string>
-    <string name="timer_option_after_current_episode">Kada završi epizoda</string>
+    <string name="timer_option_after_current_chapter">Na kraju poglavlja</string>
+    <string name="timer_option_after_current_episode">Na kraju epizode</string>
     <plurals name="timer_option_after_time">
         <item quantity="one">%d minuta</item>
         <item quantity="few">%d minute</item>
@@ -313,4 +313,17 @@
     <string name="library_view_list">Popis</string>
     <string name="library_grid_collapse">Sažmi</string>
     <string name="library_view_title">Prikaži knjižnicu kao</string>
+    <string name="timer_option_after_next_chapter">Na kraju sljedećeg poglavlja</string>
+    <string name="timer_option_after_next_episode">Na kraju sljedeće epizode</string>
+    <plurals name="timer_option_after_chapters">
+        <item quantity="one">Nakon %d poglavlja</item>
+        <item quantity="few">Nakon %d poglavlja</item>
+        <item quantity="other">Nakon %d poglavlja</item>
+    </plurals>
+    <plurals name="timer_option_after_episodes">
+        <item quantity="one">Nakon %d epizode</item>
+        <item quantity="few">Nakon %d epizode</item>
+        <item quantity="other">Nakon %d epizoda</item>
+    </plurals>
+    <string name="player_settings_mark_finished">Označi kao završeno</string>
 </resources>
