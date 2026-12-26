@@ -28,16 +28,16 @@ class AudiobookshelfHostProvider
     fun provideHost(): Host? {
       val external = externalHost() ?: return null
 
-      return decidedHost(probeKey()) ?: external
+      return decidedHost(probeKey(external)) ?: external
     }
 
     suspend fun resolveHost(): Host? {
       val external = externalHost() ?: return null
 
-      decidedHost(probeKey())?.let { return it }
+      decidedHost(probeKey(external))?.let { return it }
 
       return probing.withLock {
-        val key = probeKey()
+        val key = probeKey(external)
 
         decidedHost(key)
           ?: probe(external).also { decision = Decision(key, it) }
@@ -49,7 +49,7 @@ class AudiobookshelfHostProvider
       val external = externalHost() ?: return null
 
       return probing.withLock {
-        val key = probeKey()
+        val key = probeKey(external)
 
         probe(external).also { decision = Decision(key, it) }
       }
@@ -78,8 +78,9 @@ class AudiobookshelfHostProvider
         ?: external
     }
 
-    private fun probeKey() =
+    private fun probeKey(external: Host) =
       ProbeKey(
+        external = external.url,
         networkGeneration = networkService.getNetworkGeneration(),
         routes = connection.getLocalUrls().map { it.route }.toSet(),
       )
@@ -92,6 +93,7 @@ class AudiobookshelfHostProvider
     )
 
     private data class ProbeKey(
+      val external: String,
       val networkGeneration: Long,
       val routes: Set<String>,
     )
