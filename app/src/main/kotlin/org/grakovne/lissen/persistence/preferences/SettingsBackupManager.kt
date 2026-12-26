@@ -33,7 +33,6 @@ class SettingsBackupManager
         rewindOnPause = playback.getRewindOnPause(),
         equalizer = playback.getEqualizer(),
         audioFocusLossPolicy = playback.getAudioFocusLossPolicy().name,
-        softwareCodecsEnabled = playback.getSoftwareCodecsEnabled(),
         hideCompleted = library.getHideCompleted(),
         libraryViewSettings = library.getLibraryViewSettings(),
         libraryGrouping = library.getLibraryGrouping(library.activeLibraryId()).name,
@@ -74,7 +73,6 @@ class SettingsBackupManager
         ?.let { runCatching { AudioFocusLossPolicy.valueOf(it) }.getOrNull() }
         ?.let { playback.saveAudioFocusLossPolicy(it) }
 
-      backup.softwareCodecsEnabled?.let { playback.saveSoftwareCodecsEnabled(it) }
       backup.hideCompleted?.let { library.saveHideCompleted(it) }
       backup.libraryViewSettings?.let { library.saveLibraryViewSettings(it) }
 

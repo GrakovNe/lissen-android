@@ -120,8 +120,6 @@
     <string name="settings_screen_advanced_preferences_description">Diaqnostika, jurnalların qeydiyyatı və digər seçimlər</string>
     <string name="settings_screen_crash_report_title">Xəta hesabatları</string>
     <string name="settings_screen_crash_report_description">Tətbiq çökdükdə hesabat göndərin</string>
-    <string name="settings_screen_software_codecs_enabled_title">Proqram təminatı ilə dekodlamanı məcbur et</string>
-    <string name="settings_screen_software_codecs_enabled_description">Audio oxutma üçün proqram kodeklərindən istifadə edin</string>
     <string name="settings_download_automatically_title">Avtomatik endir</string>
     <string name="download_settings_title">Endirmələr</string>
     <string name="download_settings_description">Endirmələri təyin edin və məzmunu idarə edin</string>
@@ -141,8 +139,6 @@
     <string name="settings_screen_delay_autodownload_description">Endirməyə başlamazdan əvvəl qısa müddət gözləyin</string>
     <string name="settings_screen_bypass_ssl_title">SSL yoxlamasını söndür</string>
     <string name="settings_screen_bypass_ssl_hint">İstənilən sertifikatlı serverlərə qoşulun</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_title">Yeni kodeklərdən istifadə etməyə başlamaq üçün tətbiqi yenidən başladın</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_cta">Yenidən başlat</string>
     <string name="bookmarks_create_bookmark">Əlfəcin yarat</string>
     <string name="bookmarks_title">Əlfəcinlər</string>
     <string name="hide_completed_items">Bitənləri gizlət</string>

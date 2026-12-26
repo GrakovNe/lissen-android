@@ -122,8 +122,6 @@
     <string name="settings_screen_advanced_preferences_description">Diagnostikk, logger og andre alternativer</string>
     <string name="settings_screen_crash_report_title">Feilrapportering</string>
     <string name="settings_screen_crash_report_description">Send rapporter hvis appen krasjer</string>
-    <string name="settings_screen_software_codecs_enabled_title">Tving programvaren til å dekode</string>
-    <string name="settings_screen_software_codecs_enabled_description">Bruk programvarekodeker for lydavspilling</string>
     <string name="settings_download_automatically_title">Last ned automatisk</string>
     <string name="download_settings_title">Nedlastingar</string>
     <string name="download_settings_description">Nedlastingar og innhaldsadministrasjon</string>
@@ -143,8 +141,6 @@
     <string name="settings_screen_delay_autodownload_description">Vent et øyeblikk før du starter nedlastingen</string>
     <string name="settings_screen_bypass_ssl_title">Deaktiver SSL-verifisering</string>
     <string name="settings_screen_bypass_ssl_hint">Koble til servere med hvilket som helst sertifikat</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_title">Start appen på nytt for å begynne å bruke de nye kodekene</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_cta">Start på nytt</string>
     <string name="codes_not_supported_warning_toast">Lydformatet støttes ikke</string>
     <string name="bookmarks_create_bookmark">Lag et bokmerke</string>
     <string name="bookmarks_title">Bokmerker</string>

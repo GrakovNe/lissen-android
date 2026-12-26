@@ -23,7 +23,6 @@ data class SettingsBackup(
   val rewindOnPause: RewindOnPauseSettings? = null,
   val equalizer: EqualizerSettings? = null,
   val audioFocusLossPolicy: String? = null,
-  val softwareCodecsEnabled: Boolean? = null,
   val hideCompleted: Boolean? = null,
   val libraryViewSettings: LibraryViewSettings? = null,
   val libraryGrouping: String? = null,

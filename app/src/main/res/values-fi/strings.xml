@@ -122,8 +122,6 @@
     <string name="settings_screen_advanced_preferences_description">Diagnostiikka, lokit ja muut asetukset</string>
     <string name="settings_screen_crash_report_title">Raportoi virhe</string>
     <string name="settings_screen_crash_report_description">Lähetä raportteja sovelluksen kaatuessa</string>
-    <string name="settings_screen_software_codecs_enabled_title">Pakota ohjelmistodekoodaus</string>
-    <string name="settings_screen_software_codecs_enabled_description">Käytä ohjelmistokoodekkeja äänelle</string>
     <string name="settings_download_automatically_title">Lataa automaattisesti</string>
     <string name="download_settings_title">Lataukset</string>
     <string name="download_settings_description">Lataukset ja sisällönhallinta</string>
@@ -143,8 +141,6 @@
     <string name="settings_screen_delay_autodownload_description">Odota lyhyt aika ennen latauksen aloittamista</string>
     <string name="settings_screen_bypass_ssl_title">Poista SSL-todentaminen käytöstä</string>
     <string name="settings_screen_bypass_ssl_hint">Yhdistä palvelimille millä vain varmennuksella</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_title">Käynnistä uudelleen käyttääksesi uusia koodekkeja</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_cta">Käynnistä uudelleen</string>
     <string name="codes_not_supported_warning_toast">Äänimuotoa ei tueta</string>
     <string name="bookmarks_create_bookmark">Lisää kirjanmerkki</string>
     <string name="bookmarks_title">Kirjanmerkit</string>

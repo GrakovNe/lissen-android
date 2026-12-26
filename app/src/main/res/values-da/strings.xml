@@ -139,12 +139,8 @@
     <string name="settings_screen_material_you_title">Farverne i Material You</string>
     <string name="settings_screen_material_you_description">Tilpas appens farver til din baggrund</string>
     <string name="timer_option_disabled">Deaktiveret</string>
-    <string name="settings_screen_software_codecs_enabled_title">Tving softwaredekodning</string>
-    <string name="settings_screen_software_codecs_enabled_description">Brug softwarekodeker til afspilning af lyd</string>
     <string name="settings_screen_bypass_ssl_title">Deaktiver SSL-verifikation</string>
     <string name="settings_screen_bypass_ssl_hint">Opret forbindelse til servere med ethvert certifikat</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_title">Genstart appen for at begynde at bruge de nye codecs</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_cta">Genstart</string>
     <string name="codes_not_supported_warning_toast">Dette lydformat understøttes ikke</string>
     <string name="bookmarks_create_bookmark">Opret bogmærke</string>
     <string name="bookmarks_title">Bogmærker</string>

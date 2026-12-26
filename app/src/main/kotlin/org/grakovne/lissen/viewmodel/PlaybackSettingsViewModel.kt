@@ -50,10 +50,6 @@ class PlaybackSettingsViewModel
     private val _sleepTimerFade = MutableStateFlow(playback.getSleepTimerSettings().fadeSecondsOrNull())
     val sleepTimerFade: StateFlow<Int?> = _sleepTimerFade.asStateFlow()
 
-    private val _softwareCodecsEnabled = MutableStateFlow(playback.getSoftwareCodecsEnabled())
-    val softwareCodecsEnabled: StateFlow<Boolean> = _softwareCodecsEnabled.asStateFlow()
-    val softwareCodecsEnabledOnStart: Boolean = playback.getSoftwareCodecsEnabled()
-
     private val _audioFocusLossPolicy = MutableStateFlow(playback.getAudioFocusLossPolicy())
     val audioFocusLossPolicy: StateFlow<AudioFocusLossPolicy> = _audioFocusLossPolicy.asStateFlow()
 
@@ -120,12 +116,6 @@ class PlaybackSettingsViewModel
 
       val current = playback.getSleepTimerSettings()
       playback.saveSleepTimerSettings(current.copy(fadeEnabled = seconds != null, fadeSeconds = seconds ?: current.fadeSeconds))
-    }
-
-    fun preferSoftwareCodecsEnabled(value: Boolean) {
-      Timber.d("User action: preferSoftwareCodecsEnabled $value")
-      _softwareCodecsEnabled.value = value
-      playback.saveSoftwareCodecsEnabled(value)
     }
 
     fun preferAudioFocusLossPolicy(policy: AudioFocusLossPolicy) {

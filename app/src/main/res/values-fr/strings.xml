@@ -142,10 +142,6 @@
     <string name="settings_screen_material_you_title">Couleurs Material You</string>
     <string name="settings_screen_material_you_description">Assortissez les couleurs de l\'application à votre fond d\'écran</string>
     <string name="timer_option_disabled">Désactivé</string>
-    <string name="settings_screen_software_codecs_enabled_title">Forcer le décodage logiciel</string>
-    <string name="settings_screen_software_codecs_enabled_description">Utiliser des codecs logiciels pour la lecture audio</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_title">Redémarrez l\'application pour commencer à utiliser les nouveaux codecs</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_cta">Réinitialisation</string>
     <string name="codes_not_supported_warning_toast">Format audio non pris en charge</string>
     <string name="bookmarks_create_bookmark">Ajouter aux favoris</string>
     <string name="bookmarks_title">Signets</string>

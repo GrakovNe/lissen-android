@@ -70,10 +70,9 @@ object MediaModule {
     mediaProvider: LissenMediaProvider,
   ): ExoPlayer {
     val renderersFactory =
-      when (playbackPreferences.getSoftwareCodecsEnabled()) {
-        true -> SoftwareCodecRendersFactory(context)
-        false -> DefaultRenderersFactory(context)
-      }
+      DefaultRenderersFactory(context)
+        .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+        .setEnableDecoderFallback(true)
 
     val player =
       ExoPlayer

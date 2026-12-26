@@ -226,8 +226,6 @@
     <string name="settings_screen_advanced_preferences_description">Diagnostics, logging, and other options</string>
     <string name="settings_screen_crash_report_title">Crash reporting</string>
     <string name="settings_screen_crash_report_description">Send reports if the app crashes</string>
-    <string name="settings_screen_software_codecs_enabled_title">Force software decoding</string>
-    <string name="settings_screen_software_codecs_enabled_description">Use software codecs for audio playback</string>
     <string name="settings_screen_audio_focus_loss_policy_title">Playback on notification</string>
     <string name="settings_screen_audio_focus_loss_policy_option_pause">Pause</string>
     <string name="settings_screen_audio_focus_loss_policy_option_lower_volume">Lower volume</string>
@@ -269,8 +267,6 @@
     <string name="settings_screen_client_cert_remove_action">Remove certificate</string>
     <string name="settings_screen_client_cert_picker_cancelled_toast">mTLS not found</string>
     <string name="login_error_client_cert_error">mTLS rejected by server</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_title">Restart the app to start using the new codecs</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_cta">Restart</string>
     <string name="codes_not_supported_warning_toast">Audio format not supported</string>
     <string name="bookmarks_create_bookmark">Create bookmark</string>
     <string name="bookmarks_title">Bookmarks</string>

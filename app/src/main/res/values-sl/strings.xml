@@ -150,8 +150,6 @@
     <string name="settings_screen_material_you_description">Uskladi barve aplikacije z barvami slike ozadja</string>
     <string name="library_quick_settings_sort_title">Razvrsti po</string>
     <string name="settings_screen_default_sleep_timer_title">Privzeti časovnik med predvajanjem</string>
-    <string name="settings_screen_software_codecs_enabled_title">Vsili programsko dekodiranje</string>
-    <string name="settings_screen_software_codecs_enabled_description">Uporabi programske kodeke za predvajanje</string>
     <string name="a11y_back">Nazaj</string>
     <string name="a11y_menu">Meni</string>
     <string name="a11y_search">Iskanje</string>

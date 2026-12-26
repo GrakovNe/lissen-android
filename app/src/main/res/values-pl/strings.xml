@@ -137,10 +137,6 @@
     <string name="settings_screen_material_you_title">Kolorystyka Material You</string>
     <string name="settings_screen_material_you_description">Dopasuj kolory w aplikacji do twojej tapety</string>
     <string name="timer_option_disabled">Wyłączone</string>
-    <string name="settings_screen_software_codecs_enabled_title">Wymuś dekodowanie sprzętowe</string>
-    <string name="settings_screen_software_codecs_enabled_description">Używaj kodeków sprzętowych do odtwarzania</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_title">Zrestartuj aplikacje by używać nowych kodeków</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_cta">Zrestartuj</string>
     <string name="codes_not_supported_warning_toast">Format audio nie jest wspierany</string>
     <string name="bookmarks_create_bookmark">Utwórz zakładkę</string>
     <string name="bookmarks_title">Zakładki</string>

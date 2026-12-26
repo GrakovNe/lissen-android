@@ -145,10 +145,6 @@
     <string name="settings_screen_advanced_preferences_description">Dijagnostika, dnevnici i ostale mogućnosti</string>
     <string name="settings_screen_material_you_description">Uskladi boje aplikacije s pozadinom</string>
     <string name="timer_option_disabled">Onemogućeno</string>
-    <string name="settings_screen_software_codecs_enabled_title">Forsiraj softversko dekodiranje</string>
-    <string name="settings_screen_software_codecs_enabled_description">Koristi softverske kodeke za reprodukciju zvuka</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_title">Ponovno pokreni aplikaciju da bi počeo koristiti nove kodeke</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_cta">Ponovno pokretanje</string>
     <string name="codes_not_supported_warning_toast">Audio format nije podržan</string>
     <string name="settings_screen_material_you_title">Boja aplikacije</string>
     <string name="bookmarks_create_bookmark">Izradi oznaku</string>

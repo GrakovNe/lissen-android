@@ -11,7 +11,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -21,23 +20,17 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import org.grakovne.lissen.R
-import org.grakovne.lissen.common.restartApplication
 import org.grakovne.lissen.ui.navigation.AppNavigationService
 import org.grakovne.lissen.ui.screens.settings.composable.EqualizerSettingsComposable
 import org.grakovne.lissen.ui.screens.settings.composable.PlaybackVolumeBoostSettingsComposable
-import org.grakovne.lissen.ui.screens.settings.composable.SettingsInfoBanner
-import org.grakovne.lissen.ui.screens.settings.composable.SettingsToggleItem
 import org.grakovne.lissen.ui.screens.settings.composable.SettingsTopAppBar
 import org.grakovne.lissen.viewmodel.PlaybackSettingsViewModel
 
@@ -48,9 +41,6 @@ fun PlaybackPreferencesScreen(
   navController: AppNavigationService,
 ) {
   val viewModel: PlaybackSettingsViewModel = hiltViewModel()
-  val softwareCodecsEnabled by viewModel.softwareCodecsEnabled.collectAsState()
-  val softwareCodecsEnabledOnStart = viewModel.softwareCodecsEnabledOnStart
-  val context = LocalContext.current
 
   Scaffold(
     topBar = {
@@ -96,22 +86,7 @@ fun PlaybackPreferencesScreen(
           onclick = { navController.showSleepTimerSettings() },
         )
 
-        SettingsToggleItem(
-          title = stringResource(R.string.settings_screen_software_codecs_enabled_title),
-          description = stringResource(R.string.settings_screen_software_codecs_enabled_description),
-          initialState = softwareCodecsEnabled,
-        ) { viewModel.preferSoftwareCodecsEnabled(it) }
-
         AudioFocusLossPolicyComposable(viewModel)
-      }
-
-      if (softwareCodecsEnabledOnStart != softwareCodecsEnabled) {
-        SettingsInfoBanner(
-          icon = Icons.Outlined.Memory,
-          text = stringResource(R.string.restart_the_app_to_start_using_the_new_codecs_title),
-          ctaText = stringResource(R.string.restart_the_app_to_start_using_the_new_codecs_cta),
-          onAction = { context.restartApplication() },
-        )
       }
     }
   }

@@ -121,8 +121,6 @@
     <string name="playing_item_details_time_remaining">Tiempo restante</string>
     <string name="settings_screen_crash_report_title">Informe de fallos</string>
     <string name="settings_screen_crash_report_description">Enviar informes si la app falla</string>
-    <string name="settings_screen_software_codecs_enabled_title">Forzar decodificación por software</string>
-    <string name="settings_screen_software_codecs_enabled_description">Usar códecs de software para la reproducción de audio</string>
     <string name="settings_download_automatically_title">Descargar automáticamente</string>
     <string name="download_settings_title">Descargas</string>
     <string name="download_settings_description">Descargas y gestión de contenido</string>
@@ -153,8 +151,6 @@
     <string name="settings_screen_client_cert_remove_action">Remover certificado</string>
     <string name="settings_screen_client_cert_picker_cancelled_toast">mTLS no encontrado</string>
     <string name="login_error_client_cert_error">mTLS rechazado por el servidor</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_title">Reinicia la app para empezar a usar los nuevos códecs</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_cta">Reiniciar</string>
     <string name="codes_not_supported_warning_toast">Formato de audio no compatible</string>
     <string name="bookmarks_create_bookmark">Crear marcador</string>
     <string name="bookmarks_title">Marcadores</string>

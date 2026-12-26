@@ -136,8 +136,6 @@
     <string name="volume_boost_title">Verhoogd volume</string>
     <string name="settings_screen_crash_report_title">Foutmeldingen</string>
     <string name="settings_screen_crash_report_description">Stuur een melding als de app vastloopt</string>
-    <string name="settings_screen_software_codecs_enabled_title">Softwarematige decodering afdwingen</string>
-    <string name="settings_screen_software_codecs_enabled_description">Gebruik softwarecodecs voor het afspelen van audio</string>
     <string name="settings_screen_audio_focus_loss_policy_title">Afspelen bij melding</string>
     <string name="settings_screen_audio_focus_loss_policy_option_pause">Pauze</string>
     <string name="settings_screen_audio_focus_loss_policy_option_lower_volume">Lager volume</string>
@@ -169,8 +167,6 @@
     <string name="settings_screen_client_cert_remove_action">Certificaat verwijderen</string>
     <string name="settings_screen_client_cert_picker_cancelled_toast">mTLS niet gevonden</string>
     <string name="login_error_client_cert_error">mTLS geweigerd door de server</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_title">Start de app opnieuw op om de nieuwe codecs te gebruiken</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_cta">Opnieuw starten</string>
     <string name="codes_not_supported_warning_toast">Dit audioformaat wordt niet ondersteund</string>
     <string name="bookmarks_create_bookmark">Bladwijzer aanmaken</string>
     <string name="bookmarks_title">Bladwijzers</string>

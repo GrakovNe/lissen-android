@@ -123,8 +123,6 @@
     <string name="settings_screen_advanced_preferences_description">Diagnóstico, logs e outras opções</string>
     <string name="settings_screen_crash_report_title">Relatórios de falhas</string>
     <string name="settings_screen_crash_report_description">Enviar relatórios se o aplicativo falhar</string>
-    <string name="settings_screen_software_codecs_enabled_title">Forçar decodificação por software</string>
-    <string name="settings_screen_software_codecs_enabled_description">Usar codecs de software para reprodução de áudio</string>
     <string name="settings_download_automatically_title">Baixar automaticamente</string>
     <string name="download_settings_title">Downloads</string>
     <string name="download_settings_description">Downloads e gerenciamento de conteúdo</string>
@@ -143,8 +141,6 @@
     <string name="settings_screen_delay_autodownload_description">Aguardar um curto período antes de iniciar o download</string>
     <string name="settings_screen_bypass_ssl_title">Desativar verificação SSL</string>
     <string name="settings_screen_bypass_ssl_hint">Conectar a servidores com qualquer certificado</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_title">Reinicie o aplicativo para usar os novos codecs</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_cta">Reiniciar</string>
     <string name="codes_not_supported_warning_toast">Formato de áudio não suportado</string>
     <string name="bookmarks_create_bookmark">Criar marcador</string>
     <string name="bookmarks_title">Marcadores</string>

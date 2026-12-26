@@ -124,8 +124,6 @@
     <string name="settings_screen_advanced_preferences_description">Diagnostika, protokoly a další možnosti</string>
     <string name="settings_screen_crash_report_title">Hlášení pádů</string>
     <string name="settings_screen_crash_report_description">Odesílat hlášení při pádu aplikace</string>
-    <string name="settings_screen_software_codecs_enabled_title">Vynutit softwarové dekódování</string>
-    <string name="settings_screen_software_codecs_enabled_description">Použít softwarové kodeky pro audio</string>
     <string name="settings_download_automatically_title">Stahovat automaticky</string>
     <string name="download_settings_title">Stahování</string>
     <string name="download_settings_description">Stahování a správa obsahu</string>
@@ -145,8 +143,6 @@
     <string name="settings_screen_delay_autodownload_description">Chvíli počkat před zahájením stahování</string>
     <string name="settings_screen_bypass_ssl_title">Zakázat SSL verifikaci</string>
     <string name="settings_screen_bypass_ssl_hint">Připojit k serverům s libovolnými certifikáty</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_title">Pro použití nových kodeků restartovat aplikaci</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_cta">Restartovat</string>
     <string name="codes_not_supported_warning_toast">Nepodporovaný formát zvuku</string>
     <string name="bookmarks_create_bookmark">Vytvořit záložku</string>
     <string name="bookmarks_title">Záložky</string>

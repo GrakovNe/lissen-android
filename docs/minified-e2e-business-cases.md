@@ -89,10 +89,11 @@ effect (where observable in UI), restore default, back out.
 
 > Implemented (dialogs + navigation only, no app changes): `SettingsFlowE2ETest` covers the
 > top-level category list, opening Appearance/Playback/Downloads/Advanced with their controls,
-> and the Color scheme dialog reflection (System → Black). Toggle controls (Material You, Force
-> software decoding, Crash reporting, Activity Logging, Download automatically, …) expose no
+> and the Color scheme dialog reflection (System → Black). Toggle controls (Material You,
+> Crash reporting, Activity Logging, Download automatically, …) expose no
 > `checkable`/`checked` state in accessibility, so their on/off state is NOT asserted — only that
-> the row is present. Boosted volume is a continuous dB slider (0–20) with no discrete selection,
+> the row is present. (Software decoding is automatic: hardware first, FFmpeg fallback.)
+> Boosted volume is a continuous dB slider (0–20) with no discrete selection,
 > so it is not reflected either.
 
 ### 5.x Appearance
@@ -108,8 +109,7 @@ effect (where observable in UI), restore default, back out.
 | ID | Control | Assertions |
 |---|---|---|
 | 5.4 | Seek settings: rewind/forward interval | change "Rewind interval" → player rewind button label changes to new value |
-| 5.5 | Force software decoding | toggle persists |
-| 5.6 | Boosted volume | open picker, pick option, persists |
+| 5.5 | Boosted volume | open picker, pick option, persists |
 | 5.7 | Playback on notification (Lower volume/Pause) | pick option, persists |
 | 5.8 | Equalizer | open → bands + "Restore default" visible; toggle Enabled/Disabled; restore defaults; back |
 | 5.9 | Timer settings: Fade out | the seconds-or-off sheet opens, a preset is taken and shown on the row |

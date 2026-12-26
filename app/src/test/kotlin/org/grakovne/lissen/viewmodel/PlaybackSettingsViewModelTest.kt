@@ -20,7 +20,6 @@ import org.grakovne.lissen.playback.EqualizerBandProvider
 import org.grakovne.lissen.playback.EqualizerCapabilities
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -42,7 +41,6 @@ class PlaybackSettingsViewModelTest {
     every { playback.getSleepTimerSettings() } returns SleepTimerSettings.Default
     every { playback.getRewindOnPause() } returns RewindOnPauseSettings.Default
     every { playback.getEqualizer() } returns EqualizerSettings.Default
-    every { playback.getSoftwareCodecsEnabled() } returns false
     coEvery { equalizerBandProvider.getCapabilities() } returns EqualizerCapabilities.Unavailable
 
     viewModel = PlaybackSettingsViewModel(playback, equalizerBandProvider)
@@ -203,15 +201,6 @@ class PlaybackSettingsViewModelTest {
 
       assertEquals(AudioFocusLossPolicy.LOWER_VOLUME, viewModel.audioFocusLossPolicy.value)
       verify { playback.saveAudioFocusLossPolicy(AudioFocusLossPolicy.LOWER_VOLUME) }
-    }
-
-    @Test
-    fun `preferSoftwareCodecsEnabled updates StateFlow and preferences`() {
-      viewModel.preferSoftwareCodecsEnabled(true)
-
-      assertTrue(viewModel.softwareCodecsEnabled.value)
-      assertFalse(viewModel.softwareCodecsEnabledOnStart)
-      verify { playback.saveSoftwareCodecsEnabled(true) }
     }
   }
 }

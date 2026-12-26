@@ -122,8 +122,6 @@
     <string name="settings_screen_advanced_preferences_description">கண்டறிதல், பதிவுகள் மற்றும் பிற விருப்பங்கள்</string>
     <string name="settings_screen_crash_report_title">செயலிழப்பு அறிக்கை</string>
     <string name="settings_screen_crash_report_description">பயன்பாடு செயலிழந்தால் அறிக்கைகளை அனுப்பவும்</string>
-    <string name="settings_screen_software_codecs_enabled_title">மென்பொருள் டிகோடிங்கை கட்டாயப்படுத்தவும்</string>
-    <string name="settings_screen_software_codecs_enabled_description">ஆடியோ பிளேபேக்கிற்கு மென்பொருள் கோடெக்குகளைப் பயன்படுத்தவும்</string>
     <string name="settings_download_automatically_title">தானாக பதிவிறக்கவும்</string>
     <string name="download_settings_title">பதிவிறக்கங்கள்</string>
     <string name="download_settings_description">பதிவிறக்கங்கள் மற்றும் உள்ளடக்க மேலாண்மை</string>
@@ -143,8 +141,6 @@
     <string name="settings_screen_delay_autodownload_description">பதிவிறக்கம் தொடங்கும் முன் சிறிது நேரம் காத்திருக்கவும்</string>
     <string name="settings_screen_bypass_ssl_title">SSL சரிபார்ப்பை முடக்கு</string>
     <string name="settings_screen_bypass_ssl_hint">ஏதேனும் சான்றிதழுடன் சேவையகங்களுடன் இணைக்கவும்</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_title">புதிய கோடெக்குகளைப் பயன்படுத்தத் தொடங்க, பயன்பாட்டை மறுதொடக்கம் செய்யவும்</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_cta">மறுதொடக்கம்</string>
     <string name="codes_not_supported_warning_toast">ஆடியோ வடிவம் ஆதரிக்கப்படவில்லை</string>
     <string name="bookmarks_create_bookmark">புத்தகக்குறியை உருவாக்கவும்</string>
     <string name="bookmarks_title">புக்மார்க்குகள்</string>

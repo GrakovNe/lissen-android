@@ -174,10 +174,6 @@
     <string name="settings_screen_bypass_ssl_hint">Anslut till servrar med valfritt certifikat</string>
     <string name="settings_screen_material_you_title">Material You-färger</string>
     <string name="settings_screen_material_you_description">Anpassa appens färger till bakgrundsbilden</string>
-    <string name="settings_screen_software_codecs_enabled_title">Tvinga programvaruavkodning</string>
-    <string name="settings_screen_software_codecs_enabled_description">Använd kodekar i programvara för ljuduppspelning</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_title">Starta om appen för att använda de nya kodekarna</string>
-    <string name="restart_the_app_to_start_using_the_new_codecs_cta">Starta om</string>
     <string name="codes_not_supported_warning_toast">Ljudformatet stöds inte</string>
     <string name="timer_option_disabled">Inaktiverat</string>
     <string name="bookmarks_create_bookmark">Skapa bokmärke</string>
