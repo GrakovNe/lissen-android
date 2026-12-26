@@ -110,42 +110,42 @@ effect (where observable in UI), restore default, back out.
 |---|---|---|
 | 5.4 | Seek settings: rewind/forward interval | change "Rewind interval" → player rewind button label changes to new value |
 | 5.5 | Boosted volume | open picker, pick option, persists |
-| 5.7 | Playback on notification (Lower volume/Pause) | pick option, persists |
-| 5.8 | Equalizer | open → bands + "Restore default" visible; toggle Enabled/Disabled; restore defaults; back |
-| 5.9 | Timer settings: Fade out | the seconds-or-off sheet opens, a preset is taken and shown on the row |
-| 5.10 | Default sleep timer | pick "When the chapter ends" → selection shown; revert to Disabled |
+| 5.6 | Playback on notification (Lower volume/Pause) | pick option, persists |
+| 5.7 | Equalizer | open → bands + "Restore default" visible; toggle Enabled/Disabled; restore defaults; back |
+| 5.8 | Timer settings: Fade out | the seconds-or-off sheet opens, a preset is taken and shown on the row |
+| 5.9 | Default sleep timer | pick "When the chapter ends" → selection shown; revert to Disabled |
 
 ### 5.z Downloads
 
 | ID | Control | Assertions |
 |---|---|---|
-| 5.11 | Download automatically (global toggle) | flip + revert, persists |
-| 5.12 | Use for automatic downloads (WiFi only / WiFi or cellular) | pick, persists |
-| 5.13 | Download automatically — library types (Books/Podcasts) | toggle a type, persists |
-| 5.14 | Delay automatic download | toggle flips, persists |
-| 5.15 | Storage location | opens picker/confirmation dialog; cancel leaves state unchanged |
-| 5.16 | Manage saved content → Downloads screen | opens ("No saved content yet" when empty; populated in 6.x) |
+| 5.10 | Download automatically (global toggle) | flip + revert, persists |
+| 5.11 | Use for automatic downloads (WiFi only / WiFi or cellular) | pick, persists |
+| 5.12 | Download automatically — library types (Books/Podcasts) | toggle a type, persists |
+| 5.13 | Delay automatic download | toggle flips, persists |
+| 5.14 | Storage location | opens picker/confirmation dialog; cancel leaves state unchanged |
+| 5.15 | Manage saved content → Downloads screen | opens ("No saved content yet" when empty; populated in 6.x) |
 
 ### 5.w Connection
 
 | ID | Control | Assertions |
 |---|---|---|
-| 5.17 | Server info block | "Connected as", "Connection type", "Server Version" visible |
-| 5.18 | Disable SSL verification | toggle flips, persists |
-| 5.19 | Change User Agent + Restore Default | edit value → persists; restore → default returns |
-| 5.20 | Custom Headers: add + delete | add Key/Value row → visible; delete → gone |
-| 5.21 | Local network server address: add + delete | open sheet → add URL → row visible; delete → gone |
-| 5.22 | Client certificate screen | opens, empty state "No client certificate selected" |
+| 5.16 | Server info block | "Connected as", "Connection type", "Server Version" visible |
+| 5.17 | Disable SSL verification | toggle flips, persists |
+| 5.18 | Change User Agent + Restore Default | edit value → persists; restore → default returns |
+| 5.19 | Custom Headers: add + delete | add Key/Value row → visible; delete → gone |
+| 5.20 | Local network server address: add + delete | open sheet → add URL → row visible; delete → gone |
+| 5.21 | Client certificate screen | opens, empty state "No client certificate selected" |
 
 ### 5.v Advanced
 
 | ID | Control | Assertions |
 |---|---|---|
-| 5.23 | Activity Logging | toggle flips, persists |
-| 5.24 | Crash reporting | toggle flips, persists |
-| 5.25 | Backup & Restore screen | "Export configuration" / "Import configuration" rows visible |
-| 5.26 | Export logs | taps into share sheet or "No logs available"; no crash |
-| 5.27 | Clear thumbnail cache | confirmation dialog → "Clear" → success toast |
+| 5.22 | Activity Logging | toggle flips, persists |
+| 5.23 | Crash reporting | toggle flips, persists |
+| 5.24 | Backup & Restore screen | "Export configuration" / "Import configuration" rows visible |
+| 5.25 | Export logs | taps into share sheet or "No logs available"; no crash |
+| 5.26 | Clear thumbnail cache | confirmation dialog → "Clear" → success toast |
 
 ## Phase 6 — Offline (complex)
 

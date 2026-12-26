@@ -5,16 +5,23 @@ import android.media.MediaCodecList
 import android.net.Uri
 import android.os.SystemClock
 import androidx.annotation.OptIn
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.mockk.mockk
+import io.mockk.verify
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
@@ -66,52 +73,51 @@ class DecoderFallbackIntegrationTest {
       decoderLogLines.isNotEmpty(),
     )
     decoders.forEach { decoder ->
-      val kind = if (decoder.software) "software" else "hardware"
       assertTrue(
-        "log must name the decoder and its kind ($kind): $decoderLogLines",
-        decoderLogLines.any { it.contains(decoder.name) && it.contains("($kind)") },
+        "log must name the decoder and its kind (${decoder.kind}): $decoderLogLines",
+        decoderLogLines.any { it.contains(decoder.name) && it.contains("(${decoder.kind})") },
       )
     }
   }
 
   @Test
-  fun mp3PrefersHardwareDecoderWhenSupported() {
+  fun mp3PrefersPlatformDecoderWhenSupported() {
     val result = play(ASSET_MP3, createPlaybackRenderersFactory(context))
 
     assertTrue("mp3 must play: ${result.errors}", result.awaitPlaying())
     assertTrue("a decoder must have initialized", result.decoders.isNotEmpty())
     assertDecoderLogged(result.decoders)
-    if (hasHardwareDecoder(MimeTypes.AUDIO_MPEG)) {
+    if (hasPlatformDecoder(MimeTypes.AUDIO_MPEG)) {
       assertTrue(
-        "expected hardware decoder for mp3, got ${result.decoders}",
-        result.decoders.all { !it.software },
+        "expected platform decoder for mp3, got ${result.decoders}",
+        result.decoders.all { it.kind == "platform" },
       )
     } else {
       assertTrue(
-        "expected software fallback for mp3, got ${result.decoders}",
-        result.decoders.all { it.software },
+        "expected ffmpeg fallback for mp3, got ${result.decoders}",
+        result.decoders.all { it.kind == "ffmpeg" },
       )
     }
   }
 
   @Test
-  fun alacFallsBackToSoftwareDecoderWhenHardwareUnsupported() {
-    assumeFalse("device has a hardware ALAC decoder, fallback branch not exercised", hasHardwareDecoder(MimeTypes.AUDIO_ALAC))
+  fun alacFallsBackToFfmpegWhenNoPlatformDecoder() {
+    assumeFalse("device has a platform ALAC decoder, fallback branch not exercised", hasPlatformDecoder(MimeTypes.AUDIO_ALAC))
 
     val result = play(ASSET_ALAC, createPlaybackRenderersFactory(context))
 
-    assertTrue("alac must play via software fallback: ${result.errors}", result.awaitPlaying())
+    assertTrue("alac must play via ffmpeg fallback: ${result.errors}", result.awaitPlaying())
     assertTrue("a decoder must have initialized", result.decoders.isNotEmpty())
     assertDecoderLogged(result.decoders)
     assertTrue(
-      "expected FFmpeg software decoder for alac, got ${result.decoders}",
-      result.decoders.all { it.software && it.name.startsWith("ffmpeg", ignoreCase = true) },
+      "expected ffmpeg decoder for alac, got ${result.decoders}",
+      result.decoders.all { it.kind == "ffmpeg" && it.name.startsWith("ffmpeg", ignoreCase = true) },
     )
   }
 
   @Test
-  fun alacUsesHardwareDecoderWhenSupported() {
-    assumeTrue("device has no hardware ALAC decoder, hardware branch not exercised", hasHardwareDecoder(MimeTypes.AUDIO_ALAC))
+  fun alacUsesPlatformDecoderWhenSupported() {
+    assumeTrue("device has no platform ALAC decoder, platform branch not exercised", hasPlatformDecoder(MimeTypes.AUDIO_ALAC))
 
     val result = play(ASSET_ALAC, createPlaybackRenderersFactory(context))
 
@@ -119,42 +125,105 @@ class DecoderFallbackIntegrationTest {
     assertTrue("a decoder must have initialized", result.decoders.isNotEmpty())
     assertDecoderLogged(result.decoders)
     assertTrue(
-      "expected hardware decoder for alac, got ${result.decoders}",
-      result.decoders.all { !it.software },
+      "expected platform decoder for alac, got ${result.decoders}",
+      result.decoders.all { it.kind == "platform" },
     )
   }
 
   @Test
   fun hardwareOnlyFactoryCannotDecodeUnsupportedCodec() {
-    assumeFalse("device has a hardware ALAC decoder, control branch not exercised", hasHardwareDecoder(MimeTypes.AUDIO_ALAC))
+    assumeFalse("device has a platform ALAC decoder, control branch not exercised", hasPlatformDecoder(MimeTypes.AUDIO_ALAC))
 
-    val hardwareOnly =
+    val platformOnly =
       DefaultRenderersFactory(context).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)
-    val result = play(ASSET_ALAC, hardwareOnly)
+    val result = play(ASSET_ALAC, platformOnly)
 
-    // Media3 never initializes a decoder for an unsupported track, so the player stalls
-    // instead of playing - what distinguishes the control is that no decoder ever
-    // initializes, unlike the fallback factory above.
-    Thread.sleep(10_000L)
-    var playing = false
-    onMain { playing = result.player.isPlaying }
-    assertFalse("hardware-only factory must not play alac, got ${result.decoders}", playing)
     assertTrue(
-      "hardware-only factory must not initialize any decoder for alac, got ${result.decoders}",
+      "platform-only player must reach the end of the 2s clip without a decoder",
+      result.awaitStateEnded(),
+    )
+    assertTrue(
+      "platform-only factory must not initialize any decoder for alac, got ${result.decoders}",
       result.decoders.isEmpty(),
     )
+  }
+
+  @Test
+  fun decoderInitFailureFallsBackToFfmpeg() {
+    assumeTrue("ffmpeg must support mp3 for the fallback branch", FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_MPEG))
+
+    val fallback = DecoderFallbackController()
+    val selector = BogusPlatformSelector(MimeTypes.AUDIO_MPEG, fallback.mediaCodecSelector)
+    val result =
+      playWithFallbackController(ASSET_MP3, createPlaybackRenderersFactory(context, selector), fallback)
+
+    assertTrue("mp3 must play after the platform decoder fails to initialize: ${result.errors}", result.awaitPlaying())
+    assertTrue("a decoder must have initialized", result.decoders.isNotEmpty())
+    assertDecoderLogged(result.decoders)
+    assertTrue(
+      "expected ffmpeg decoder after platform init failure, got ${result.decoders}",
+      result.decoders.all { it.kind == "ffmpeg" },
+    )
+  }
+
+  @Test
+  fun fallbackControllerRetriesOnceForFfmpegSupportedMime() {
+    assumeTrue("ffmpeg must support mp3 for the retry branch", FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_MPEG))
+
+    val controller = DecoderFallbackController()
+    controller.onAudioInputFormatChanged(Format.Builder().setSampleMimeType(MimeTypes.AUDIO_MPEG).build())
+    val player = mockk<ExoPlayer>(relaxed = true)
+
+    assertTrue(
+      "decoder init failure on an ffmpeg-supported mime must schedule a retry",
+      controller.onPlayerError(player, PlaybackException("init failed", null, PlaybackException.ERROR_CODE_DECODER_INIT_FAILED)),
+    )
+    verify(exactly = 1) { player.prepare() }
+
+    assertFalse(
+      "the same mime must not be retried twice",
+      controller.onPlayerError(player, PlaybackException("init failed again", null, PlaybackException.ERROR_CODE_DECODER_INIT_FAILED)),
+    )
+    verify(exactly = 1) { player.prepare() }
+  }
+
+  @Test
+  fun fallbackControllerIgnoresNonRetryableAndUnsupportedErrors() {
+    val controller = DecoderFallbackController()
+    val player = mockk<ExoPlayer>(relaxed = true)
+
+    controller.onAudioInputFormatChanged(Format.Builder().setSampleMimeType(MimeTypes.AUDIO_OPUS).build())
+    assertFalse(
+      "opus has no ffmpeg decoder in this build, no retry expected",
+      controller.onPlayerError(player, PlaybackException("init failed", null, PlaybackException.ERROR_CODE_DECODER_INIT_FAILED)),
+    )
+
+    controller.onAudioInputFormatChanged(Format.Builder().setSampleMimeType(MimeTypes.AUDIO_MPEG).build())
+    assertFalse(
+      "network errors must not trigger a decoder retry",
+      controller
+        .onPlayerError(player, PlaybackException("network failed", null, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)),
+    )
+    verify(exactly = 0) { player.prepare() }
   }
 
   private fun play(
     asset: String,
     renderersFactory: DefaultRenderersFactory,
+  ): PlayResult = playWithFallbackController(asset, renderersFactory, DecoderFallbackController())
+
+  private fun playWithFallbackController(
+    asset: String,
+    renderersFactory: DefaultRenderersFactory,
+    fallback: DecoderFallbackController,
   ): PlayResult {
     val decoders = CopyOnWriteArrayList<RecordedDecoder>()
     val errors = CopyOnWriteArrayList<Exception>()
     val listener =
-      PlaybackDecoderListener(context) { decoderName, software ->
-        decoders += RecordedDecoder(decoderName, software)
-      }
+      PlaybackDecoderListener(
+        onDecoderInitialized = { decoderName, kind -> decoders += RecordedDecoder(decoderName, kind) },
+        onAudioInputFormatChanged = fallback::onAudioInputFormatChanged,
+      )
     var player: ExoPlayer? = null
     onMain {
       player =
@@ -166,8 +235,10 @@ class DecoderFallbackIntegrationTest {
             built.addAnalyticsListener(listener)
             built.addListener(
               object : Player.Listener {
-                override fun onPlayerError(error: PlaybackException) {
+                override fun onPlayerErrorChanged(error: PlaybackException?) {
+                  if (error == null) return
                   errors += error
+                  fallback.onPlayerError(built, error)
                 }
               },
             )
@@ -190,10 +261,10 @@ class DecoderFallbackIntegrationTest {
     return target
   }
 
-  private fun hasHardwareDecoder(mimeType: String): Boolean =
+  private fun hasPlatformDecoder(mimeType: String): Boolean =
     MediaCodecList(MediaCodecList.ALL_CODECS)
       .codecInfos
-      .filter { !it.isEncoder && !it.isAlias }
+      .filter { !it.isEncoder }
       .any { it.supportedTypes.contains(mimeType) }
 
   private fun onMain(action: () -> Unit) = instrumentation.runOnMainSync(action)
@@ -206,7 +277,7 @@ class DecoderFallbackIntegrationTest {
 
   private data class RecordedDecoder(
     val name: String,
-    val software: Boolean,
+    val kind: String,
   )
 
   private class PlayResult(
@@ -216,6 +287,8 @@ class DecoderFallbackIntegrationTest {
     private val onMain: (() -> Unit) -> Unit,
   ) {
     fun awaitPlaying(timeoutMs: Long = TIMEOUT_MS): Boolean = waitUntil(timeoutMs) { player.isPlaying }
+
+    fun awaitStateEnded(timeoutMs: Long = TIMEOUT_MS): Boolean = waitUntil(timeoutMs) { player.playbackState == Player.STATE_ENDED }
 
     private fun waitUntil(
       timeoutMs: Long,
@@ -231,6 +304,38 @@ class DecoderFallbackIntegrationTest {
       var met = false
       onMain { met = condition() }
       return met
+    }
+  }
+
+  /** Reports a bogus platform decoder for [brokenMimeType] so its initialization fails. */
+  private class BogusPlatformSelector(
+    private val brokenMimeType: String,
+    private val delegate: MediaCodecSelector,
+  ) : MediaCodecSelector {
+    override fun getDecoderInfos(
+      mimeType: String,
+      requiresSecure: Boolean,
+      tunnelMode: Boolean,
+    ): List<MediaCodecInfo> {
+      // Delegate first: once the mime is marked failed the delegate returns empty and
+      // the bogus decoder must not come back.
+      val infos = delegate.getDecoderInfos(mimeType, requiresSecure, tunnelMode)
+      if (mimeType != brokenMimeType || infos.isEmpty()) return infos
+
+      val real = infos.first()
+      return listOf(
+        MediaCodecInfo.newInstance(
+          "test.bogus.decoder",
+          real.mimeType,
+          real.codecMimeType,
+          real.capabilities,
+          real.adaptive,
+          real.tunneling,
+          real.secure,
+          real.hardwareAccelerated,
+          real.softwareOnly,
+        ),
+      )
     }
   }
 }

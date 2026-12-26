@@ -1,9 +1,12 @@
 package org.grakovne.lissen.playback
 
 import android.content.Context
+import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.cache.Cache
@@ -16,6 +19,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import org.grakovne.lissen.R
 import org.grakovne.lissen.channel.audiobookshelf.common.api.RequestHeadersProvider
 import org.grakovne.lissen.common.AudioFocusLossPolicy
 import org.grakovne.lissen.content.LissenMediaProvider
@@ -63,6 +67,8 @@ object MediaModule {
     requestHeadersProvider: RequestHeadersProvider,
     mediaProvider: LissenMediaProvider,
   ): ExoPlayer {
+    val decoderFallback = DecoderFallbackController()
+
     val player =
       ExoPlayer
         .Builder(context)
@@ -78,7 +84,7 @@ object MediaModule {
               },
             ).build(),
           true,
-        ).setRenderersFactory(createPlaybackRenderersFactory(context))
+        ).setRenderersFactory(createPlaybackRenderersFactory(context, decoderFallback.mediaCodecSelector))
         .setMediaSourceFactory(
           LissenMediaSourceFactory(
             mediaSourceFactory =
@@ -96,7 +102,24 @@ object MediaModule {
           ),
         ).build()
 
-    player.addAnalyticsListener(PlaybackDecoderListener(context))
+    player.addAnalyticsListener(
+      PlaybackDecoderListener(onAudioInputFormatChanged = decoderFallback::onAudioInputFormatChanged),
+    )
+    player.addListener(
+      object : Player.Listener {
+        override fun onPlayerErrorChanged(error: PlaybackException?) {
+          val playbackError = error ?: return
+          if (!decoderFallback.onPlayerError(player, playbackError)) {
+            Toast
+              .makeText(
+                context,
+                context.getString(R.string.codes_not_supported_warning_toast),
+                Toast.LENGTH_SHORT,
+              ).show()
+          }
+        }
+      },
+    )
     return player
   }
 
