@@ -305,6 +305,10 @@ wait_for_boot 0 || { log "aborting: slot 0 did not boot"; exit 1; }
 
 DEBUG_SERIAL="$(serial_of 0)"
 log "installing debug APKs"
+# Uninstall, not reinstall: the AVD survives between CI runs, and the database left by
+# another branch with a different schema under the same version makes Room refuse to open.
+$ADB -s "$DEBUG_SERIAL" uninstall org.grakovne.lissen.debug.test >/dev/null 2>&1 || true
+$ADB -s "$DEBUG_SERIAL" uninstall org.grakovne.lissen.debug >/dev/null 2>&1 || true
 $ADB -s "$DEBUG_SERIAL" install -r "$DEBUG_APP_APK" >/dev/null || { log "install failed: $DEBUG_APP_APK"; exit 1; }
 $ADB -s "$DEBUG_SERIAL" install -r -t "$DEBUG_TEST_APK" >/dev/null || { log "install failed: $DEBUG_TEST_APK"; exit 1; }
 prepare_device "$DEBUG_SERIAL" org.grakovne.lissen.debug
