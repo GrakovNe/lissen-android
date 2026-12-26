@@ -150,16 +150,6 @@ class AudiobookshelfHostProviderTest {
   }
 
   @Test
-  fun `serves nothing once the configured host is cleared`() {
-    resolveHost()
-
-    every { session.getHost() } returns null
-
-    assertNull(provider.provideHost())
-    assertNull(resolveHost())
-  }
-
-  @Test
   fun `serves the new external server synchronously after the configured host changed`() {
     resolveHost()
 

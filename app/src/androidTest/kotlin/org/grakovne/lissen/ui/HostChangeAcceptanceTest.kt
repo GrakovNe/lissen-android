@@ -8,10 +8,13 @@ import org.grakovne.lissen.channel.audiobookshelf.AudiobookshelfHostProvider
 import org.grakovne.lissen.channel.audiobookshelf.Host
 import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.content.LissenMediaProvider
+import org.grakovne.lissen.domain.Library
+import org.grakovne.lissen.domain.connection.LocalUrl
 import org.grakovne.lissen.persistence.preferences.ConnectionPreferences
+import org.grakovne.lissen.persistence.preferences.LibraryPreferences
 import org.grakovne.lissen.persistence.preferences.SessionPreferences
-import org.junit.Assert.assertEquals
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -37,20 +40,50 @@ class HostChangeAcceptanceTest {
   @Inject
   lateinit var connection: ConnectionPreferences
 
+  @Inject
+  lateinit var libraryPreferences: LibraryPreferences
+
   private var previousHost: String? = null
-  private var previousLocalUrls: List<org.grakovne.lissen.domain.connection.LocalUrl> = emptyList()
+  private var previousUsername: String? = null
+  private var previousToken: String? = null
+  private var previousAccessToken: String? = null
+  private var previousRefreshToken: String? = null
+  private var previousServerVersion: String? = null
+  private var previousPreferredLibrary: Library? = null
+  private var previousForceCache: Boolean = false
+  private var previousLocalUrls: List<LocalUrl> = emptyList()
 
   @Before
   fun setUp() {
     hiltRule.inject()
     previousHost = session.getHost()
+    previousUsername = session.getUsername()
+    previousToken = session.getToken()
+    previousAccessToken = session.getAccessToken()
+    previousRefreshToken = session.getRefreshToken()
+    previousServerVersion = session.getServerVersion()
+    previousPreferredLibrary = libraryPreferences.getPreferredLibrary()
+    previousForceCache = libraryPreferences.isForceCache()
     previousLocalUrls = connection.getLocalUrls()
     connection.saveLocalUrls(emptyList())
   }
 
   @After
   fun tearDown() {
-    if (previousHost != null) session.saveHost(previousHost!!) else session.clear()
+    session.clear()
+    previousHost?.let(session::saveHost)
+    previousUsername?.let(session::saveUsername)
+    previousToken?.let(session::saveToken)
+    previousAccessToken?.let(session::saveAccessToken)
+    previousRefreshToken?.let(session::saveRefreshToken)
+    previousServerVersion?.let(session::saveServerVersion)
+
+    if (previousPreferredLibrary != null) {
+      libraryPreferences.savePreferredLibrary(previousPreferredLibrary!!)
+    } else {
+      libraryPreferences.clearActive()
+      if (previousForceCache) libraryPreferences.enableForceCache()
+    }
     connection.saveLocalUrls(previousLocalUrls)
   }
 
@@ -72,7 +105,7 @@ class HostChangeAcceptanceTest {
       assertEquals(Host.external(base), hostProvider.resolveHost())
       assertEquals(Host.external(base), hostProvider.provideHost())
 
-      // the same server under a different URL, as after a disconnect and a re-login
+      // the same server under a different URL: only the saved host changes, no disconnect or re-login
       session.saveHost("$base/")
 
       assertEquals(Host.external("$base/"), hostProvider.resolveHost())
