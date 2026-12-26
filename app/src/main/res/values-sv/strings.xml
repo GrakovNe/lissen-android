@@ -313,4 +313,5 @@
         <item quantity="one">Efter %d avsnitt</item>
         <item quantity="other">Efter %d avsnitt</item>
     </plurals>
+    <string name="player_settings_mark_finished">Markera som slutförd</string>
 </resources>
