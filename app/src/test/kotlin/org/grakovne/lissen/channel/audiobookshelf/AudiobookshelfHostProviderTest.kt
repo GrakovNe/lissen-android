@@ -117,6 +117,49 @@ class AudiobookshelfHostProviderTest {
   }
 
   @Test
+  fun `uses the new external server after the configured host changed`() {
+    serving(null)
+    assertEquals(Host.external(external), resolveHost())
+
+    every { session.getHost() } returns "https://new.example"
+
+    assertEquals(Host.external("https://new.example"), resolveHost())
+    assertEquals(Host.external("https://new.example"), provider.provideHost())
+    assertProbed(times = 2)
+  }
+
+  @Test
+  fun `re-probes after the configured host changed when an internal host was cached`() {
+    assertEquals(Host.internal(route.route), resolveHost())
+
+    every { session.getHost() } returns "https://new.example"
+
+    assertEquals(Host.internal(route.route), resolveHost())
+    assertProbed(times = 2)
+  }
+
+  @Test
+  fun `reprobeHost stores the decision under the new host`() {
+    assertEquals(Host.internal(route.route), resolveHost())
+
+    every { session.getHost() } returns "https://new.example"
+
+    assertEquals(Host.internal(route.route), reprobeHost())
+    assertEquals(Host.internal(route.route), provider.provideHost())
+    assertProbed(times = 2)
+  }
+
+  @Test
+  fun `serves the new external server synchronously after the configured host changed`() {
+    resolveHost()
+
+    every { session.getHost() } returns "https://new.example"
+
+    assertEquals(Host.external("https://new.example"), provider.provideHost())
+    assertProbed(times = 1)
+  }
+
+  @Test
   fun `probes again after a request over the internal host could not be delivered`() {
     resolveHost()
     provider.invalidateInternalHost()

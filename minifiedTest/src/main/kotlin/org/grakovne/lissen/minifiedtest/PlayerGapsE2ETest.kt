@@ -2,6 +2,7 @@ package org.grakovne.lissen.minifiedtest
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiAutomatorTestScope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -130,8 +131,9 @@ class PlayerGapsE2ETest {
     assertTrue("the sheet should start disabled", elementExists(By.text("Disabled")))
 
     dragSleepTimerRightUntil(By.text(Pattern.compile("At the end of the (chapter|episode)|At the end of the next (chapter|episode)|After \\d+ (chapter|episode)s?")))
-    assertTrue("the chapter half should offer chapter presets", presetButtonExists("3"))
-    assertTrue("the duration presets must leave the chapter half", !presetButtonExists("15"))
+    // the header follows the thumb, the presets only follow once the option was applied
+    assertTrue("the chapter half should offer chapter presets", eventually { presetButtonExists("3") })
+    assertTrue("the duration presets must leave the chapter half", eventually { !presetButtonExists("15") })
 
     tapPresetButton("3")
     assertTrue("the sheet should reflect the three-chapter selection", elementExists(By.text("After 3 chapters")))
@@ -183,6 +185,19 @@ class PlayerGapsE2ETest {
       .any { caption ->
         buttons.any { it.visibleBounds.contains(caption.visibleBounds.centerX(), caption.visibleBounds.centerY()) }
       }
+  }
+
+  private fun eventually(condition: () -> Boolean): Boolean {
+    val deadline = System.currentTimeMillis() + DEFAULT_TIMEOUT_MS
+    while (System.currentTimeMillis() < deadline) {
+      try {
+        if (condition()) return true
+      } catch (_: StaleObjectException) {
+        // the presets were replaced mid-lookup, look again
+      }
+      Thread.sleep(300)
+    }
+    return false
   }
 
   private fun UiAutomatorTestScope.chapterNumber(): Int =

@@ -351,10 +351,14 @@ const val LOGIN_ATTEMPT_MS = 30_000L
  * the keyboard or the screen is still settling), so the form is filled in and submitted
  * again. A failed attempt only shows a toast and leaves the form in place, so a second
  * submit is always safe; what the device showed at that moment is recorded for the CI logs.
+ *
+ * The parallel shards share one address and together can use up the server's login quota;
+ * the wait for the next quota window does not count towards the timeout.
  */
 fun UiAutomatorTestScope.loginToLibrary(password: String = E2E_PASSWORD) {
-  val deadline = System.currentTimeMillis() + LOGIN_TIMEOUT_MS
+  var deadline = System.currentTimeMillis() + LOGIN_TIMEOUT_MS
   var attempt = 0
+  var quotaAwaited = false
   while (true) {
     attempt++
     setTextOf(By.res("hostInput"), E2E_HOST)
@@ -362,6 +366,11 @@ fun UiAutomatorTestScope.loginToLibrary(password: String = E2E_PASSWORD) {
     setTextOf(By.res("passwordInput"), password)
     clickElement(By.res("loginButton"))
     if (elementExists(By.res("libraryScreen"), LOGIN_ATTEMPT_MS)) return
+    if (!quotaAwaited && ServerAccount.awaitLoginQuota()) {
+      quotaAwaited = true
+      deadline = System.currentTimeMillis() + LOGIN_TIMEOUT_MS
+      continue
+    }
     if (System.currentTimeMillis() >= deadline) {
       throw AssertionError("login did not reach the library in $attempt attempts within ${LOGIN_TIMEOUT_MS}ms")
     }
