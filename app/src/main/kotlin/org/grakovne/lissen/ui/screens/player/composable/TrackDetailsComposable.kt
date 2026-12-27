@@ -42,6 +42,7 @@ fun BookCover(
   book: DetailedItem?,
   imageLoader: ImageLoader,
   modifier: Modifier = Modifier,
+  cornerRadius: androidx.compose.ui.unit.Dp = 8.dp,
 ) {
   val context = LocalContext.current
 
@@ -59,7 +60,7 @@ fun BookCover(
     imageLoader = imageLoader,
     contentDescription = null,
     contentScale = ContentScale.FillBounds,
-    modifier = modifier.clip(RoundedCornerShape(8.dp)),
+    modifier = modifier.clip(RoundedCornerShape(cornerRadius)),
     error = painterResource(R.drawable.cover_fallback),
   )
 }

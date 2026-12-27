@@ -44,7 +44,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -75,8 +77,22 @@ fun MiniPlayerComposable(
   imageLoader: ImageLoader,
   playerViewModel: PlayerViewModel,
   libraryType: LibraryType?,
+  expansionState: MiniPlayerExpansionState? = null,
 ) {
   val view: View = LocalView.current
+
+  val dragModifier =
+    if (expansionState == null) {
+      Modifier
+    } else {
+      val density = LocalDensity.current
+      val configuration = LocalConfiguration.current
+      val maxOffsetPx =
+        remember(configuration.screenHeightDp, density.density) {
+          with(density) { (configuration.screenHeightDp.dp - MINI_PLAYER_COLLAPSED_HEIGHT).toPx() }
+        }
+      Modifier.expansionDrag(expansionState, maxOffsetPx)
+    }
 
   val openLabel = stringResource(R.string.a11y_open)
   val closeLabel = stringResource(R.string.mini_player_action_close)
@@ -175,7 +191,7 @@ fun MiniPlayerComposable(
           contentDescription = null,
           contentScale = ContentScale.FillBounds,
           modifier =
-            Modifier
+            dragModifier
               .size(48.dp)
               .aspectRatio(1f)
               .clip(RoundedCornerShape(4.dp)),
@@ -185,7 +201,8 @@ fun MiniPlayerComposable(
         Spacer(modifier = Modifier.width(16.dp))
 
         Column(
-          modifier = Modifier.weight(1f),
+          modifier =
+            dragModifier.weight(1f),
         ) {
           Text(
             text = book.title,
@@ -243,7 +260,7 @@ internal fun provideMiniPlayerSubtitle(
     ?: book.author
 
 @Composable
-private fun PlaybackProgressButton(
+internal fun PlaybackProgressButton(
   playerViewModel: PlayerViewModel,
   book: DetailedItem,
   libraryType: LibraryType?,

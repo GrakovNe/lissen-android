@@ -87,6 +87,7 @@ import org.grakovne.lissen.ui.screens.common.RequestNotificationPermissions
 import org.grakovne.lissen.ui.screens.library.composables.AuthorComposable
 import org.grakovne.lissen.ui.screens.library.composables.BookComposable
 import org.grakovne.lissen.ui.screens.library.composables.DefaultActionComposable
+import org.grakovne.lissen.ui.screens.library.composables.ExpandingPlayerSheet
 import org.grakovne.lissen.ui.screens.library.composables.GenreComposable
 import org.grakovne.lissen.ui.screens.library.composables.GridExpansion
 import org.grakovne.lissen.ui.screens.library.composables.LibraryGridSpacing
@@ -107,10 +108,12 @@ import org.grakovne.lissen.ui.screens.library.composables.placeholder.LibraryGri
 import org.grakovne.lissen.ui.screens.library.composables.placeholder.LibraryPlaceholderComposable
 import org.grakovne.lissen.ui.screens.library.composables.placeholder.RecentBooksPlaceholderComposable
 import org.grakovne.lissen.ui.screens.library.composables.rememberGroupRevealState
+import org.grakovne.lissen.ui.screens.library.composables.rememberMiniPlayerExpansionState
 import org.grakovne.lissen.ui.screens.library.composables.scrollBackToGroup
 import org.grakovne.lissen.viewmodel.CachingModelView
 import org.grakovne.lissen.viewmodel.LibrarySettingsViewModel
 import org.grakovne.lissen.viewmodel.LibraryViewModel
+import org.grakovne.lissen.viewmodel.PlaybackSettingsViewModel
 import org.grakovne.lissen.viewmodel.PlayerViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -127,6 +130,9 @@ fun LibraryScreen(
 ) {
   val view: View = LocalView.current
   val coroutineScope = rememberCoroutineScope()
+  val expansionState = rememberMiniPlayerExpansionState()
+  val playbackSettingsViewModel: PlaybackSettingsViewModel = hiltViewModel()
+  val seekTime by playbackSettingsViewModel.seekTime.collectAsState()
 
   val activity = LocalActivity.current
   val recentBooks: List<RecentBook> by libraryViewModel.recentBooks.collectAsState()
@@ -200,6 +206,7 @@ fun LibraryScreen(
 
   BackHandler {
     when {
+      expansionState.isActive -> expansionState.collapse()
       searchRequested && linkedSearchToken != null -> navController.goBack()
       searchRequested -> libraryViewModel.dismissSearch()
       gridEnabled && groups.expanded.isNotEmpty() -> collapseGroups(animate = true)
@@ -272,6 +279,10 @@ fun LibraryScreen(
 
   val playingBook by playerViewModel.book.collectAsState()
   val context = LocalContext.current
+
+  LaunchedEffect(playingBook?.id) {
+    if (playingBook == null) expansionState.collapse()
+  }
 
   fun isRecentVisible(): Boolean {
     val fetchAvailable = networkService.isNetworkAvailable() || cachingModelView.localCacheUsing()
@@ -436,15 +447,18 @@ fun LibraryScreen(
       )
     },
     bottomBar = {
-      playingBook?.let {
-        Surface(shadowElevation = 4.dp) {
-          MiniPlayerComposable(
-            navController = navController,
-            book = it,
-            imageLoader = imageLoader,
-            playerViewModel = playerViewModel,
-            libraryType = it.libraryType ?: preferredLibrary?.type,
-          )
+      if (!expansionState.isActive) {
+        playingBook?.let {
+          Surface(shadowElevation = 4.dp) {
+            MiniPlayerComposable(
+              navController = navController,
+              book = it,
+              imageLoader = imageLoader,
+              playerViewModel = playerViewModel,
+              libraryType = it.libraryType ?: preferredLibrary?.type,
+              expansionState = expansionState,
+            )
+          }
         }
       }
     },
@@ -714,6 +728,21 @@ fun LibraryScreen(
       }
     },
   )
+
+  if (expansionState.isActive) {
+    playingBook?.let { book ->
+      ExpandingPlayerSheet(
+        expansionState = expansionState,
+        book = book,
+        imageLoader = imageLoader,
+        playerViewModel = playerViewModel,
+        cachingModelView = cachingModelView,
+        navController = navController,
+        libraryType = book.libraryType ?: preferredLibrary?.type ?: LibraryType.LIBRARY,
+        seekTime = seekTime,
+      )
+    }
+  }
 
   if (preferredLibraryExpanded) {
     PreferredLibrarySettingComposable(
