@@ -307,4 +307,5 @@
         <item quantity="one">Efter %d avsnitt</item>
         <item quantity="other">%d 集后</item>
     </plurals>
+    <string name="player_settings_mark_finished">标记为已完成</string>
 </resources>
