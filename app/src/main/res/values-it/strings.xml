@@ -41,8 +41,8 @@
     <string name="custom_headers_title">Testate personalizzate</string>
     <string name="library_screen_podcast_title">Podcast</string>
     <string name="settings_screen_server_version">Versione del server</string>
-    <string name="timer_option_after_current_episode">Quando finisce l\'episodio</string>
-    <string name="timer_option_after_current_chapter">Quando finisce il capitolo</string>
+    <string name="timer_option_after_current_episode">Alla fine dell\'episodio</string>
+    <string name="timer_option_after_current_chapter">Alla fine del capitolo</string>
     <plurals name="timer_option_after_time">
         <item quantity="one">%d minuto</item>
         <item quantity="other">%d minuti</item>
@@ -307,4 +307,17 @@
     <string name="library_view_grid">Griglia</string>
     <string name="library_view_list">Elenco</string>
     <string name="library_grid_collapse">Comprimi</string>
+    <string name="timer_option_after_next_chapter">Alla fine del prossimo capitolo</string>
+    <string name="timer_option_after_next_episode">Alla fine del prossimo episodio</string>
+    <plurals name="timer_option_after_chapters">
+        <item quantity="one">Dopo %d capitolo</item>
+        <item quantity="many">Dopo %d capitoli</item>
+        <item quantity="other">Dopo %d capitoli</item>
+    </plurals>
+    <plurals name="timer_option_after_episodes">
+        <item quantity="one">Dopo %d episodio</item>
+        <item quantity="many">Dopo %d episodi</item>
+        <item quantity="other">Dopo %d episodi</item>
+    </plurals>
+    <string name="player_settings_mark_finished">Segna come terminato</string>
 </resources>
